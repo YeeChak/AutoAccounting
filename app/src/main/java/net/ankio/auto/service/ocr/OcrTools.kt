@@ -7,10 +7,13 @@ import android.os.Build
 import android.provider.Settings
 import android.view.Display
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.ankio.auto.App
 import net.ankio.auto.BuildConfig
 import net.ankio.auto.R
@@ -35,13 +38,8 @@ object OcrTools {
      * 当前前台应用包名（供 OCR 规则引擎 app 参数）。
      */
     suspend fun getTopApp(): String? {
-        if (SelectToSpeakService.instance == null) {
-            Logger.w("[OcrTopApp] SelectToSpeakService.instance is null (accessibility not connected)")
-        }
-
-
-
-        return SelectToSpeakService.instance?.getTopPackage()
+        val service = SelectToSpeakService.instance ?: waitForServiceConnected(2_000L)
+        return service?.getTopPackage()
     }
 
     /** 截取当前屏幕 */
@@ -87,35 +85,76 @@ object OcrTools {
     fun hasPermission() = SystemUtils.isAccessibilityServiceEnabled(SERVICE_CLASS)
 
 
-    /** 尝试开启无障碍：有 Root 用 Root，没 Root 弹设置 */
-    suspend fun requestPermission(): Boolean {
-        if (hasPermission()) return true
+    fun isServiceConnected(): Boolean = SelectToSpeakService.instance != null
 
-        val shell = Shell(BuildConfig.APPLICATION_ID)
-        val hasShell = shell.rootPermission() || shell.shizukuPermission()
-
-        if (hasShell) {
-            tryEnableViaShell(shell)
-            delay(800) // 等待服务启动
+    suspend fun waitForServiceConnected(timeoutMs: Long = 2_500L): SelectToSpeakService? {
+        return SelectToSpeakService.instance ?: withTimeoutOrNull(timeoutMs) {
+            var service = SelectToSpeakService.instance
+            while (service == null) {
+                delay(100)
+                service = SelectToSpeakService.instance
+            }
+            service
         }
-
-        if (!hasPermission()) {
-            withContext(Dispatchers.Main) { openSettings() }
-            return false
-
-        }
-        return true
     }
 
-    private suspend fun tryEnableViaShell(shell: Shell) {
+    /** 等待系统自动绑定，必要时通过 Root 或 Shizuku 重新绑定。 */
+    suspend fun requestPermission(): Boolean {
+        if (hasPermission()) {
+            if (isServiceConnected() || waitForServiceConnected() != null) return true
+        }
+
+        val attemptedRebind = try {
+            withContext(Dispatchers.IO) {
+                Shell(BuildConfig.APPLICATION_ID).use { shell ->
+                    if (isServiceConnected() || !(shell.rootPermission() || shell.shizukuPermission())) {
+                        false
+                    } else {
+                        tryEnableViaShell(shell, forceRestart = hasPermission() && !isServiceConnected())
+                        true
+                    }
+                }
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.w("Could not rebind OCR accessibility service", error)
+            false
+        }
+        if (attemptedRebind && waitForServiceConnected(3_000L) != null) return true
+        if (isServiceConnected()) return true
+
+        withContext(Dispatchers.Main) { openSettings() }
+        return false
+    }
+
+    private suspend fun tryEnableViaShell(shell: Shell, forceRestart: Boolean) {
         val cmdGet = "settings get secure enabled_accessibility_services"
-        val current = shell.exec(cmdGet).trim().let { if (it == "null") "" else it }
+        val current = shell.exec(cmdGet).trim()
+        val alreadyEnabled = COMPONENT_NAME in current.split(':')
+        if (alreadyEnabled && forceRestart && !isServiceConnected()) {
+            // Complete both writes even if the OCR request is cancelled during the rebind.
+            withContext(NonCancellable) {
+                try {
+                    writeEnabledServices(shell, removeAccessibilityComponent(current, COMPONENT_NAME))
+                    delay(250)
+                } finally {
+                    val latest = shell.exec(cmdGet).trim()
+                    writeEnabledServices(shell, appendAccessibilityComponent(latest, COMPONENT_NAME))
+                    shell.exec("settings put secure accessibility_enabled 1")
+                }
+            }
+        } else if (!alreadyEnabled) {
+            writeEnabledServices(shell, appendAccessibilityComponent(current, COMPONENT_NAME))
+            shell.exec("settings put secure accessibility_enabled 1")
+        } else if (!isServiceConnected()) {
+            shell.exec("settings put secure accessibility_enabled 1")
+        }
+    }
 
-        if (current.contains(COMPONENT_NAME)) return
-
-        val newList = if (current.isEmpty()) COMPONENT_NAME else "$current:$COMPONENT_NAME"
-        shell.exec("settings put secure enabled_accessibility_services $newList")
-        shell.exec("settings put secure accessibility_enabled 1")
+    private suspend fun writeEnabledServices(shell: Shell, value: String) {
+        val quoted = value.replace("'", "'\\''")
+        shell.exec("settings put secure enabled_accessibility_services '$quoted'")
     }
 
     private fun openSettings() {
@@ -143,3 +182,12 @@ object OcrTools {
         delay(500)
     }
 }
+
+internal fun removeAccessibilityComponent(current: String, component: String): String =
+    accessibilityComponents(current).filterNot { it == component }.joinToString(":")
+
+internal fun appendAccessibilityComponent(current: String, component: String): String =
+    (accessibilityComponents(current).filterNot { it == component } + component).joinToString(":")
+
+private fun accessibilityComponents(current: String): List<String> =
+    current.trim().takeUnless { it == "null" }.orEmpty().split(':').filter { it.isNotEmpty() }

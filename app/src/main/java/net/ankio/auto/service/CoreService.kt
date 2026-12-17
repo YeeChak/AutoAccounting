@@ -267,16 +267,16 @@ class CoreService : LifecycleService() {
 
         /**
          * 启动核心服务的静态方法
-         * @param activity 启动服务的Activity上下文
+         * @param context 启动服务的上下文
          * @param intent 可选的额外Intent参数
          * @return 是否成功启动服务
          */
-        fun start(activity: Activity, intent: Intent? = null): Boolean {
+        fun start(context: Context, intent: Intent? = null): Boolean {
             return try {
-                val targetIntent = Intent(activity, CoreService::class.java).apply {
+                val targetIntent = Intent(context, CoreService::class.java).apply {
                     intent?.extras?.let(::putExtras)
                 }
-                activity.startForegroundService(targetIntent)
+                context.startForegroundService(targetIntent)
                 true
 
             } catch (e: Exception) {

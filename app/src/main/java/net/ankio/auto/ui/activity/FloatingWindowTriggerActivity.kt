@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
 import net.ankio.auto.R
 import net.ankio.auto.service.CoreService
 import net.ankio.auto.storage.Constants
@@ -17,6 +18,8 @@ class FloatingWindowTriggerActivity : BaseActivity() {
         private const val WINDOW_SIZE = 1
         private const val INTENT_TYPE_KEY = "intentType"
     }
+
+    private var handledIntent: Intent? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,10 +45,21 @@ class FloatingWindowTriggerActivity : BaseActivity() {
 
     override fun onStart() {
         super.onStart()
-        handleIntent(intent)
+        handlePendingIntent()
     }
 
-    private fun handleIntent(intent: Intent) {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            handlePendingIntent()
+        }
+    }
+
+    private fun handlePendingIntent() {
+        val intent = intent ?: return
+        if (handledIntent === intent) return
+        handledIntent = intent
         // 处理创建快捷方式的请求（兼容老式启动器）
         if (intent.action == Intent.ACTION_CREATE_SHORTCUT) {
             createShortcutResult()
@@ -62,8 +76,7 @@ class FloatingWindowTriggerActivity : BaseActivity() {
         // 3. 确保服务就绪后启动服务
         Logger.i("服务就绪，启动CoreService")
         try {
-            CoreService.start(this, intent)
-            Logger.i("成功启动CoreService")
+            if (CoreService.start(this, intent)) Logger.i("成功启动CoreService")
         } catch (e: Exception) {
             Logger.e("启动服务失败: ${e.message}", e)
         } finally {

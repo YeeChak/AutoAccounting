@@ -22,9 +22,10 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.google.android.accessibility.selecttospeak.SelectToSpeakService.Companion.instance
+import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import net.ankio.auto.BuildConfig
 import net.ankio.auto.service.AnalysisUtils
 import net.ankio.auto.service.CoreService
 import net.ankio.auto.service.ocr.PageSignatureManager
@@ -80,6 +81,8 @@ class SelectToSpeakService : AccessibilityService() {
             return false
         }
 
+        if (pkg == BuildConfig.APPLICATION_ID) return false
+
         val p = pkg.lowercase()
 
         // 1. 过滤标准 Android 系统组件
@@ -125,27 +128,39 @@ class SelectToSpeakService : AccessibilityService() {
         return true
     }
 
-    suspend fun getTopPackage(): String? = withTimeout(10_000L) {
-        if (topPackage.isNullOrEmpty()) {
-            Logger.d("Top package is null or empty")
-
-            while (instance == null || instance?.rootInActiveWindow == null) {
-                Logger.d("Waiting for accessibility service to be ready...")
-                delay(500)
-            }
-            val rootNode = rootInActiveWindow
-            if (rootNode != null) {
-                val packageName = rootNode.packageName?.toString()
-                if (filterPkg(packageName)) {
-                    Logger.i("Top package from active window: $packageName")
-                    topPackage = packageName
-                    return@withTimeout packageName
-                }
-                rootNode.recycle()
-            }
-            return@withTimeout null
+    suspend fun getTopPackage(): String? = withTimeoutOrNull(4_000L) {
+        var pkg = topPackage?.takeIf(String::isNotEmpty)
+        while (pkg == null) {
+            pkg = topPackage?.takeIf(String::isNotEmpty)
+                ?: readWindowPackage(rootInActiveWindow)
+                ?: findApplicationWindowPackage()
+            if (pkg == null) delay(150)
         }
-        return@withTimeout topPackage
+        topPackage = pkg
+        pkg
+    }
+
+    @Suppress("DEPRECATION")
+    private fun readWindowPackage(root: AccessibilityNodeInfo?): String? {
+        if (root == null) return null
+        return try {
+            root.packageName?.toString()?.takeIf(::filterPkg)
+        } finally {
+            root.recycle()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun findApplicationWindowPackage(): String? {
+        val snapshot = windows.orEmpty()
+        return try {
+            snapshot.asSequence()
+                .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                .sortedWith(compareByDescending<AccessibilityWindowInfo> { it.isActive }.thenByDescending { it.layer })
+                .firstNotNullOfOrNull { readWindowPackage(it.root) }
+        } finally {
+            snapshot.forEach { it.recycle() }
+        }
     }
 
     override fun onServiceConnected() {
@@ -218,7 +233,7 @@ class SelectToSpeakService : AccessibilityService() {
                 putExtra("intentType", IntentType.OCR.name)
                 putExtra("manual", true)
             }
-            startService(intent)
+            CoreService.start(this, intent)
         }
     }
 

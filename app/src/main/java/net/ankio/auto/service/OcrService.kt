@@ -12,9 +12,12 @@ import android.util.Base64
 import androidx.core.graphics.scale
 import androidx.lifecycle.lifecycleScope
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import net.ankio.auto.R
 import net.ankio.auto.constant.WorkMode
 import net.ankio.auto.http.api.JsAPI
@@ -30,6 +33,7 @@ import net.ankio.auto.ui.dialog.RememberPageDialog
 import net.ankio.auto.ui.utils.DisplayUtils
 import net.ankio.auto.utils.PrefManager
 import net.ankio.ocr.OcrProcessor
+import org.ezbook.server.Server
 import org.ezbook.server.constant.DataType
 import org.ezbook.server.constant.LogLevel
 import org.ezbook.server.intent.IntentType
@@ -37,6 +41,9 @@ import org.ezbook.server.models.BillResultModel
 import org.ezbook.server.models.ResultModel
 import org.ezbook.server.tools.runCatchingExceptCancel
 import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /**
  * OCR 服务：截取屏幕并完成 OCR / AI 分析。
@@ -153,44 +160,48 @@ class OcrService : ICoreService() {
             return
         }
 
-        if (!OcrTools.requestPermission()) {
-            Logger.d("[TapBack→OCR] skip: accessibility not ready manual=$manual")
-            if (manual) ocrView.showError(
-                coreService,
-                coreService.getString(R.string.ocr_error_accessibility_not_ready)
-            )
-            ocrDoing = false
-            return
-        }
-
         ocrDoing = true
-        OcrTools.collapseStatusBar()
-        val pkg = OcrTools.getTopApp() ?: run {
-            Logger.d("[TapBack→OCR] skip: getTopApp() null (no foreground package) manual=$manual")
-            if (manual) ocrView.showError(
-                coreService,
-                coreService.getString(R.string.ocr_error_no_foreground_app)
-            )
-            ocrDoing = false
-            return
-        }
-
-        val packageName = when {
-            manual -> pkg
-            pkg in PrefManager.appWhiteList -> pkg
-            else -> {
-                Logger.d(
-                    "[TapBack→OCR] skip: package not in whitelist pkg=$pkg manual=$manual " +
-                            "(double-tap only runs OCR for whitelisted apps)",
+        var startedCapture = false
+        try {
+            if (!OcrTools.requestPermission()) {
+                Logger.d("[TapBack→OCR] skip: accessibility not ready manual=$manual")
+                if (manual) ocrView.showError(
+                    coreService,
+                    coreService.getString(R.string.ocr_error_accessibility_not_ready)
                 )
-                ocrDoing = false
                 return
             }
-        }
 
-        triggerVibration()
-        Logger.i("[TapBack→OCR] proceed: pkg=$packageName manual=$manual")
-        executeOcrFlow(packageName, manual)
+            OcrTools.collapseStatusBar()
+            val packageName = OcrTools.getTopApp() ?: run {
+                Logger.d("[TapBack→OCR] skip: no foreground package manual=$manual")
+                if (manual) {
+                    val message = if (OcrTools.isServiceConnected()) R.string.ocr_error_no_foreground_app
+                    else R.string.ocr_error_accessibility_not_ready
+                    ocrView.showError(coreService, coreService.getString(message))
+                }
+                return
+            }
+            if (!manual && packageName !in PrefManager.appWhiteList) {
+                Logger.d("[TapBack→OCR] skip: package not in whitelist pkg=$packageName")
+                return
+            }
+
+            startedCapture = true
+            triggerVibration()
+            Logger.i("[TapBack→OCR] proceed: pkg=$packageName manual=$manual")
+            executeOcrFlow(packageName, manual)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Logger.e("OCR flow error", error)
+            ocrView.dismiss()
+        } finally {
+            ocrDoing = false
+            if (startedCapture && !PrefManager.ocrAccessibilityKeepAlive) {
+                SelectToSpeakService.instance?.disableSelf()
+            }
+        }
     }
 
     /**
@@ -200,67 +211,52 @@ class OcrService : ICoreService() {
      * 所有错误和结果均通过横幅展示，不使用 Toast。
      * @param manual 是否手动触发，手动且识别成功时弹窗询问是否记住此页面
      */
-    private fun executeOcrFlow(packageName: String, manual: Boolean = false) {
+    private suspend fun executeOcrFlow(packageName: String, manual: Boolean = false) {
+        val startTime = System.currentTimeMillis()
+        val structFp = SelectToSpeakService.structFp ?: ""
+        // 1. 先在IO线程截图（视觉模式返回图片Base64，规则模式返回OCR文本）
+        val useVision = PrefManager.aiVisionRecognition
+        val data = withContext(Dispatchers.IO) { performOcrCapture(useVision) }
+            ?: return  // performOcrCapture 内部已通过横幅展示错误
 
-        coreService.lifecycleScope.launch {
-            val startTime = System.currentTimeMillis()
-            try {
-                val structFp = SelectToSpeakService.structFp ?: ""
-                // 1. 先在IO线程截图（视觉模式返回图片Base64，规则模式返回OCR文本）
-                val useVision = PrefManager.aiVisionRecognition
-                val data = withContext(Dispatchers.IO) { performOcrCapture(useVision) }
-                    ?: return@launch  // performOcrCapture 内部已通过横幅展示错误
-
-                if (!useVision && !AnalysisUtils.inWhitelist(data)) {
-                    Logger.d("OCR text filtered by keyword rules")
-                    ocrView.showError(
-                        coreService,
-                        coreService.getString(R.string.ocr_error_keyword_filtered)
-                    )
-                    return@launch
-                }
-
-                Logger.d("OCR data length: ${data.length}")
-
-                // 2. 更新横幅：正在AI识别
-                ocrView.updateStatus(coreService.getString(R.string.ocr_status_ai_analyzing))
-
-                // 3. 发送给JS引擎（视觉模式传图，规则模式传文本）
-                val result = withContext(Dispatchers.IO) {
-                    send2JsEngine(data, packageName, manual)
-                }
-
-                val totalTime = System.currentTimeMillis() - startTime
-                Logger.d("OCR completed in ${totalTime}ms")
-
-                // 4. 在横幅上显示最终结果（展示服务端返回的具体信息）
-                val billData = result.data
-                if (billData != null) {
-                    val moneyText = String.format("¥%.2f", billData.billInfoModel.money)
-
-                    ocrView.showSuccess(coreService, moneyText) {
-                        if (PrefManager.ocrAccessibilityAutoTrigger) {
-                            val activityName = SelectToSpeakService.topActivity ?: ""
-                            showRememberPageDialog(structFp, packageName, activityName)
-                        }
-                    }
-                } else {
-                    ocrView.showError(coreService, result.msg)
-                }
-
-            } catch (e: Exception) {
-                Logger.e("OCR flow error", e)
-                ocrView.dismiss()
-            } finally {
-                ocrDoing = false
-                // 常驻后台关闭时，OCR 结束后停止无障碍服务
-                if (!PrefManager.ocrAccessibilityKeepAlive) {
-                    SelectToSpeakService.instance?.disableSelf()
-                }
-            }
+        if (!useVision && !AnalysisUtils.inWhitelist(data)) {
+            Logger.d("OCR text filtered by keyword rules")
+            ocrView.showError(
+                coreService,
+                coreService.getString(R.string.ocr_error_keyword_filtered)
+            )
+            return
         }
 
+        Logger.d("OCR data length: ${data.length}")
+
+        // 2. 更新横幅：正在AI识别
+        ocrView.updateStatus(coreService.getString(R.string.ocr_status_ai_analyzing))
+
+        // 3. 发送给JS引擎（视觉模式传图，规则模式传文本）
+        val result = withContext(Dispatchers.IO) {
+            send2JsEngine(data, packageName, manual)
+        }
+
+        val totalTime = System.currentTimeMillis() - startTime
+        Logger.d("OCR completed in ${totalTime}ms")
+
+        // 4. 在横幅上显示最终结果（展示服务端返回的具体信息）
+        val billData = result.data
+        if (billData != null) {
+            val moneyText = String.format("¥%.2f", billData.billInfoModel.money)
+
+            ocrView.showSuccess(coreService, moneyText) {
+                if (PrefManager.ocrAccessibilityAutoTrigger) {
+                    val activityName = SelectToSpeakService.topActivity ?: ""
+                    showRememberPageDialog(structFp, packageName, activityName)
+                }
+            }
+        } else {
+            ocrView.showError(coreService, result.msg)
+        }
     }
+
     /**
      * 展示记住页面弹窗
      * 若已有匹配规则则不再弹窗。Service 环境下 BaseSheetDialog 自动使用悬浮窗模式
@@ -443,6 +439,9 @@ class OcrService : ICoreService() {
     ): ResultModel<BillResultModel> {
         val useVision = PrefManager.aiVisionRecognition
         Logger.d("app=$app, text=${text.take(80)}..., useVision=$useVision, manual=$manual")
+        if (WorkMode.isOcrOrLSPatch() && !waitForLocalServer()) {
+            return ResultModel(503, coreService.getString(R.string.server_error_connection_message), null)
+        }
         val result = JsAPI.analysis(
             DataType.OCR,
             text,
@@ -458,6 +457,21 @@ class OcrService : ICoreService() {
         }
         return result
     }
+
+    private suspend fun waitForLocalServer(): Boolean = withTimeoutOrNull(4_000L) {
+        val address = InetSocketAddress("127.0.0.1", Server.PORT)
+        var ready = false
+        while (!ready) {
+            ready = try {
+                Socket().use { it.connect(address, 200) }
+                true
+            } catch (_: IOException) {
+                delay(100)
+                false
+            }
+        }
+        ready
+    } ?: false
 
     companion object : IService {
 

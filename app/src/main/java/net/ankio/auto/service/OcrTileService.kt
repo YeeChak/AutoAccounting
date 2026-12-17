@@ -15,8 +15,8 @@
 
 package net.ankio.auto.service
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
-import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -41,18 +41,24 @@ class OcrTileService : TileService() {
         val intent = OCRIntent().toIntent().apply { putExtra("manual", true) }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val options = ActivityOptions.makeBasic()
+                    .setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
                 startActivityAndCollapse(
                     PendingIntent.getActivity(
                         this,
                         0,
                         intent,
-                        PendingIntent.FLAG_IMMUTABLE
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                        options.toBundle()
                     )
                 )
             } else {
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(intent)
             }
-        }.onFailure { Logger.e("Tile OCR trigger failed: ${it.message}", it) }
+        }.onFailure {
+            Logger.e("Tile activity launch failed, trying CoreService", it)
+            CoreService.start(this, intent)
+        }
     }
 }
