@@ -36,8 +36,8 @@ class AppListAdapter(
         val binding = holder.binding
         binding.root.setOnClickListener {
             val app = holder.item ?: return@setOnClickListener
-            val installedApp = context.isAppInstalled(app.pkg)
-            if (!installedApp && app.link.isNotEmpty()) {
+            val available = !app.isLocalApp() || context.isAppInstalled(app.pkg)
+            if (!available && app.link.isNotEmpty()) {
                 CustomTabsHelper.launchUrlOrCopy(app.link)
             } else {
                 binding.checkbox.isChecked = true
@@ -54,11 +54,15 @@ class AppListAdapter(
     ) {
         val binding = holder.binding
         val installedApp = context.isAppInstalled(data.pkg)
+        val available = !data.isLocalApp() || installedApp
+        Glide.with(binding.appIcon).clear(binding.appIcon)
 
         // 优先使用系统图标（已安装）
         val appIconDrawable = if (installedApp) getAppIcon(data.pkg) else null
         if (appIconDrawable != null) {
             binding.appIcon.setImageDrawable(appIconDrawable)
+        } else if (data.iconRes() != 0) {
+            binding.appIcon.setImageResource(data.iconRes())
         } else if (data.icon.startsWith("http")) {
             Glide.with(binding.appIcon).load(data.icon).into(binding.appIcon)
         } else {
@@ -66,7 +70,7 @@ class AppListAdapter(
         }
 
         // 未安装时置灰
-        if (!installedApp) {
+        if (!available) {
             val matrix = ColorMatrix().apply { setSaturation(0f) }
             binding.appIcon.colorFilter = ColorMatrixColorFilter(matrix)
         } else {
@@ -75,7 +79,7 @@ class AppListAdapter(
 
         binding.appName.text = data.name
         binding.appDesc.text = data.desc
-        binding.appPackageName.text = data.pkg
+        binding.appPackageName.text = data.pkg.takeIf { data.isLocalApp() }.orEmpty()
         binding.checkbox.isChecked = data.pkg == selectApp
     }
 

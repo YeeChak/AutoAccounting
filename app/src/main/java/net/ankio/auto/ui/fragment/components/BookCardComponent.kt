@@ -24,6 +24,7 @@ import com.google.android.material.elevation.SurfaceColors
 import com.google.gson.Gson
 import net.ankio.auto.R
 import net.ankio.auto.adapter.AppAdapterManager
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
 import net.ankio.auto.databinding.CardBookBinding
 import net.ankio.auto.ui.api.BaseComponent
 import net.ankio.auto.ui.api.BaseSheetDialog
@@ -34,6 +35,7 @@ import net.ankio.auto.ui.fragment.CategoryFragment
 import net.ankio.auto.ui.theme.DynamicColors
 import net.ankio.auto.ui.utils.AppUtils
 import net.ankio.auto.ui.utils.PaletteManager
+import net.ankio.auto.ui.utils.ToastUtils
 import net.ankio.auto.ui.utils.load
 import net.ankio.auto.utils.PrefManager
 
@@ -65,10 +67,15 @@ class BookCardComponent(binding: CardBookBinding) :
 
         binding.btnRefresh.setOnClickListener {
             val adapter = AppAdapterManager.adapter()
-            adapter.syncAssets()
+            if (adapter is EzBookkeepingAdapter &&
+                (PrefManager.ezBookkeepingUrl.isBlank() || PrefManager.ezBookkeepingToken.isBlank())
+            ) {
+                ToastUtils.info(R.string.ezb_config_error)
+                onRedirect?.invoke(R.id.recordingPreferenceFragment, null)
+            } else {
+                adapter.syncAssets()
+            }
         }
-
-        initActionGrid(actionItems())
 
         binding.cardHeader.setCardBackgroundColor(DynamicColors.SurfaceColor1)
         binding.cardActions.setCardBackgroundColor(DynamicColors.SurfaceColor1)
@@ -77,6 +84,7 @@ class BookCardComponent(binding: CardBookBinding) :
 
     override fun onComponentResume() {
         super.onComponentResume()
+        initActionGrid(actionItems())
         val adapter = AppAdapterManager.adapter()
         binding.btnRefresh.visibility = if (adapter.supportSyncAssets()) {
             View.VISIBLE
@@ -84,9 +92,15 @@ class BookCardComponent(binding: CardBookBinding) :
             View.GONE
         }
         binding.tvAppName.text = adapter.name
-        binding.tvPackageName.text = adapter.pkg
-        val appInfo = AppUtils.get(adapter.pkg)
-        binding.ivAppIcon.setImageDrawable(appInfo?.icon)
+        binding.tvPackageName.text = if (!adapter.isLocalApp() && adapter is EzBookkeepingAdapter) {
+            PrefManager.ezBookkeepingUrl.ifBlank { binding.root.context.getString(R.string.ezb_no_server) }
+        } else adapter.pkg
+        val appIcon = if (adapter.isLocalApp()) AppUtils.get(adapter.pkg)?.icon else null
+        when {
+            appIcon != null -> binding.ivAppIcon.setImageDrawable(appIcon)
+            adapter.iconRes() != 0 -> binding.ivAppIcon.setImageResource(adapter.iconRes())
+            else -> binding.ivAppIcon.setImageResource(R.mipmap.ic_launcher)
+        }
     }
 
 
@@ -95,6 +109,15 @@ class BookCardComponent(binding: CardBookBinding) :
      */
     private fun actionItems(): List<ActionTile> {
         val list = ArrayList<ActionTile>()
+        if (PrefManager.bookApp == EzBookkeepingAdapter.PKG) {
+            list.add(
+                ActionTile(
+                    icon = R.drawable.ic_ezbookkeeping,
+                    label = R.string.ezb_open_settings,
+                    onClick = { onRedirect?.invoke(R.id.recordingPreferenceFragment, null) }
+                )
+            )
+        }
 
         // ——— 账本管理（多账本功能开启时才出现，可在其中选择默认账本） ———
         if (PrefManager.featureMultiBook) {
@@ -241,7 +264,6 @@ class BookCardComponent(binding: CardBookBinding) :
     }
 
 
-    /** 在 Activity/Fragment 初始化时调用 */
     private fun initActionGrid(actions: List<ActionTile>) {
         val grid = binding.gridActions                    // ← XML 里的 id
         grid.removeAllViews()

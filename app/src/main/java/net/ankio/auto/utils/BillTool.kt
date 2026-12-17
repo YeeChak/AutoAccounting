@@ -18,7 +18,7 @@ package net.ankio.auto.utils
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import com.google.android.material.textview.MaterialTextView
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ankio.auto.App
@@ -34,7 +34,9 @@ import net.ankio.auto.ui.utils.ToastUtils
 import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BillInfoModel
+import org.ezbook.server.models.ResultModel
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 
 object BillTool {
@@ -164,45 +166,60 @@ object BillTool {
         return "$category1 - $category2"
     }
 
+    private val syncingBills = AtomicBoolean(false)
+
     fun syncBills() {
+        if (!syncingBills.compareAndSet(false, true)) return
         App.launch {
-            // 开始同步提示
-            ToastUtils.info(R.string.sync_starting)
-
-            // 获取所有未同步的账单
-            val billsToSync = BillAPI.sync()
-
-            if (billsToSync.isEmpty()) {
-                ToastUtils.info(R.string.sync_no_bills)
-                return@launch
+            try {
+                syncBillsInOrder()
+            } finally {
+                syncingBills.set(false)
             }
-
-            var syncedCount = 0
-
-            // 逐个同步账单
-            billsToSync.forEach { bill ->
-                try {
-                    val adapter = AppAdapterManager.adapter()
-                    // 不走 syncBill，避免与 adapter.sleep() 叠加延迟
-                    adapter.syncBill(prepareBillForSync(bill))
-                    if (adapter is QianJiAdapter && WorkMode.isXposedOrLSPatch()) {
-                        waitSynced(bill.id)
-                    } else {
-                        delay(3000L.milliseconds)
-                    }
-                    syncedCount++
-                } catch (e: Exception) {
-                    Logger.e("同步账单失败: ${bill.id}", e)
-                    // 继续同步其他账单，不因单个失败而中断
-                }
-            }
-
-            ToastUtils.info(
-                autoApp.resources.getQuantityString(R.plurals.sync_completed, syncedCount, syncedCount)
-            )
-
-
         }
+    }
+
+    private suspend fun syncBillsInOrder() {
+        // 开始同步提示
+        ToastUtils.info(R.string.sync_starting)
+
+        // 获取所有未同步的账单
+        val billsToSync = BillAPI.sync()
+
+        if (billsToSync.isEmpty()) {
+            ToastUtils.info(R.string.sync_no_bills)
+            return
+        }
+
+        val adapter = AppAdapterManager.adapter()
+        var syncedCount = 0
+        var failedCount = 0
+
+        // 逐个同步账单
+        billsToSync.forEach { bill ->
+            try {
+                val ok = adapter.syncBillSuspend(prepareBillForSync(bill, preserveAccounts = !adapter.isLocalApp()))
+                if (adapter is QianJiAdapter && WorkMode.isXposedOrLSPatch()) {
+                    waitSynced(bill.id)
+                } else {
+                    // Keep the original batch pacing for external activity launches.
+                    val sleepMs = adapter.sleep().takeUnless { it == 0L && adapter.isLocalApp() } ?: 3000L
+                    if (sleepMs > 0) delay(sleepMs.milliseconds)
+                }
+                if (ok) syncedCount++ else failedCount++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failedCount++
+                Logger.e("同步账单失败: ${bill.id}", e)
+                // 继续同步其他账单，不因单个失败而中断
+            }
+        }
+
+        val summary = if (failedCount > 0) {
+            autoApp.getString(R.string.ezb_batch_summary, syncedCount, failedCount)
+        } else autoApp.resources.getQuantityString(R.plurals.sync_completed, syncedCount, syncedCount)
+        ToastUtils.info(summary)
     }
 
     /**
@@ -210,14 +227,15 @@ object BillTool {
      *
      * 本地库中的原始字段保持不变；只影响同步出去的内容：
      * - 关闭手续费/优惠：不传 fee
-     * - 关闭资产管理：不传账户，且 Transfer 降级为 Expend
+     * - 关闭资产管理：本地适配器不传账户，且 Transfer 降级为 Expend
+     * - 远程账本保留账户及转账类型，以便验证账户并避免错记支出
      */
-    fun prepareBillForSync(bill: BillInfoModel): BillInfoModel {
+    fun prepareBillForSync(bill: BillInfoModel, preserveAccounts: Boolean = false): BillInfoModel {
         val syncBill = bill.copy()
         if (!PrefManager.featureFee) {
             syncBill.fee = 0.0
         }
-        if (!PrefManager.featureAssetManage) {
+        if (!preserveAccounts && !PrefManager.featureAssetManage) {
             if (syncBill.type == BillType.Transfer) {
                 syncBill.type = BillType.Expend
             }
@@ -241,9 +259,12 @@ object BillTool {
         }
     }
 
-    suspend fun syncBill(billInfoModel: BillInfoModel) {
-        AppAdapterManager.adapter().syncBill(prepareBillForSync(billInfoModel))
-        delay(AppAdapterManager.adapter().sleep())
+    suspend fun syncBill(billInfoModel: BillInfoModel): Boolean {
+        val adapter = AppAdapterManager.adapter()
+        val ok = adapter.syncBillSuspend(prepareBillForSync(billInfoModel, preserveAccounts = !adapter.isLocalApp()))
+        val sleepMs = adapter.sleep()
+        if (sleepMs > 0) delay(sleepMs.milliseconds)
+        return ok
     }
 
     fun saveBill(bill: BillInfoModel, onComplete: (() -> Unit)? = null) {
@@ -255,13 +276,19 @@ object BillTool {
         // 异步保存
         App.launchIO {
             try {
-                BillAPI.put(bill)
+                val response = BillAPI.put(bill)
+                if (!AppAdapterManager.adapter().isLocalApp() && bill.id <= 0) {
+                    val result = response as? ResultModel<*>
+                    bill.id = result?.takeIf { it.code == 200 }?.data?.toString()?.toLongOrNull()
+                        ?.takeIf { it > 0 } ?: error("Could not persist bill before upload")
+                }
+                var syncSucceeded = true
                 // 若未开启手动同步，则根据延迟同步阈值决定同步策略
                 if (!PrefManager.manualSync && !bill.isChild()) {
                     val threshold = PrefManager.delayedSyncThreshold
                     if (threshold == 0) {
                         // 阈值为0表示实时同步，立即同步当前账单
-                        syncBill(bill)
+                        syncSucceeded = syncBill(bill)
                     } else {
                         // 阈值大于0，检查未同步账单数量
                         val unsyncedBills = BillAPI.sync()
@@ -281,7 +308,7 @@ object BillTool {
                 // 在UI线程执行回调
                 App.launch {
                     // 显示成功提示
-                    if (PrefManager.showSuccessPopup) {
+                    if (syncSucceeded && PrefManager.showSuccessPopup) {
                         val message = autoApp.getString(
                             R.string.auto_success,
                             bill.money.toString()

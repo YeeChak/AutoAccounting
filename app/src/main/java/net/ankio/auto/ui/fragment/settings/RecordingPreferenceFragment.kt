@@ -20,6 +20,8 @@ import androidx.navigation.fragment.findNavController
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
 import net.ankio.auto.R
+import net.ankio.auto.adapter.AppAdapterManager
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingPreferences
 import net.ankio.auto.http.api.RuleManageAPI
 import net.ankio.auto.ui.api.BasePreferenceFragment
 import net.ankio.auto.ui.api.BaseSheetDialog
@@ -38,6 +40,8 @@ import rikka.material.preference.MaterialSwitchPreference
  */
 class RecordingPreferenceFragment : BasePreferenceFragment() {
 
+    private val ezBookkeeping by lazy { EzBookkeepingPreferences(this, ::updatePreferenceSummaries) }
+
     override fun getTitleRes(): Int = R.string.setting_title_recording
 
     override fun getPreferencesRes(): Int = R.xml.settings_recording
@@ -49,6 +53,7 @@ class RecordingPreferenceFragment : BasePreferenceFragment() {
      */
     override fun setupPreferences() {
         super.setupPreferences()
+        ezBookkeeping.bind()
 
         // 记账应用设置
         findPreference<Preference>("bookApp")?.setOnPreferenceClickListener {
@@ -150,6 +155,7 @@ class RecordingPreferenceFragment : BasePreferenceFragment() {
      * 更新设置项的摘要显示
      */
     private fun updatePreferenceSummaries() {
+        ezBookkeeping.refresh()
         // 默认账本
         findPreference<Preference>("defaultBook")?.apply {
             summary = PrefManager.defaultBook.ifEmpty {
@@ -159,9 +165,7 @@ class RecordingPreferenceFragment : BasePreferenceFragment() {
 
         // 记账应用
         findPreference<Preference>("bookApp")?.apply {
-            summary = PrefManager.bookApp.ifEmpty {
-                getString(R.string.setting_book_app_summary)
-            }
+            summary = AppAdapterManager.adapter().name
         }
 
         // 备注格式

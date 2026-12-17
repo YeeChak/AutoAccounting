@@ -21,7 +21,9 @@ import android.view.MenuItem
 import android.view.View
 import androidx.appcompat.widget.SearchView
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.checkbox.MaterialCheckBox
 import net.ankio.auto.R
+import net.ankio.auto.adapter.AppAdapterManager
 import net.ankio.auto.databinding.FragmentBillBinding
 import net.ankio.auto.http.api.BillAPI
 import net.ankio.auto.storage.Logger
@@ -93,10 +95,14 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
 
         // 设置长按事件
         adapter.setOnItemLongClickListener { item, _, itemAdapter ->
-            if (!net.ankio.auto.utils.PrefManager.confirmDeleteBill) {
-                deleteBill(item, itemAdapter)
+            val bookAdapter = AppAdapterManager.adapter()
+            val canDeleteRemote = item.state == BillState.Synced && bookAdapter.canDeleteRemoteBill(item.id)
+            if (!net.ankio.auto.utils.PrefManager.confirmDeleteBill && !canDeleteRemote) {
+                deleteBill(item, itemAdapter, deleteRemote = false)
             } else {
-                showDeleteConfirmDialog { deleteBill(item, itemAdapter) }
+                showDeleteConfirmDialog(showRemoteDeleteOption = canDeleteRemote) { deleteRemote ->
+                    deleteBill(item, itemAdapter, deleteRemote)
+                }
             }
         }
 
@@ -238,21 +244,35 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
      */
     private fun deleteBill(
         item: org.ezbook.server.db.model.BillInfoModel,
-        itemAdapter: net.ankio.auto.ui.adapter.BillItemAdapter
+        itemAdapter: net.ankio.auto.ui.adapter.BillItemAdapter,
+        deleteRemote: Boolean
     ) {
-        Logger.i("删除账单: ${item.id}")
-        itemAdapter.removeItem(item)
-        launch { BillAPI.remove(item.id) }
+        val bookAdapter = AppAdapterManager.adapter()
+        launch {
+            if (deleteRemote && (!bookAdapter.canDeleteRemoteBill(item.id) ||
+                    !bookAdapter.deleteRemoteBillSuspend(item.id))) return@launch
+            itemAdapter.removeItem(item)
+            BillAPI.remove(item.id)
+            if (!deleteRemote) bookAdapter.onLocalBillRemoved(item.id)
+        }
     }
 
     /**
      * 显示删除确认对话框
      */
-    private fun showDeleteConfirmDialog(onConfirm: () -> Unit) {
+    private fun showDeleteConfirmDialog(showRemoteDeleteOption: Boolean, onConfirm: (Boolean) -> Unit) {
+        val checkbox = if (showRemoteDeleteOption) {
+            MaterialCheckBox(requireContext()).apply {
+                setText(R.string.ezb_delete_remote_option)
+                isChecked = true
+                setPaddingRelative(0, (12 * resources.displayMetrics.density).toInt(), 0, 0)
+            }
+        } else null
         BaseSheetDialog.create<BottomSheetDialogBuilder>(requireContext())
             .setTitleInt(R.string.delete_title)
             .setMessage(R.string.delete_bill_message)
-            .setPositiveButton(R.string.sure_msg) { _, _ -> onConfirm() }
+            .apply { if (checkbox != null) addCustomView(checkbox) }
+            .setPositiveButton(R.string.sure_msg) { _, _ -> onConfirm(checkbox?.isChecked == true) }
             .setNegativeButton(R.string.cancel_msg) { _, _ -> }
             .show()
     }
@@ -327,6 +347,7 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
                 Logger.i("清空账单数据")
                 launch {
                     BillAPI.clear()
+                    AppAdapterManager.adapter().onLocalBillsCleared()
                     reload()
                 }
             }

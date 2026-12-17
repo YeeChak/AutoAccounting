@@ -52,7 +52,9 @@ class IntroPageAppFragment : BaseIntroPageFragment<FragmentIntroPageAppBinding>(
             val card = ExpandableCardView(requireContext()).apply {
                 enableTint(false)
                 // icon 可能是 URL，也可能是本地资源名
-                if (app.icon.startsWith("http")) {
+                if (app.iconRes() != 0) {
+                    icon.setImageResource(app.iconRes())
+                } else if (app.icon.startsWith("http")) {
                     Glide.with(this).load(app.icon).into(icon)
                 } else {
                     icon.setImageResource(R.mipmap.ic_launcher)
@@ -61,7 +63,7 @@ class IntroPageAppFragment : BaseIntroPageFragment<FragmentIntroPageAppBinding>(
                 setDescription(app.desc)
                 setOnCardClickListener {
                     //判断App是否安装
-                    if (!context.isAppInstalled(app.pkg) && app.link.isNotEmpty()) {
+                    if (app.isLocalApp() && !context.isAppInstalled(app.pkg) && app.link.isNotEmpty()) {
                         CustomTabsHelper.launchUrl(app.link.toUri())
                     }
                 }

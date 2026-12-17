@@ -24,6 +24,35 @@
             android:title="@string/setting_delayed_sync_threshold" />
     </PreferenceCategory>
 
+    <PreferenceCategory
+        android:key="ezBookkeepingCategory"
+        android:title="@string/setting_category_ezbookkeeping">
+        <Preference
+            android:key="ezBookkeepingUrl"
+            android:persistent="false"
+            android:title="@string/ezb_server_url" />
+        <Preference
+            android:key="ezBookkeepingToken"
+            android:persistent="false"
+            android:title="@string/ezb_api_token" />
+        <Preference
+            android:key="ezBookkeepingTestConnection"
+            android:persistent="false"
+            android:title="@string/ezb_test" />
+        <Preference
+            android:key="ezBookkeepingSyncNow"
+            android:persistent="false"
+            android:title="@string/ezb_sync" />
+        <Preference
+            android:key="ezBookkeepingDefaultAccount"
+            android:persistent="false"
+            android:title="@string/ezb_default_account" />
+        <Preference
+            android:key="ezBookkeepingDefaultTransferCategory"
+            android:persistent="false"
+            android:title="@string/ezb_default_transfer" />
+    </PreferenceCategory>
+
     <!-- 记录方式 -->
     <PreferenceCategory android:title="@string/setting_category_recording_mode">
         <rikka.material.preference.MaterialSwitchPreference
@@ -216,6 +245,5 @@
 
         <!-- 记账应用已在"记账应用"分类中，这里不再重复 -->
     </PreferenceCategory>
-
 </PreferenceScreen>
 

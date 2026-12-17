@@ -193,6 +193,34 @@ object PrefManager {
         get() = getString(Setting.BOOK_APP_ID, DefaultData.BOOK_APP)
         set(value) = putString(Setting.BOOK_APP_ID, value)
 
+    private val ezBookkeepingCredentials by lazy {
+        MMKV.mmkvWithID("ezbookkeeping_credentials", MMKV.MULTI_PROCESS_MODE, autoApp.noBackupFilesDir.absolutePath)
+    }
+
+    var ezBookkeepingToken: String
+        get() = ezBookkeepingCredentials.getString("ezbookkeeping_api_token", "").orEmpty()
+        set(value) = ezBookkeepingCredentials.edit { putString("ezbookkeeping_api_token", value) }
+
+    var ezBookkeepingUrl: String
+        get() = getString("ezbookkeeping_server_url", "")
+        set(value) = pref.edit { putString("ezbookkeeping_server_url", value) }
+
+    var ezBookkeepingDefaultAccount: String
+        get() = getString("ezbookkeeping_default_account", "")
+        set(value) = pref.edit { putString("ezbookkeeping_default_account", value) }
+
+    var ezBookkeepingDefaultTransferCategoryId: String
+        get() = getString("ezbookkeeping_default_transfer_category_id", "")
+        set(value) = pref.edit { putString("ezbookkeeping_default_transfer_category_id", value) }
+
+    var ezBookkeepingBillLinks: String
+        get() = getString("ezbookkeeping_bill_links", "")
+        set(value) = pref.edit { putString("ezbookkeeping_bill_links", value) }
+
+    var ezBookkeepingMetadataCache: String
+        get() = getString("ezbookkeeping_metadata_cache", "")
+        set(value) = pref.edit { putString("ezbookkeeping_metadata_cache", value) }
+
     /** 手动同步模式 - 开启后保存账单不主动调用同步 */
     var manualSync: Boolean
         get() = getBoolean(Setting.MANUAL_SYNC, DefaultData.MANUAL_SYNC)

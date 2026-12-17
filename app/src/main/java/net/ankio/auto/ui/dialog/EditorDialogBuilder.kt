@@ -52,6 +52,7 @@ class EditorDialogBuilder internal constructor(
     context: android.content.Context
 ) : BottomSheetDialogBuilder(context) {
 
+    private var strictPassword = false
     private var inputTypeInt: Int = InputType.TYPE_CLASS_TEXT
     private var isMultiLine: Boolean = false
     private var minLines: Int = 1
@@ -87,12 +88,16 @@ class EditorDialogBuilder internal constructor(
      * @param inputType 输入类型，如 InputType.TYPE_CLASS_NUMBER
      * @return 当前构建器实例，支持链式调用
      */
+    fun setStrictPassword(strict: Boolean) = apply { strictPassword = strict }
+
+    private fun editorInputType(type: Int) = if (strictPassword) type else adjustInputTypeForDebug(type)
+
     fun setInputType(inputType: Int) = apply {
         this.inputTypeInt = inputType
         if (::editText.isInitialized) {
             // 调试模式下，如果为密码输入类型，则切换为明文输入类型，便于调试
             // 非调试模式保持原样，确保不破坏用户空间（Never break userspace）
-            editText.inputType = adjustInputTypeForDebug(inputType)
+            editText.inputType = editorInputType(inputType)
         }
     }
 
@@ -153,7 +158,11 @@ class EditorDialogBuilder internal constructor(
         // 预填内容与输入类型
         editText.setText(message)
         // 调试模式下，如果为密码输入类型，则切换为明文输入类型；否则按原样设置
-        editText.inputType = adjustInputTypeForDebug(inputTypeInt)
+        editText.inputType = editorInputType(inputTypeInt)
+        if (strictPassword) {
+            editText.isSaveEnabled = false
+            editText.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
 
         // 应用辅助提示（显示在输入框下方）
         helperText?.let { inputLayout.helperText = it }

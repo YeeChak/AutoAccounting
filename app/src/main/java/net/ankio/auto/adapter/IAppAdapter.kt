@@ -47,8 +47,25 @@ interface IAppAdapter {
     // 从目标App同步待退款及报销的账单
     fun syncWaitBills(billAction: BillAction, bookName: String)
 
+    suspend fun syncWaitBillsSuspend(billAction: BillAction, bookName: String): Boolean = false
+
+    fun canDeleteRemoteBill(billId: Long): Boolean = false
+    suspend fun deleteRemoteBillSuspend(billId: Long): Boolean = true
+    fun onLocalBillRemoved(billId: Long) = Unit
+    fun onLocalBillsCleared() = Unit
+
     //将账单同步到目标APP
     fun syncBill(billInfoModel: BillInfoModel)
+
+    fun isLocalApp(): Boolean = true
+
+    @androidx.annotation.DrawableRes
+    fun iconRes(): Int = 0
+
+    suspend fun syncBillSuspend(billInfoModel: BillInfoModel): Boolean {
+        syncBill(billInfoModel)
+        return true
+    }
 
     //睡眠时间，单位毫秒
     fun sleep(): Long

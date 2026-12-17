@@ -1,0 +1,282 @@
+package net.ankio.auto.adapter.ezbookkeeping
+
+import android.net.Uri
+import com.google.gson.Gson
+import com.google.gson.JsonElement
+import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import net.ankio.auto.http.LocalNetwork
+import net.ankio.auto.http.api.BillAPI
+import net.ankio.auto.http.api.BookBillAPI
+import net.ankio.auto.storage.Logger
+import net.ankio.auto.ui.utils.ToastUtils
+import net.ankio.auto.utils.PrefManager
+import net.ankio.auto.utils.SystemUtils
+import org.ezbook.server.constant.BillAction
+import org.ezbook.server.constant.BillState
+import org.ezbook.server.constant.BillType
+import org.ezbook.server.constant.Setting
+import org.ezbook.server.db.model.AssetsModel
+import org.ezbook.server.db.model.BillInfoModel
+import org.ezbook.server.db.model.BookNameModel
+import org.ezbook.server.db.model.CategoryModel
+import org.ezbook.server.db.model.TagModel
+import org.ezbook.server.models.ResultModel
+import org.ezbook.server.tools.runCatchingExceptCancel
+import java.util.Locale
+
+object EzBookkeepingSyncManager {
+    private val client = EzBookkeepingClient()
+    private val gson = Gson()
+    private val syncMutex = Mutex()
+    private val uploadMutex = Mutex()
+    private val waitBillsMutex = Mutex()
+
+    private data class RecentExpenses(val scope: String, val items: Map<String, EzTransactionItem>)
+
+    @Volatile
+    private var recentExpenses: RecentExpenses? = null
+
+    private fun config(): EzBookkeepingConfig = EzBookkeepingConfig(
+        EzBookkeepingConfig.normalizeServerUrl(PrefManager.ezBookkeepingUrl),
+        PrefManager.ezBookkeepingToken.trim().takeIf { it.isNotEmpty() }
+            ?: throw EzBookkeepingException.ConfigError("Set the API token in Recording Settings."),
+        PrefManager.ezBookkeepingDefaultAccount,
+        PrefManager.ezBookkeepingDefaultTransferCategoryId,
+    )
+
+    internal fun metadata(): EzMetadataSnapshot? =
+        runCatching { EzBookkeepingMetadataStore.load(config()) }.getOrNull()
+
+    suspend fun testConnection(): EzUserProfile = withContext(Dispatchers.IO) {
+        val config = config()
+        val profile = client.testConnection(config)
+        profile.copy(
+            username = profile.username.orEmpty().replace(config.apiToken, "[redacted]"),
+            defaultCurrency = profile.defaultCurrency.orEmpty().replace(config.apiToken, "[redacted]"),
+        )
+    }
+
+    suspend fun syncMetadata(): EzSyncSummary = withContext(Dispatchers.IO) {
+        syncMutex.withLock { syncMetadata(config()) }
+    }
+
+    private fun ensureActiveConfig(expected: EzBookkeepingConfig) {
+        val actual = config()
+        if (actual.serverUrl != expected.serverUrl || actual.apiToken != expected.apiToken ||
+            PrefManager.bookApp != EzBookkeepingAdapter.PKG
+        ) throw EzBookkeepingException.ConfigError("Recording settings changed. Retry with the current settings.")
+    }
+
+    private suspend fun syncMetadata(config: EzBookkeepingConfig): EzSyncSummary {
+        val profile = client.testConnection(config)
+        val accounts = EzBookkeepingMapper.flattenAccounts(client.listAccounts(config))
+        val categories = client.listCategories(config)
+        val tags = client.listTags(config)
+        val (autoTags, cachedTags) = EzBookkeepingMapper.toAutoTags(tags, client.listTagGroups(config))
+        val snapshot = EzMetadataSnapshot(accounts, EzBookkeepingMapper.flattenCategories(categories), cachedTags)
+        ensureActiveConfig(config)
+        updateLocalMetadata(snapshot, categories, autoTags)
+        ensureActiveConfig(config)
+        PrefManager.defaultBook = EzBookkeepingAdapter.BOOK_NAME
+        EzBookkeepingMetadataStore.save(config, snapshot)
+        return EzSyncSummary(accounts.size, snapshot.categories.size, cachedTags.size,
+            profile.defaultCurrency.orEmpty().replace(config.apiToken, "[redacted]"))
+    }
+
+    private suspend fun updateLocalMetadata(
+        snapshot: EzMetadataSnapshot, sourceCategories: Map<Int, List<EzCategory>>, tags: List<TagModel>,
+    ) {
+        val bookId = EzBookkeepingAdapter.BOOK_REMOTE_ID
+        val books = LocalNetwork.post<List<BookNameModel>>("book/list", "{}").getOrThrow().checkedData()
+        val assets = localList<AssetsModel>("assets/list")
+        val existingCategories = mutableListOf<CategoryModel>()
+        for (book in books) {
+            val remoteId = book.remoteId
+            for (type in BillType.entries) {
+                val query = "category/list?book=${Uri.encode(remoteId)}&type=${type.name}"
+                val parents = localList<CategoryModel>("$query&parent=-1")
+                existingCategories.addAll(parents)
+                for (parent in parents) {
+                    existingCategories.addAll(localList("$query&parent=${Uri.encode(parent.remoteId)}"))
+                }
+            }
+        }
+        val oldBook = books.firstOrNull { it.remoteId == bookId }
+        if (books.any { it.name == EzBookkeepingAdapter.BOOK_NAME && it.remoteId != bookId }) {
+            throw EzBookkeepingException.MappingError("A local book already uses the name ezBookkeeping. Rename it before syncing.")
+        }
+        val book = BookNameModel().apply {
+            id = oldBook?.id ?: 0L
+            remoteId = bookId
+            name = EzBookkeepingAdapter.BOOK_NAME
+        }
+        fun nameKey(asset: AssetsModel) = asset.name.trim().lowercase(Locale.ROOT)
+        val legacyAssets = assets.filter { assetKey(it) == null }
+        val legacyByName = legacyAssets.associateBy(::nameKey)
+        val previousAssets = assets.mapNotNull { asset -> assetKey(asset)?.let { it to asset } }.toMap()
+        val newAssets = EzBookkeepingMapper.toAutoAssets(snapshot.accounts).onEach { asset ->
+            asset.id = previousAssets[assetKey(asset)]?.id ?: legacyByName[nameKey(asset)]?.id ?: 0L
+        }
+        val syncedNames = newAssets.mapTo(mutableSetOf(), ::nameKey)
+        val otherAssets = legacyAssets.filterNot { nameKey(it) in syncedNames }
+        val previousCategories = existingCategories.filter { it.remoteBookId == bookId }.associateBy { it.remoteId }
+        val newCategories = EzBookkeepingMapper.toAutoCategories(sourceCategories, bookId).onEach {
+            it.id = previousCategories[it.remoteId]?.id ?: 0L
+        }
+        replaceLocal("book/put", books.filterNot { it.remoteId == bookId } + book)
+        replaceLocal("assets/put", otherAssets + newAssets)
+        replaceLocal("category/put", existingCategories.filterNot { it.remoteBookId == bookId }.distinctBy { it.id } + newCategories)
+        if (tags.isNotEmpty()) {
+            val existingNames = localList<TagModel>("tag/list?limit=0").map { it.name }.toMutableSet()
+            for (tag in tags) {
+                if (existingNames.add(tag.name)) postLocal("tag/put", tag)
+            }
+        }
+    }
+
+    private fun assetKey(asset: AssetsModel): String? = runCatching {
+        JsonParser.parseString(asset.extras).asJsonObject.get("ezbAccountId")?.asString
+    }.getOrNull()
+
+    private suspend inline fun <reified T> localList(path: String): List<T> =
+        LocalNetwork.get<List<T>>(path).getOrThrow().checkedData()
+
+    private fun <T> ResultModel<T>.checkedData(): T {
+        if (code != 200) throw localFailure()
+        return data ?: throw localFailure()
+    }
+
+    private suspend fun replaceLocal(path: String, rows: List<Any>) {
+        val json = gson.toJson(rows)
+        val result = LocalNetwork.post<JsonElement>("$path?md5=${SystemUtils.md5(json)}", json).getOrThrow()
+        if (result.code != 200) throw localFailure()
+    }
+
+    private suspend fun postLocal(path: String, value: Any) {
+        val result = LocalNetwork.post<JsonElement>(path, gson.toJson(value)).getOrThrow()
+        if (result.code != 200) throw localFailure()
+    }
+
+    private fun localFailure() = EzBookkeepingException.MappingError("AutoAccounting could not save the sync result. Please retry.")
+
+    suspend fun syncWaitBills(billAction: BillAction): Boolean = withContext(Dispatchers.IO) {
+        waitBillsMutex.withLock {
+            val expense = billAction == BillAction.SYNC_RECENT_EXPENSE_BILL
+            val storageType = if (expense) Setting.HASH_BILL else Setting.HASH_BAOXIAO_BILL
+            try {
+                if (expense) {
+                    val config = config()
+                    ensureActiveConfig(config)
+                    val items = client.listTransactions(config).take(50)
+                    val categories = EzBookkeepingMetadataStore.load(config)?.categories.orEmpty()
+                    val bills = EzBookkeepingMapper.toBookBills(items, categories)
+                    ensureActiveConfig(config)
+                    val result = BookBillAPI.put(ArrayList(bills), SystemUtils.md5(gson.toJson(bills)), storageType)
+                    if ((result as? ResultModel<*>)?.code != 200) throw localFailure()
+                    val itemsById = items.associateBy { it.id }
+                    recentExpenses = RecentExpenses(
+                        EzBookkeepingMetadataStore.identity(config),
+                        bills.associate { it.remoteId to itemsById.getValue(it.remoteId) },
+                    )
+                } else {
+                    val result = BookBillAPI.put(arrayListOf(), "", storageType)
+                    if ((result as? ResultModel<*>)?.code != 200) throw localFailure()
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (expense) recentExpenses = null
+                BookBillAPI.put(arrayListOf(), "", storageType)
+                val detail = if (error is EzBookkeepingException.ApiError) {
+                    "HTTP ${error.httpCode}, API ${error.errorCode ?: "—"}"
+                } else error.javaClass.simpleName
+                Logger.e("ezBookkeeping bill selection failed: $detail")
+                ToastUtils.error(error.ezUserMessage())
+            }
+            true
+        }
+    }
+
+    fun hasRemoteBillLink(billId: Long): Boolean = billId > 0 && runCatching {
+        val config = config()
+        ensureActiveConfig(config)
+        EzBookkeepingBillLinkStore.get(config, billId) != null
+    }.getOrDefault(false)
+
+    suspend fun deleteRemoteBill(billId: Long): Result<Boolean> = withContext(Dispatchers.IO) {
+        uploadMutex.withLock {
+            runCatchingExceptCancel {
+                val config = config()
+                ensureActiveConfig(config)
+                val remoteId = EzBookkeepingBillLinkStore.get(config, billId)
+                    ?: throw EzBookkeepingException.MappingError("Missing ezBookkeeping transaction link.")
+                if (!client.deleteTransaction(config, remoteId)) {
+                    throw EzBookkeepingException.ApiError(200, null, "Deletion was not confirmed.")
+                }
+                EzBookkeepingBillLinkStore.remove(config, billId)
+                true
+            }
+        }
+    }
+
+    fun unlinkBill(billId: Long) {
+        val config = runCatching { config() }.getOrNull() ?: return
+        EzBookkeepingBillLinkStore.remove(config, billId)
+    }
+
+    fun clearBillLinks() = EzBookkeepingBillLinkStore.clear()
+
+    suspend fun uploadBill(bill: BillInfoModel): Result<EzTransactionResponse> = withContext(Dispatchers.IO) {
+        uploadMutex.withLock {
+            try {
+                val config = config()
+                ensureActiveConfig(config)
+                if (bill.id > 0 && BillAPI.get(bill.id)?.state == BillState.Synced) {
+                    // A concurrent caller already finished. The remote ID is not stored in the bill.
+                    bill.state = BillState.Synced
+                    return@withLock Result.success(EzTransactionResponse(null))
+                }
+                var snapshot = EzBookkeepingMetadataStore.load(config)
+                if (snapshot == null || snapshot.accounts.isEmpty() || snapshot.categories.isEmpty()) {
+                    syncMutex.withLock {
+                        val current = EzBookkeepingMetadataStore.load(config)
+                        if (current == null || current.accounts.isEmpty() || current.categories.isEmpty()) syncMetadata(config)
+                        snapshot = EzBookkeepingMetadataStore.load(config)
+                    }
+                }
+                val refId = if (bill.type == BillType.IncomeRefund) firstSelectedBillId(bill.extendData) else null
+                val refundOriginal = refId?.let { id ->
+                    recentExpenses?.takeIf { it.scope == EzBookkeepingMetadataStore.identity(config) }?.items?.get(id)
+                        ?: runCatchingExceptCancel { client.getTransaction(config, id) }.getOrNull()?.takeIf {
+                            it.id == id && it.type == TX_TYPE_EXPENSE && it.sourceAmount > 0
+                        }
+                }
+                val request = EzBookkeepingMapper.buildTransactionRequest(
+                    bill, snapshot ?: throw localFailure(), config, refundOriginal = refundOriginal,
+                )
+                ensureActiveConfig(config)
+                val response = client.addTransaction(config, request)
+                if (bill.id > 0) {
+                    if (!response.id.isNullOrBlank()) {
+                        EzBookkeepingBillLinkStore.put(config, bill.id, response.id)
+                    }
+                    BillAPI.status(bill.id, true)
+                    if (BillAPI.get(bill.id)?.state != BillState.Synced) throw localFailure()
+                }
+                bill.state = BillState.Synced
+                Result.success(response)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: EzBookkeepingException) {
+                Result.failure(error)
+            } catch (_: Exception) {
+                Result.failure(localFailure())
+            }
+        }
+    }
+}

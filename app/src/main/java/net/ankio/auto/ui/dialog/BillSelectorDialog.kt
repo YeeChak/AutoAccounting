@@ -146,32 +146,28 @@ class BillSelectorDialog internal constructor(
      * - 非主动模式：立即拉取一次，若为空直接返回
      */
     private suspend fun loadDataWithTimeout() = withContext(Dispatchers.IO) {
-        val timeoutMs = 30_000L
-        BookBillAPI.put(arrayListOf(), "", billType.name)
-        withContext(Dispatchers.Main) {
-            AppAdapterManager.adapter().syncWaitBills(billType, bookName)
-        }
-        // 按需求：进入页面先发起请求并显示 loading，2 秒后再开始检查数据
-        delay(2_000)
-        val bills = withTimeoutOrNull(timeoutMs) {
-            val result: List<BookBillModel>
-            while (true) {
-                val list =
-                    runCatching { BookBillAPI.list(if (billType == BillAction.SYNC_RECENT_EXPENSE_BILL) Setting.HASH_BILL else Setting.HASH_BAOXIAO_BILL) }
-                        .onFailure { Logger.e("加载账单数据失败", it) }
-                        .getOrElse { emptyList() }
-
-                Logger.d("获取到账单数量: ${list.size}")
-
-                if (list.isNotEmpty()) {
-                    result = list
-                    break
-                }
-
-                delay(500)
+        val storageType = if (billType == BillAction.SYNC_RECENT_EXPENSE_BILL) {
+            Setting.HASH_BILL
+        } else Setting.HASH_BAOXIAO_BILL
+        BookBillAPI.put(arrayListOf(), "", storageType)
+        val bookAdapter = AppAdapterManager.adapter()
+        val handled = bookAdapter.syncWaitBillsSuspend(billType, bookName)
+        val bills = if (handled) {
+            BookBillAPI.list(storageType)
+        } else {
+            withContext(Dispatchers.Main) {
+                bookAdapter.syncWaitBills(billType, bookName)
             }
-            result
-        } ?: emptyList()
+            delay(2_000)
+            withTimeoutOrNull(30_000L) {
+                var list = BookBillAPI.list(storageType)
+                while (list.isEmpty()) {
+                    delay(500)
+                    list = BookBillAPI.list(storageType)
+                }
+                list
+            }.orEmpty()
+        }
 
         // 清理外部传入但已不存在的报销ID/账单ID
         // 规则：

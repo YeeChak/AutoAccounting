@@ -17,6 +17,7 @@ package net.ankio.auto.adapter
 
 import kotlinx.coroutines.runBlocking
 import net.ankio.auto.App
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
 import net.ankio.auto.constant.WorkMode
 import net.ankio.auto.http.api.AssetsAPI
 import net.ankio.auto.http.api.BillAPI
@@ -51,6 +52,7 @@ object AppAdapterManager {
             YiYuAdapter(), // 一羽记账
             YiMuAdapter(), // 一木记账
             XiaoXinAdapter(), // 小星记账
+            EzBookkeepingAdapter(),
         )
     }
 

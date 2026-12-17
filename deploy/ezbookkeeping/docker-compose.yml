@@ -1,0 +1,35 @@
+services:
+  ezbookkeeping:
+    image: mayswind/ezbookkeeping:${EBK_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:${EBK_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      EBK_SERVER_DOMAIN: ${EBK_DOMAIN:?Set EBK_DOMAIN in .env}
+      EBK_SERVER_ROOT_URL: https://${EBK_DOMAIN}/
+      EBK_DATABASE_TYPE: sqlite3
+      EBK_USER_ENABLE_REGISTER: ${EBK_USER_ENABLE_REGISTER:-false}
+      EBK_SECURITY_SECRET_KEY: ${EBK_SECURITY_SECRET_KEY:?Generate a secret key and set it in .env}
+      EBK_SECURITY_ENABLE_API_TOKEN: "true"
+      EBK_SECURITY_API_TOKEN_ALLOWED_REMOTE_IPS: ${EBK_SECURITY_API_TOKEN_ALLOWED_REMOTE_IPS:-}
+      EBK_SECURITY_TRUSTED_PROXY_IPS: ${EBK_SECURITY_TRUSTED_PROXY_IPS:-127.0.0.1/32}
+      EBK_MCP_ENABLE_MCP: "true"
+      EBK_MCP_MCP_ALLOWED_REMOTE_IPS: ${EBK_MCP_MCP_ALLOWED_REMOTE_IPS:-}
+      EBK_DUPLICATE_CHECKER_DUPLICATE_SUBMISSIONS_INTERVAL: ${EBK_DUPLICATE_CHECKER_DUPLICATE_SUBMISSIONS_INTERVAL:-3600}
+    volumes:
+      - data:/ezbookkeeping/data
+      - storage:/ezbookkeeping/storage
+      - logs:/ezbookkeeping/log
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz.json > /dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  data:
+  storage:
+  logs:
