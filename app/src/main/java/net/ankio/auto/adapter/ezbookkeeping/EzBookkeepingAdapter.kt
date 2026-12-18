@@ -24,7 +24,7 @@ class EzBookkeepingAdapter : IAppAdapter {
     override fun supportSyncAssets() = true
     override fun sleep() = 0L
 
-    override fun features() = listOf(BookFeatures.ASSET_MANAGE, BookFeatures.TAG, BookFeatures.MULTI_CURRENCY)
+    override fun features() = listOf(BookFeatures.ASSET_MANAGE, BookFeatures.TAG, BookFeatures.MULTI_CURRENCY, BookFeatures.FEE)
     override fun canDeleteRemoteBill(billId: Long) = EzBookkeepingSyncManager.hasRemoteBillLink(billId)
 
     override suspend fun deleteRemoteBillSuspend(billId: Long): Boolean =

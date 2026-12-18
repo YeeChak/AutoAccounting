@@ -97,7 +97,7 @@
     <string name="float_remark">Remark</string>
     <string name="float_income">Income</string>
     <string name="float_expend">Expense</string>
-    <string name="float_transfer">Transfer (Credit repayment)</string>
+    <string name="float_transfer">Transfer</string>
     <string name="float_expend_debt">Borrower</string>
     <string name="float_income_debt">Creditor</string>
     <string name="restart">Restart auto accounting</string>
@@ -1116,7 +1116,7 @@
     <string name="ezb_adapter_desc">Sync to your self-hosted ezBookkeeping server</string>
     <string name="ezb_server_url">Server URL</string>
     <string name="ezb_no_server">Server not configured</string>
-    <string name="ezb_delete_remote_option">Also delete from ezBookkeeping</string>
+    <string name="ezb_delete_remote_option">Also delete the transaction and any linked fee from ezBookkeeping</string>
     <string name="ezb_no_token">Token not configured</string>
     <string name="ezb_open_settings">Server Setup</string>
     <string name="ezb_api_token">API token</string>

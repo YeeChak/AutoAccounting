@@ -135,7 +135,7 @@ object DefaultData {
 4) 人名不能作为账户名。
 5) cateName 必须严格从 Category Data（按收入/支出区分）中选择；无精确匹配则填“其他”。
 6) 默认值：currency="CNY"；fee=0；money=0.00；可选文本为空字符串；timeText=""。
-7) 数值：money/fee 输出绝对值；money 保留 2 位小数；小数点用 "."。
+7) 数值：money 输出绝对值，fee 保留符号；money 保留 2 位小数；小数点用 "."。
 8) 输出必须是合法 JSON，字段名严格与 schema 一致，不得多字段或尾随逗号。
 
 # 字段规则
@@ -143,14 +143,15 @@ object DefaultData {
 - accountNameTo：收款账户（若明确出现，否则 ""）。
 - cateName：按 type 从对应的 Category Data 列表中选一个，禁止臆造。
 - currency：若出现则用 3 字母 ISO；否则 "CNY"。
-- fee：明确的手续费；否则 0。
+- fee：实际收取的手续费或服务费填负数，明确的优惠用正数，免手续费或未注明时填 0。
 - money：交易金额（不是余额/限额/可用额度）。
 - shopItem：具体商品名，有则填，否则 ""。
 - shopName：商户或交易对手，有则填，否则 ""。
 - type：只能是 ["Transfer","Income","Expend"]，依据明确的关键词/符号：
-  - Transfer：accountNameFrom 与 accountNameTo 都存在且不同。
-  - Income：收到/入账/到账/退款/收款/转入/充值 等。
-  - Expend：支付/扣款/消费/转出/提现/付款 等。
+  - Transfer：accountNameFrom 与 accountNameTo 都存在且不同。微信零钱提现到本人储蓄卡优先按 Transfer，money 填银行卡实际到账本金，不含手续费。
+  - 本人账户之间的充值优先按 Transfer。例如微信零钱给本人校园卡充值 50 元，转出账户为微信零钱，转入账户为校园卡，money=50.00。未注明手续费时 fee=0，不得推算手续费。
+  - Income：收到/入账/到账/退款/收款/转入等，充值仅在明确是收入时归为收入。
+  - Expend：支付/扣款/消费/转出/付款等，提现仅在无法确定转入账户时归为支出。
 - timeText：若明确出现完整日期时间字符串则填（如 2024-08-02 12:01:22 / 2024/08/02 12:01 / 20240802 120122），否则 ""。
 
 # 消歧规则
@@ -178,6 +179,10 @@ object DefaultData {
 Category Data: 餐饮,交通,购物
 输出：
 {"accountNameFrom":"支付宝","accountNameTo":"","cateName":"餐饮","currency":"CNY","fee":0,"money":36.50,"shopItem":"","shopName":"肯德基","type":"Expend","timeText":"2024-08-02 12:01:22"}
+
+输入：微信零钱提现到招商银行储蓄卡，零钱扣款 100.10 元，到账 100.00 元，手续费 0.10 元
+输出：
+{"accountNameFrom":"微信零钱","accountNameTo":"招商银行储蓄卡","cateName":"其他","currency":"CNY","fee":-0.10,"money":100.00,"shopItem":"零钱提现","shopName":"","type":"Transfer","timeText":""}
 
 输入：推广信息：本店大促销...
 Category Data: 餐饮,交通

@@ -3,27 +3,32 @@ package net.ankio.auto.adapter.ezbookkeeping
 import com.google.gson.Gson
 import net.ankio.auto.utils.PrefManager
 
+internal data class RemoteLink(
+    val scope: String, val billId: Long, val remoteId: String,
+    val feeId: String? = null, val planKey: String? = null,
+)
+
 internal class BillLinks(json: String = "") {
-    private data class Link(val scope: String, val billId: Long, val remoteId: String)
-    private val links = linkedMapOf<Long, Link>()
+    private val links = linkedMapOf<Long, RemoteLink>()
 
     init {
         runCatching {
-            gson.fromJson(json, Array<Link>::class.java)?.forEach {
-                put(it.scope, it.billId, it.remoteId)
-            }
+            gson.fromJson(json, Array<RemoteLink>::class.java)?.forEach { put(it) }
         }.onFailure { clear() }
     }
 
-    fun put(scope: String, billId: Long, remoteId: String) {
+    fun put(scope: String, billId: Long, remoteId: String) = put(RemoteLink(scope, billId, remoteId))
+
+    fun put(link: RemoteLink) {
+        val (scope, billId, remoteId) = link
         if (billId <= 0 || remoteId.isBlank() || scope.isBlank()) return
         links.remove(billId)
-        links[billId] = Link(scope, billId, remoteId)
+        links[billId] = link
         if (links.size > 2000) links.remove(links.keys.first())
     }
 
-    fun get(scope: String, billId: Long): String? =
-        links[billId]?.takeIf { it.scope == scope }?.remoteId
+    fun find(scope: String, billId: Long) = links[billId]?.takeIf { it.scope == scope }
+    fun get(scope: String, billId: Long): String? = find(scope, billId)?.remoteId
 
     fun remove(scope: String, billId: Long) {
         if (get(scope, billId) != null) links.remove(billId)
@@ -56,14 +61,14 @@ internal object EzBookkeepingBillLinkStore {
     }
 
     @Synchronized
-    fun put(config: EzBookkeepingConfig, billId: Long, remoteId: String) {
-        load().put(EzBookkeepingMetadataStore.identity(config), billId, remoteId)
+    fun put(link: RemoteLink) {
+        load().put(link)
         save(cached.toJson())
     }
 
     @Synchronized
-    fun get(config: EzBookkeepingConfig, billId: Long): String? =
-        load().get(EzBookkeepingMetadataStore.identity(config), billId)
+    fun get(config: EzBookkeepingConfig, billId: Long): RemoteLink? =
+        load().find(EzBookkeepingMetadataStore.identity(config), billId)
 
     @Synchronized
     fun remove(config: EzBookkeepingConfig, billId: Long) {

@@ -4,6 +4,45 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EzBookkeepingBillLinkStoreTest {
+    @Test fun splitRetryResumesAfterRestartAndProtectsAgainstEdits() {
+        var links = BillLinks()
+        val main = EzTransactionCreateRequest(4, "4", 123L, 480, "1", 10000, "2", 10000,
+            comment = "", clientSessionId = "main")
+        val fee = main.copy(type = 3, sourceAmount = 10, destinationAccountId = null,
+            destinationAmount = null, clientSessionId = "fee")
+        val attempts = mutableListOf<String>()
+        fun upload(part: EzTransactionCreateRequest?) = uploadLinkedBill(
+            "a", 1, main, part, links.find("a", 1), links::put,
+        ) {
+            attempts.add(it.clientSessionId)
+            if (attempts.size == 2) throw EzBookkeepingException.NetworkError()
+            it.clientSessionId
+        }
+        assertThrows(EzBookkeepingException.NetworkError::class.java) { upload(fee) }
+        links = BillLinks(links.toJson())
+        assertThrows(EzBookkeepingException.MappingError::class.java) { upload(fee.copy(sourceAmount = 11)) }
+        assertThrows(EzBookkeepingException.MappingError::class.java) { upload(null) }
+        upload(fee)
+        links = BillLinks(links.toJson())
+        assertEquals("fee", upload(fee).feeId)
+        assertEquals(listOf("main", "fee", "fee"), attempts)
+        assertNull(links.find("b", 1))
+    }
+
+    @Test fun partialDeleteRetriesOnlyRemainingTransaction() {
+        val links = BillLinks("""[{"scope":"a","billId":1,"remoteId":"old"}]""")
+        assertEquals("old", links.find("a", 1)?.remoteId)
+        links.put(RemoteLink("a", 2, "main", "fee"))
+        val deleted = mutableListOf<String>()
+        fun remove() = deleteLinkedBill(checkNotNull(links.find("a", 2)), links::put) {
+            deleted.add(it)
+            deleted.size != 2
+        }
+        assertThrows(EzBookkeepingException.ApiError::class.java) { remove() }
+        remove()
+        assertEquals(listOf("fee", "main", "main"), deleted)
+    }
+
     @Test fun roundTripAndCleanup() {
         val links = BillLinks("invalid")
         links.put("a", 1, "42")

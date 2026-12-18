@@ -96,7 +96,8 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
         // 设置长按事件
         adapter.setOnItemLongClickListener { item, _, itemAdapter ->
             val bookAdapter = AppAdapterManager.adapter()
-            val canDeleteRemote = item.state == BillState.Synced && bookAdapter.canDeleteRemoteBill(item.id)
+            // 手续费同步失败时，本金可能已经在远端入账。
+            val canDeleteRemote = bookAdapter.canDeleteRemoteBill(item.id)
             if (!net.ankio.auto.utils.PrefManager.confirmDeleteBill && !canDeleteRemote) {
                 deleteBill(item, itemAdapter, deleteRemote = false)
             } else {

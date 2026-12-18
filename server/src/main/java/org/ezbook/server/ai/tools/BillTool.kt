@@ -27,6 +27,7 @@ import org.ezbook.server.tools.DateUtils
 import org.ezbook.server.log.ServerLog
 import org.ezbook.server.tools.SettingUtils
 import org.ezbook.server.tools.removeMarkdown
+import org.ezbook.server.tools.withTransferFeeConvention
 import org.ezbook.server.tools.runCatchingExceptCancel
 
 class BillTool {
@@ -52,7 +53,7 @@ class BillTool {
         dataType: DataType,
         image: String = ""
     ): Result<BillInfoModel?> {
-        val prompt = getPrompt()
+        val prompt = withTransferFeeConvention(getPrompt())
         val categories = Db.get().categoryDao().all()
         val expendCategoryNames = categories
             .filter { it.type.name.startsWith(BillType.Expend.name) }

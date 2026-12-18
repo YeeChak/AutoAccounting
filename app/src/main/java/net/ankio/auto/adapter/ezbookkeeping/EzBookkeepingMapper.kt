@@ -205,6 +205,31 @@ object EzBookkeepingMapper {
         )
     }
 
+    fun buildTransferFee(
+        bill: BillInfoModel, transfer: EzTransactionCreateRequest, snapshot: EzMetadataSnapshot,
+    ): EzTransactionCreateRequest? {
+        if (transfer.type != TX_TYPE_TRANSFER || bill.fee >= 0) return null
+        if (!bill.fee.isFinite() || bill.id <= 0) {
+            throw EzBookkeepingException.MappingError("请先保存账单并检查转账手续费。")
+        }
+        val expenses = snapshot.categories.filter { it.type == CAT_TYPE_EXPENSE }
+        val withdrawal = "提现" in bill.shopItem || "提现" in bill.shopName || "提现" in bill.remark
+        val names = if (withdrawal) listOf("提现手续费", "withdrawal fee") else emptyList()
+        val category = (names + listOf("手续费", "转账手续费", "银行手续费", "手续费及佣金", "transfer fee", "bank fees", "fees", "fee"))
+            .firstNotNullOfOrNull { name -> expenses.firstOrNull { it.name.key() == name } }
+            ?: expenses.firstOrNull { it.parentName.key() in otherNames && it.name.key() in setOf("未细分", "未分类", "uncategorized") }
+            ?: expenses.firstOrNull { it.name.key() in otherNames }
+            ?: throw EzBookkeepingException.MappingError("请在 ezBookkeeping 创建“手续费”支出子分类，然后同步分类。")
+        val label = if (withdrawal) "提现手续费" else "转账手续费"
+        return transfer.copy(
+            type = TX_TYPE_EXPENSE, categoryId = category.id,
+            sourceAmount = minorUnits(BigDecimal.valueOf(-bill.fee)),
+            destinationAccountId = null, destinationAmount = null,
+            comment = appendCommentMarker(bill.remark, "[$label #${bill.id}]"),
+            clientSessionId = "${transfer.clientSessionId}-fee",
+        )
+    }
+
     private fun resolveAccount(name: String, accounts: List<EzCachedAccount>): EzCachedAccount? {
         if (name.isBlank()) return null
         val key = name.key()

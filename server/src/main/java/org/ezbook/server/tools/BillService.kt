@@ -213,6 +213,9 @@ class BillService(
                 )
             }
             ServerLog.d("Parsed bill: type=${billInfo.type}, money=${billInfo.money}, shop=${billInfo.shopName}")
+            if (billInfo.type == BillType.Transfer && billInfo.fee > 0) {
+                billInfo.fee = normalizeWithdrawalFee(analysisParams.data, billInfo.fee)
+            }
             //这里也不加bookName, bookName在分类里面处理
             if (appDataModel != null) {
                 appDataModel.version = SettingUtils.ruleVersion()

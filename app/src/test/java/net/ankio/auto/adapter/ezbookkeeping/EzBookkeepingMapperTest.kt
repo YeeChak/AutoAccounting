@@ -29,6 +29,60 @@ class EzBookkeepingMapperTest {
         (1..12).map { EzCachedTag(it.toString(), "Tag $it") },
     )
 
+    @Test fun freeCampusCardTopUpCreatesOnlyOneTransfer() {
+        val metadata = snapshot.copy(accounts = listOf(
+            EzCachedAccount("1", "微信零钱", null, "微信零钱", "CNY", 1, 0),
+            EzCachedAccount("2", "校园卡", null, "校园卡", "CNY", 1, 1),
+        ), categories = snapshot.categories.filter { it.type == CAT_TYPE_TRANSFER })
+        val bill = BillInfoModel(id = 99, type = BillType.Transfer, money = 50.0,
+            accountNameFrom = "微信零钱", accountNameTo = "校园卡", shopItem = "校园卡充值")
+        val main = mapper.buildTransactionRequest(bill, metadata, config)
+        val fee = mapper.buildTransferFee(bill, main, metadata)
+        val sent = mutableListOf<EzTransactionCreateRequest>()
+        uploadLinkedBill("scope", bill.id, main, fee, null, {}) {
+            sent.add(it)
+            "42"
+        }
+        val transfer = sent.single()
+        assertEquals(TX_TYPE_TRANSFER, transfer.type)
+        assertEquals("1", transfer.sourceAccountId)
+        assertEquals("2", transfer.destinationAccountId)
+        assertEquals(5000L, transfer.sourceAmount)
+        assertEquals(transfer.sourceAmount, transfer.destinationAmount)
+    }
+
+    @Test fun withdrawalSeparatesPrincipalFromFee() {
+        val bill = BillInfoModel(id = 98, type = BillType.Transfer, money = 100.0, fee = -0.1,
+            accountNameFrom = "Wallet", accountNameTo = "Bank - Card", shopItem = "零钱提现")
+        val main = mapper.buildTransactionRequest(bill, snapshot, config)
+        val metadata = snapshot.copy(categories = snapshot.categories +
+            EzCachedCategory("88", "手续费", "80", "金融", CAT_TYPE_EXPENSE, 0))
+        val fee = checkNotNull(mapper.buildTransferFee(bill, main, metadata))
+        assertEquals(10000L, main.sourceAmount)
+        assertEquals(main.sourceAmount, main.destinationAmount)
+        assertEquals(10L, fee.sourceAmount)
+        assertEquals("1", fee.sourceAccountId)
+        assertEquals("88", fee.categoryId)
+        assertEquals(TX_TYPE_EXPENSE, fee.type)
+        assertNull(fee.destinationAccountId)
+        assertNull(fee.destinationAmount)
+        assertEquals(main.time, fee.time)
+        assertEquals("autoaccounting-bill-98-fee", fee.clientSessionId)
+        assertTrue(fee.comment.contains("提现手续费"))
+        assertEquals("12", mapper.buildTransferFee(bill, main, snapshot)?.categoryId)
+        val uncategorized = snapshot.copy(categories = listOf(
+            EzCachedCategory("71", "未细分", "70", "食品餐饮", CAT_TYPE_EXPENSE, 0),
+            EzCachedCategory("81", "未细分", "80", "其他", CAT_TYPE_EXPENSE, 0),
+        ))
+        assertEquals("81", mapper.buildTransferFee(bill, main, uncategorized)?.categoryId)
+        assertNull(mapper.buildTransferFee(bill.copy(fee = 0.1), main, snapshot))
+        assertNull(mapper.buildTransferFee(bill.copy(fee = 0.0), main, snapshot))
+        assertNull(mapper.buildTransferFee(bill, main.copy(type = TX_TYPE_EXPENSE), snapshot))
+        assertThrows(EzBookkeepingException.MappingError::class.java) {
+            mapper.buildTransferFee(bill, main, snapshot.copy(categories = emptyList()))
+        }
+    }
+
     @Test fun importsOnlySelectableLeaves() {
         val account = EzAccount("1", " Cards ", "0", 3, ACCOUNT_TYPE_MULTI_SUB, "USD")
         val card = EzAccount("2", " Wallet ", "1", 3, ACCOUNT_TYPE_SINGLE, "USD")

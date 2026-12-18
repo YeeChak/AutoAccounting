@@ -213,10 +213,11 @@ object EzBookkeepingSyncManager {
             runCatchingExceptCancel {
                 val config = config()
                 ensureActiveConfig(config)
-                val remoteId = EzBookkeepingBillLinkStore.get(config, billId)
+                val link = EzBookkeepingBillLinkStore.get(config, billId)
                     ?: throw EzBookkeepingException.MappingError("Missing ezBookkeeping transaction link.")
-                if (!client.deleteTransaction(config, remoteId)) {
-                    throw EzBookkeepingException.ApiError(200, null, "Deletion was not confirmed.")
+                deleteLinkedBill(link, EzBookkeepingBillLinkStore::put) { id ->
+                    ensureActiveConfig(config)
+                    client.deleteTransaction(config, id)
                 }
                 EzBookkeepingBillLinkStore.remove(config, billId)
                 true
@@ -256,18 +257,23 @@ object EzBookkeepingSyncManager {
                             it.id == id && it.type == TX_TYPE_EXPENSE && it.sourceAmount > 0
                         }
                 }
-                val request = EzBookkeepingMapper.buildTransactionRequest(
-                    bill, snapshot ?: throw localFailure(), config, refundOriginal = refundOriginal,
-                )
+                val metadata = snapshot ?: throw localFailure()
+                val request = EzBookkeepingMapper.buildTransactionRequest(bill, metadata, config, refundOriginal = refundOriginal)
+                val fee = EzBookkeepingMapper.buildTransferFee(bill, request, metadata)
                 ensureActiveConfig(config)
-                val response = client.addTransaction(config, request)
-                if (bill.id > 0) {
-                    if (!response.id.isNullOrBlank()) {
-                        EzBookkeepingBillLinkStore.put(config, bill.id, response.id)
+                val response = if (bill.id > 0) {
+                    val link = uploadLinkedBill(
+                        EzBookkeepingMetadataStore.identity(config), bill.id, request, fee,
+                        EzBookkeepingBillLinkStore.get(config, bill.id), EzBookkeepingBillLinkStore::put,
+                    ) { part ->
+                        ensureActiveConfig(config)
+                        client.addTransaction(config, part).id ?: throw localFailure()
                     }
+                    ensureActiveConfig(config)
                     BillAPI.status(bill.id, true)
                     if (BillAPI.get(bill.id)?.state != BillState.Synced) throw localFailure()
-                }
+                    EzTransactionResponse(link.remoteId)
+                } else client.addTransaction(config, request)
                 bill.state = BillState.Synced
                 Result.success(response)
             } catch (error: CancellationException) {
