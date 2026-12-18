@@ -277,10 +277,17 @@ object BillTool {
         App.launchIO {
             try {
                 val response = BillAPI.put(bill)
-                if (!AppAdapterManager.adapter().isLocalApp() && bill.id <= 0) {
+                if (!AppAdapterManager.adapter().isLocalApp()) {
                     val result = response as? ResultModel<*>
-                    bill.id = result?.takeIf { it.code == 200 }?.data?.toString()?.toLongOrNull()
-                        ?.takeIf { it > 0 } ?: error("Could not persist bill before upload")
+                    val savedId = result?.takeIf { it.code == 200 }?.data?.toString()?.toLongOrNull()
+                    if (savedId == null || savedId <= 0 || (bill.id > 0 && bill.id != savedId)) {
+                        App.launch {
+                            ToastUtils.error(R.string.save_failed)
+                            onComplete?.invoke()
+                        }
+                        return@launchIO
+                    }
+                    bill.id = savedId
                 }
                 var syncSucceeded = true
                 // 若未开启手动同步，则根据延迟同步阈值决定同步策略

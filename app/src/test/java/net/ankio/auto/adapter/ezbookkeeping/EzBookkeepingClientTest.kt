@@ -6,6 +6,7 @@ import java.io.OutputStream
 import java.lang.reflect.Proxy as ReflectProxy
 import java.net.URI
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.*
@@ -84,6 +85,28 @@ class EzBookkeepingClientTest {
         }
         serverType.getMethod("createContext", String::class.java, handlerType)
             .invoke(server, "/house/api/v1/$endpoint", handler)
+    }
+
+    @Test fun sameConnectionRecoversFromServerOutageWithoutPollingEveryBill() = runBlocking {
+        val endpoint = "transactions/add.json"
+        val batch = listOf(PendingUpload(1, 100, "scope"), PendingUpload(2, 101, "scope"))
+        suspend fun drain() = drainUploads(batch) { item ->
+            runCatching {
+                client.addTransaction(config, EzTransactionCreateRequest(
+                    TX_TYPE_EXPENSE, "1", item.time, 480, "2", 100,
+                    comment = "", clientSessionId = "autoaccounting-bill-${item.id}",
+                ))
+            }.exceptionOrNull()
+        }
+        reply(endpoint, 503, "temporarily unavailable")
+        assertFalse(drain())
+        assertEquals(1, received.size)
+        serverType.getMethod("removeContext", String::class.java).invoke(server, "/house/api/v1/$endpoint")
+        reply(endpoint, 200, """{"success":true,"result":{"id":"42"}}""")
+        assertTrue(drain())
+        assertEquals(3, received.size)
+        assertEquals(received.remove().body, received.remove().body)
+        assertTrue(received.remove().body.contains("autoaccounting-bill-2"))
     }
 
     @Test fun checksHeadersMetadataRoutesAndPayload() {

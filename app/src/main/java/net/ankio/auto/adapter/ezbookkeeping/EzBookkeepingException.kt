@@ -10,5 +10,7 @@ sealed class EzBookkeepingException(
     class MappingError(message: String) : EzBookkeepingException(message)
     class ApiError(val httpCode: Int, val errorCode: Int?, val serverMessage: String) :
         EzBookkeepingException("Server request failed (HTTP $httpCode, API ${errorCode ?: "—"}).")
+    class Queued : EzBookkeepingException("Saved locally for automatic retry.")
+    class LocalUnavailable : EzBookkeepingException("Could not access the local bill.")
     class NetworkError : EzBookkeepingException("Could not reach ezBookkeeping. Check the server URL and network.")
 }

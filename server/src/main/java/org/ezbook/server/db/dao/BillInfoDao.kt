@@ -106,6 +106,9 @@ interface BillInfoDao {
     @Query("SELECT * FROM BillInfoModel WHERE state = 'Edited' and groupId = -1")
     suspend fun queryNoSync(): List<BillInfoModel>
 
+    @Query("UPDATE BillInfoModel SET state = 'Synced' WHERE id = :id AND time = :time AND state = 'Edited' AND groupId = -1")
+    suspend fun markUploaded(id: Long, time: Long): Int
+
     @Query("UPDATE BillInfoModel SET state = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: BillState)
 

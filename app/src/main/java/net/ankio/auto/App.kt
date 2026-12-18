@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.ankio.auto.http.LicenseNetwork
+import net.ankio.auto.adapter.ezbookkeeping.EzRetryQueue
 import net.ankio.auto.export.BillExportScheduler
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.utils.ToastUtils
@@ -85,6 +86,7 @@ open class App : Application() {
         initNetwork()
         BillExportSignal.register { BillExportScheduler.enqueueImmediate(this) }
         BillExportScheduler.configure(this)
+        EzRetryQueue.resume()
     }
 
     /**

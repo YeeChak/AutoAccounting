@@ -1132,6 +1132,7 @@
     <string name="ezb_sync_summary">Synced %1$d accounts, %2$d subcategories, and %3$d tags (%4$s).</string>
     <string name="ezb_config_error">Check the server URL and API token in Recording Settings.</string>
     <string name="ezb_auth_error">Authentication failed. Check the API token and server access settings.</string>
+    <string name="ezb_upload_queued">Saved on this device. Sync will retry automatically.</string>
     <string name="ezb_network_error">Could not reach ezBookkeeping. Check the server URL and network.</string>
     <string name="ezb_api_error">ezBookkeeping request failed (HTTP %1$d, API %2$s).</string>
     <string name="ezb_sync_error">ezBookkeeping sync failed. Please retry.</string>

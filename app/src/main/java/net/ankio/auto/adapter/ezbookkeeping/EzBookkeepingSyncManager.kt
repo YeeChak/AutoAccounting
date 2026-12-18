@@ -9,6 +9,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import net.ankio.auto.autoApp
+import net.ankio.auto.constant.WorkMode
+import net.ankio.auto.utils.BillTool
+import org.ezbook.server.db.Db
+import org.ezbook.server.tools.BillExportSignal
 import net.ankio.auto.http.LocalNetwork
 import net.ankio.auto.http.api.BillAPI
 import net.ankio.auto.http.api.BookBillAPI
@@ -55,6 +60,7 @@ object EzBookkeepingSyncManager {
     suspend fun testConnection(): EzUserProfile = withContext(Dispatchers.IO) {
         val config = config()
         val profile = client.testConnection(config)
+        EzRetryQueue.serverReached()
         profile.copy(
             username = profile.username.orEmpty().replace(config.apiToken, "[redacted]"),
             defaultCurrency = profile.defaultCurrency.orEmpty().replace(config.apiToken, "[redacted]"),
@@ -62,7 +68,7 @@ object EzBookkeepingSyncManager {
     }
 
     suspend fun syncMetadata(): EzSyncSummary = withContext(Dispatchers.IO) {
-        syncMutex.withLock { syncMetadata(config()) }
+        syncMutex.withLock { syncMetadata(config()) }.also { EzRetryQueue.serverReached() }
     }
 
     private fun ensureActiveConfig(expected: EzBookkeepingConfig) {
@@ -220,69 +226,125 @@ object EzBookkeepingSyncManager {
                     client.deleteTransaction(config, id)
                 }
                 EzBookkeepingBillLinkStore.remove(config, billId)
+                EzRetryQueue.remove(billId)
                 true
             }
         }
     }
 
     fun unlinkBill(billId: Long) {
+        EzRetryQueue.remove(billId)
         val config = runCatching { config() }.getOrNull() ?: return
         EzBookkeepingBillLinkStore.remove(config, billId)
     }
 
-    fun clearBillLinks() = EzBookkeepingBillLinkStore.clear()
+    fun clearBillLinks() {
+        EzRetryQueue.clear()
+        EzBookkeepingBillLinkStore.clear()
+    }
 
-    suspend fun uploadBill(bill: BillInfoModel): Result<EzTransactionResponse> = withContext(Dispatchers.IO) {
+    suspend fun uploadBill(bill: BillInfoModel) = attempt(bill, null)
+
+    internal suspend fun retry(item: PendingUpload) = attempt(null, item)
+
+    private suspend fun attempt(
+        source: BillInfoModel?, pending: PendingUpload?,
+    ): Result<EzTransactionResponse> = withContext(Dispatchers.IO) {
         uploadMutex.withLock {
-            try {
+            if (pending != null && !EzRetryQueue.contains(pending)) {
+                return@withLock Result.success(EzTransactionResponse(null))
+            }
+            var ticket = pending
+            val result = runCatchingExceptCancel {
                 val config = config()
                 ensureActiveConfig(config)
-                if (bill.id > 0 && BillAPI.get(bill.id)?.state == BillState.Synced) {
-                    // A concurrent caller already finished. The remote ID is not stored in the bill.
-                    bill.state = BillState.Synced
-                    return@withLock Result.success(EzTransactionResponse(null))
+                val scope = EzBookkeepingMetadataStore.identity(config)
+                if (pending != null && (PrefManager.manualSync || pending.scope != scope)) {
+                    return@runCatchingExceptCancel EzTransactionResponse(null)
                 }
-                var snapshot = EzBookkeepingMetadataStore.load(config)
-                if (snapshot == null || snapshot.accounts.isEmpty() || snapshot.categories.isEmpty()) {
-                    syncMutex.withLock {
-                        val current = EzBookkeepingMetadataStore.load(config)
-                        if (current == null || current.accounts.isEmpty() || current.categories.isEmpty()) syncMetadata(config)
-                        snapshot = EzBookkeepingMetadataStore.load(config)
-                    }
+                val id = source?.id ?: requireNotNull(pending).id
+                if (id <= 0) throw localFailure()
+                if (source != null) ticket = PendingUpload(id, source.time, scope)
+                val current = readLocalBill(id)
+                if (current == null || current.state != BillState.Edited || current.groupId != -1L) {
+                    if (current?.state == BillState.Synced) source?.state = BillState.Synced
+                    return@runCatchingExceptCancel EzTransactionResponse(null)
                 }
-                val refId = if (bill.type == BillType.IncomeRefund) firstSelectedBillId(bill.extendData) else null
-                val refundOriginal = refId?.let { id ->
-                    recentExpenses?.takeIf { it.scope == EzBookkeepingMetadataStore.identity(config) }?.items?.get(id)
-                        ?: runCatchingExceptCancel { client.getTransaction(config, id) }.getOrNull()?.takeIf {
-                            it.id == id && it.type == TX_TYPE_EXPENSE && it.sourceAmount > 0
-                        }
+                if (pending != null && !pending.matches(current, scope)) {
+                    return@runCatchingExceptCancel EzTransactionResponse(null)
                 }
-                val metadata = snapshot ?: throw localFailure()
-                val request = EzBookkeepingMapper.buildTransactionRequest(bill, metadata, config, refundOriginal = refundOriginal)
-                val fee = EzBookkeepingMapper.buildTransferFee(bill, request, metadata)
-                ensureActiveConfig(config)
-                val response = if (bill.id > 0) {
-                    val link = uploadLinkedBill(
-                        EzBookkeepingMetadataStore.identity(config), bill.id, request, fee,
-                        EzBookkeepingBillLinkStore.get(config, bill.id), EzBookkeepingBillLinkStore::put,
-                    ) { part ->
-                        ensureActiveConfig(config)
-                        client.addTransaction(config, part).id ?: throw localFailure()
-                    }
-                    ensureActiveConfig(config)
-                    BillAPI.status(bill.id, true)
-                    if (BillAPI.get(bill.id)?.state != BillState.Synced) throw localFailure()
-                    EzTransactionResponse(link.remoteId)
-                } else client.addTransaction(config, request)
-                bill.state = BillState.Synced
-                Result.success(response)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: EzBookkeepingException) {
-                Result.failure(error)
-            } catch (_: Exception) {
-                Result.failure(localFailure())
+                ticket = PendingUpload(id, current.time, scope)
+                val bill = BillTool.prepareBillForSync(current, preserveAccounts = true)
+                val response = uploadSavedBill(config, bill)
+                source?.state = BillState.Synced
+                response
+            }
+            val item = ticket ?: return@withLock result
+            if (result.exceptionOrNull()?.isTemporaryUploadFailure() == true) {
+                if (pending == null && !PrefManager.manualSync) {
+                    EzRetryQueue.add(item)
+                    return@withLock Result.failure(EzBookkeepingException.Queued())
+                }
+            } else {
+                EzRetryQueue.finish(item, pending == null && result.getOrNull()?.id != null)
+            }
+            result
+        }
+    }
+
+    private suspend fun readLocalBill(id: Long): BillInfoModel? = runCatchingExceptCancel {
+        if (WorkMode.isOcrOrLSPatch()) {
+            Db.withLocalBills(autoApp) { it.queryId(id) }
+        } else {
+            val response = LocalNetwork.get<BillInfoModel>("bill/get?id=$id").getOrThrow()
+            if (response.code != 200) throw localFailure()
+            response.data
+        }
+    }.getOrElse { throw EzBookkeepingException.LocalUnavailable() }
+
+    private suspend fun markUploaded(bill: BillInfoModel) {
+        runCatchingExceptCancel {
+            if (WorkMode.isOcrOrLSPatch()) {
+                Db.withLocalBills(autoApp) { dao ->
+                    if (dao.markUploaded(bill.id, bill.time) != 1) throw localFailure()
+                }
+                BillExportSignal.notifyCommitted()
+            } else {
+                BillAPI.status(bill.id, true)
+                if (BillAPI.get(bill.id)?.state != BillState.Synced) throw localFailure()
+            }
+        }.getOrElse { throw EzBookkeepingException.LocalUnavailable() }
+    }
+
+    private suspend fun uploadSavedBill(config: EzBookkeepingConfig, bill: BillInfoModel): EzTransactionResponse {
+        var snapshot = EzBookkeepingMetadataStore.load(config)
+        if (snapshot == null || snapshot.accounts.isEmpty() || snapshot.categories.isEmpty()) {
+            syncMutex.withLock {
+                val current = EzBookkeepingMetadataStore.load(config)
+                if (current == null || current.accounts.isEmpty() || current.categories.isEmpty()) syncMetadata(config)
+                snapshot = EzBookkeepingMetadataStore.load(config)
             }
         }
+        val refId = if (bill.type == BillType.IncomeRefund) firstSelectedBillId(bill.extendData) else null
+        val refundOriginal = refId?.let { id ->
+            recentExpenses?.takeIf { it.scope == EzBookkeepingMetadataStore.identity(config) }?.items?.get(id)
+                ?: runCatchingExceptCancel { client.getTransaction(config, id) }.getOrNull()?.takeIf {
+                    it.id == id && it.type == TX_TYPE_EXPENSE && it.sourceAmount > 0
+                }
+        }
+        val metadata = snapshot ?: throw localFailure()
+        val request = EzBookkeepingMapper.buildTransactionRequest(bill, metadata, config, refundOriginal = refundOriginal)
+        val fee = EzBookkeepingMapper.buildTransferFee(bill, request, metadata)
+        ensureActiveConfig(config)
+        val link = uploadLinkedBill(
+            EzBookkeepingMetadataStore.identity(config), bill.id, request, fee,
+            EzBookkeepingBillLinkStore.get(config, bill.id), EzBookkeepingBillLinkStore::put,
+        ) { part ->
+            ensureActiveConfig(config)
+            client.addTransaction(config, part).id ?: throw localFailure()
+        }
+        ensureActiveConfig(config)
+        markUploaded(bill)
+        return EzTransactionResponse(link.remoteId)
     }
 }

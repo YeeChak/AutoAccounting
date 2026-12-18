@@ -49,6 +49,18 @@ object Db {
      */
     private val dbMutex = Mutex()
 
+    // WorkManager may start the app before the in-process HTTP service.
+    @Synchronized
+    fun ensureInitialized(context: Context) {
+        if (!this::db.isInitialized) init(context)
+    }
+
+    suspend fun <T> withLocalBills(context: Context, block: suspend (org.ezbook.server.db.dao.BillInfoDao) -> T): T =
+        dbMutex.withLock {
+            ensureInitialized(context)
+            block(db.billInfoDao())
+        }
+
     /**
      * 初始化数据库
      */

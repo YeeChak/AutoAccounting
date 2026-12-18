@@ -38,7 +38,7 @@ class Server(private val context: Application) {
 
 
     init {
-        Db.init(context)
+        Db.ensureInitialized(context)
     }
 
     private lateinit var server: NettyApplicationEngine

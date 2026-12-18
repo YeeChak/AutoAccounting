@@ -8,12 +8,13 @@ internal fun uploadLinkedBill(
     val key = fee?.let {
         listOf(main.sourceAccountId, main.destinationAccountId, main.sourceAmount,
             main.destinationAmount, main.categoryId, it.sourceAmount, it.categoryId).joinToString(":")
-    }
-    if (previous != null && previous.planKey != key) {
+    } ?: listOf("single", main.type, main.time, main.sourceAccountId, main.destinationAccountId,
+        main.sourceAmount, main.destinationAmount, main.categoryId).joinToString(":")
+    if (previous != null && previous.planKey != key && (previous.planKey != null || fee != null)) {
         throw EzBookkeepingException.MappingError("已关联的远端账单与本次金额或分类不符，请先核对远端记录。")
     }
-    // Only resume split transfers. Keep the existing explicit re-sync behavior for ordinary bills.
-    val link = previous?.takeIf { fee != null } ?: RemoteLink(scope, billId, add(main), planKey = key).also(save)
+    // If the local status write failed, the server-confirmed ID still survives a restart.
+    val link = previous?.takeIf { it.planKey == key } ?: RemoteLink(scope, billId, add(main), planKey = key).also(save)
     if (fee == null || link.feeId != null) return link
     return link.copy(feeId = add(fee)).also(save)
 }

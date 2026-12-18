@@ -61,6 +61,10 @@ class EzBookkeepingAdapter : IAppAdapter {
         EzBookkeepingSyncManager.uploadBill(billInfoModel).fold(
             onSuccess = { true },
             onFailure = {
+                if (it is EzBookkeepingException.Queued) {
+                    ToastUtils.info(R.string.ezb_upload_queued)
+                    return@fold false
+                }
                 val detail = when (it) {
                     is EzBookkeepingException.ApiError ->
                         "HTTP ${it.httpCode}, API ${it.errorCode ?: "—"}: ${it.serverMessage}"

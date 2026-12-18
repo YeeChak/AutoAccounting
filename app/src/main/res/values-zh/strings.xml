@@ -1095,6 +1095,7 @@
     <string name="ezb_sync_summary">已同步 %1$d 个账户、%2$d 个子分类、%3$d 个标签（%4$s）。</string>
     <string name="ezb_config_error">请在记账设置中检查服务器地址和 API 令牌。</string>
     <string name="ezb_auth_error">认证失败，请检查 API 令牌和服务器访问设置。</string>
+    <string name="ezb_upload_queued">账单已保存在本机，稍后将自动重试同步。</string>
     <string name="ezb_network_error">无法连接 ezBookkeeping，请检查服务器地址和网络。</string>
     <string name="ezb_api_error">ezBookkeeping 请求失败（HTTP %1$d，API %2$s）。</string>
     <string name="ezb_sync_error">ezBookkeeping 同步失败，请重试。</string>
