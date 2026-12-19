@@ -67,8 +67,7 @@ class EzBookkeepingAdapter : IAppAdapter {
                 }
                 val detail = when (it) {
                     is EzBookkeepingException.ApiError ->
-                        "HTTP ${it.httpCode}, API ${it.errorCode ?: "—"}: ${it.serverMessage}"
-                    is EzBookkeepingException.MappingError -> it.userMessage
+                        "HTTP ${it.httpCode}, API ${it.errorCode ?: "—"}"
                     else -> it.javaClass.simpleName
                 }
                 Logger.e("ezBookkeeping sync failed: $detail")
@@ -99,6 +98,8 @@ internal val EzAccountIssue.messageRes: Int
     }
 
 internal fun Throwable.ezUserMessage(): String = when (this) {
+    is EzBookkeepingException.Unconfirmed -> autoApp.getString(R.string.ezb_status_review)
+    is EzBookkeepingException.Conflict -> autoApp.getString(R.string.ezb_status_conflict)
     is EzBookkeepingException.ConfigError -> autoApp.getString(R.string.ezb_config_error)
     is EzBookkeepingException.AuthError -> autoApp.getString(R.string.ezb_auth_error)
     is EzBookkeepingException.NetworkError -> autoApp.getString(R.string.ezb_network_error)

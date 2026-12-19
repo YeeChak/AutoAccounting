@@ -16,6 +16,9 @@
 package net.ankio.auto.ui.dialog
 
 import android.view.View
+import net.ankio.auto.R
+import net.ankio.auto.adapter.ezbookkeeping.UploadReview
+import net.ankio.auto.ui.utils.ToastUtils
 import kotlinx.coroutines.flow.MutableSharedFlow
 import net.ankio.auto.databinding.FloatEditorRefactoredBinding
 import net.ankio.auto.storage.Logger
@@ -62,6 +65,53 @@ class BillEditorDialog internal constructor(
 ) : BaseSheetDialog<FloatEditorRefactoredBinding>(context) {
 
     private var billInfoModel: BillInfoModel? = null
+    private var onResolved: (() -> Unit)? = null
+
+    internal fun showSyncStatus(reload: () -> Unit) = apply { onResolved = reload }
+
+    private fun displaySyncStatus(saved: BillInfoModel) {
+        launch {
+            val status = EzBookkeepingSyncManager.status(saved) ?: return@launch
+            if (!uiReady()) return@launch
+            binding.syncStatus.text = status.messages.joinToString("\n") { ctx.getString(it) }
+            binding.syncStatus.visibility = View.VISIBLE
+            binding.reviewSync.visibility = if (status.review == null) View.GONE else View.VISIBLE
+            val record = status.review ?: return@launch
+            binding.reviewSync.setOnClickListener {
+                BaseSheetDialog.create<EditorDialogBuilder>(ctx)
+                    .setTitleInt(status.messages.first())
+                    .setHint(R.string.ezb_status_review_hint)
+                    .setMessage("")
+                    .setNegativeButton(R.string.cancel_msg) { _, _ -> }
+                    .setEditorPositiveButton(R.string.ezb_status_review_action) { input ->
+                        val value = input.trim()
+                        val remoteId = when {
+                            value == ctx.getString(R.string.ezb_status_retry_word) -> null
+                            value.matches(Regex("[1-9][0-9]{0,19}")) -> value
+                            else -> {
+                                ToastUtils.error(R.string.ezb_status_review_invalid)
+                                return@setEditorPositiveButton
+                            }
+                        }
+                        if (!uiReady()) return@setEditorPositiveButton
+                        binding.reviewSync.isEnabled = false
+                        launch resolve@{
+                            val result = EzBookkeepingSyncManager.resolve(saved, UploadReview(record, remoteId))
+                            if (!uiReady()) return@resolve
+                            if (result.getOrNull()?.id != null) {
+                                ToastUtils.info(R.string.ezb_status_linked)
+                                onResolved?.invoke()
+                                dismiss()
+                            } else {
+                                ToastUtils.error(R.string.ezb_status_review_failed)
+                                binding.reviewSync.isEnabled = true
+                                displaySyncStatus(saved)
+                            }
+                        }
+                    }.show()
+            }
+        }
+    }
     private var onCancelClick: ((billInfoModel: BillInfoModel) -> Unit)? = null
     private var deferOnCancel = false
     private var onConfirmClick: ((billInfoModel: BillInfoModel) -> Unit)? = null
@@ -116,6 +166,7 @@ class BillEditorDialog internal constructor(
 
         // 初始化组件数据
         refreshAllComponents()
+        if (onResolved != null) billInfoModel?.copy()?.let(::displaySyncStatus)
 
         // 设置全局刷新监听 - 直接调用各组件的刷新方法
         launch {

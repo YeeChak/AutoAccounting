@@ -202,6 +202,17 @@ class EzBookkeepingClientTest {
         assertEquals(1, received.size)
     }
 
+    @Test fun confirmedJournalRestoresMissingHistoryWithoutNewPost() {
+        ledger()
+        val link = send()
+        var restored: RemoteLink? = null
+        guardedUpload(ticket, main, fee, record(), null, null, { error("unexpected progress") },
+            { restored = it }, { id, _ -> checked.add(id) }) { error("duplicate") }
+        assertEquals(link, restored)
+        assertEquals(listOf("main", "fee"), checked)
+        assertEquals(2, received.size)
+    }
+
     @Test fun missingConfirmationRequiresReview() {
         reply("transactions/add.json", 200, """{"success":true,"result":{}}""")
         assertThrows(EzBookkeepingException.Unconfirmed::class.java) { send() }

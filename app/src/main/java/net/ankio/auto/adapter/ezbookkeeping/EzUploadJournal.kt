@@ -62,6 +62,7 @@ internal fun guardedUpload(
             throw EzBookkeepingException.Conflict()
         verify(prior.remoteId, main)
         prior.feeId?.let { verify(it, fee ?: throw EzBookkeepingException.Conflict()) }
+        if (history == null) save(prior)
     }
     var current = UploadRecord(ticket, prior, plan = plan)
     var resolution = review

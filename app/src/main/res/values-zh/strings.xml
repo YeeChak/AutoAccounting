@@ -1112,4 +1112,24 @@
     <string name="ezb_transfer_same_account">转入和转出账户不能相同，请重新选择转入账户</string>
     <string name="ezb_defer_bill">稍后处理</string>
     <string name="ezb_batch_summary">同步结束，成功 %1$d 笔，失败 %2$d 笔。</string>
+    <string name="ezb_status_review_main">主单结果待核对，已暂停重发。</string>
+    <string name="ezb_status_review_fee">本金已关联，手续费结果待核对。</string>
+    <string name="ezb_status_review">核对远端记录</string>
+    <string name="ezb_status_review_hint">输入对应的远端交易 ID。仅在确认远端没有这笔记录后输入“重试”。将使用已保存的账单，忽略未保存的修改。</string>
+    <string name="ezb_status_retry_word">重试</string>
+    <string name="ezb_status_review_action">核对并继续同步</string>
+    <string name="ezb_status_review_invalid">请输入交易 ID 或“重试”。</string>
+    <string name="ezb_status_conflict">账本身份或交易信息不匹配，请核对原账本和账单。</string>
+    <string name="ezb_status_partial">本金已关联，手续费尚未确认。</string>
+    <string name="ezb_status_linked">已同步，已关联远端交易。</string>
+    <string name="ezb_status_unlinked">本地标记已同步，当前账本无关联记录。</string>
+    <string name="ezb_status_confirmed">远端已确认，待更新本地状态。</string>
+    <string name="ezb_status_mapping">请检查付款账户、收款账户和分类映射。</string>
+    <string name="ezb_status_queued">已排队补传，等待系统调度。</string>
+    <string name="ezb_status_manual">等待手动同步。</string>
+    <string name="ezb_status_threshold">未达到自动同步笔数。</string>
+    <string name="ezb_status_temporary">上次同步暂时失败。</string>
+    <string name="ezb_status_failed">上次同步失败，请检查账单和服务器配置。</string>
+    <string name="ezb_status_unknown">待同步，暂无更多状态信息。</string>
+    <string name="ezb_status_review_failed">未能确认交易，请检查远端 ID、账单和连接后再核对。</string>
 </resources>

@@ -1149,4 +1149,24 @@
     <string name="ezb_transfer_same_account">Choose a destination different from the source account.</string>
     <string name="ezb_defer_bill">Review later</string>
     <string name="ezb_batch_summary">Sync complete: %1$d succeeded, %2$d failed.</string>
+    <string name="ezb_status_review_main">Main transaction unconfirmed. Resending paused.</string>
+    <string name="ezb_status_review_fee">Transfer linked. Fee unconfirmed.</string>
+    <string name="ezb_status_review">Review remote transaction</string>
+    <string name="ezb_status_review_hint">Enter the matching remote ID. Type RETRY only after confirming the transaction is absent. Uses the saved bill and ignores unsaved edits.</string>
+    <string name="ezb_status_retry_word">RETRY</string>
+    <string name="ezb_status_review_action">Verify and continue sync</string>
+    <string name="ezb_status_review_invalid">Enter a transaction ID or RETRY.</string>
+    <string name="ezb_status_conflict">Check the original ledger and bill. The identity or transaction details differ.</string>
+    <string name="ezb_status_partial">Transfer linked. Fee still outstanding.</string>
+    <string name="ezb_status_linked">Synced and linked to a remote transaction.</string>
+    <string name="ezb_status_unlinked">Marked synced locally. No link for this ledger.</string>
+    <string name="ezb_status_confirmed">Remote transaction confirmed. Local status pending.</string>
+    <string name="ezb_status_mapping">Check accounts and category mappings.</string>
+    <string name="ezb_status_queued">Retry queued. Waiting for system scheduling.</string>
+    <string name="ezb_status_manual">Waiting for manual sync.</string>
+    <string name="ezb_status_threshold">Below the automatic sync threshold.</string>
+    <string name="ezb_status_temporary">Last sync failed temporarily.</string>
+    <string name="ezb_status_failed">Sync failed. Check the bill and server settings.</string>
+    <string name="ezb_status_unknown">Pending sync. No further status available.</string>
+    <string name="ezb_status_review_failed">Could not verify the transaction. Check the remote ID, bill and connection.</string>
 </resources>

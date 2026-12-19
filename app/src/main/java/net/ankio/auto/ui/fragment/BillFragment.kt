@@ -85,6 +85,7 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
         adapter.setOnItemClickListener { item, position, itemAdapter ->
             BaseSheetDialog.create<BillEditorDialog>(requireContext())
                 .setBillInfo(item)
+                .showSyncStatus { reload() }
                 .setOnConfirm { updatedBill ->
                     Logger.i("编辑账单: ${updatedBill.id}")
                     itemAdapter.updateItem(position, updatedBill)

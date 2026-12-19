@@ -257,6 +257,30 @@ object EzBookkeepingSyncManager {
 
     suspend fun uploadBill(bill: BillInfoModel) = attempt(bill, null)
 
+    internal suspend fun status(bill: BillInfoModel): UploadStatus? = withContext(Dispatchers.IO) {
+        if (PrefManager.bookApp != EzBookkeepingAdapter.PKG || bill.id <= 0 || bill.groupId != -1L ||
+            (bill.state != BillState.Edited && bill.state != BillState.Synced)
+        ) return@withContext null
+        val config = runCatching { config() }.getOrNull()
+            ?: return@withContext UploadStatus(listOf(net.ankio.auto.R.string.ezb_config_error))
+        val ticket = PendingUpload(bill.id, bill.time, EzBookkeepingMetadataStore.identity(config))
+        // A live POST also has a write-ahead marker. Let it finish before offering review.
+        val snapshot = EzUploadJournal.get(bill.id)
+        val state = if (snapshot?.attempt != null && uploadMutex.isLocked) {
+            uploadMutex.withLock {
+                runCatchingExceptCancel { readLocalBill(bill.id) }.getOrNull()?.state ?: bill.state
+            }
+        } else bill.state
+        val record = if (snapshot?.attempt != null) EzUploadJournal.get(bill.id) else snapshot
+        val history = EzBookkeepingBillLinkStore.get(config, bill.id)
+        val queued = EzRetryQueue.contains(ticket)
+        val manual = PrefManager.manualSync
+        val threshold = PrefManager.delayedSyncThreshold
+        val below = state == BillState.Edited && !manual && !queued && threshold > 0 &&
+            record == null && history == null && BillAPI.pendingCountOrNull()?.let { it in 1 until threshold } == true
+        uploadStatus(state, ticket, record, history, queued, manual, below)
+    }
+
     internal suspend fun resolve(bill: BillInfoModel, review: UploadReview) = attempt(bill, null, review)
 
     internal suspend fun retry(item: PendingUpload) = attempt(null, item)
