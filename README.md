@@ -25,6 +25,16 @@
 | ![image.png](assets/image_1771222480028_375268c1.png) | ![image.png](assets/image_1771222526926_c1ac91fa.png) | ![image.png](assets/image_1771222597800_30025ab3.png) |
 | ![image.png](assets/image_1771222779211_4868be41.png) | ![image.png](assets/image_1771222817301_36da5586.png) | ![image.png](assets/image_1771222865814_511ec9f6.png) |
 
+## 本分支项目文档
+
+| 想完成的任务 | 从这里开始 |
+| --- | --- |
+| 配置 ezBookkeeping、选择识别方式、核对第一笔转账、排查同步失败 | [使用与排障手册](docs/usage.md) |
+| 了解数据流、构建应用、验证数据库迁移和补传逻辑 | [架构与开发指南](docs/development.md) |
+| 查看已验证的性能数据、待验证风险和下一阶段验收标准 | [验证结果与下一步计划](docs/roadmap.md) |
+
+以上文档对应本分支源码。上游下载包的功能可能不同，自建服务请参阅 [ezBookkeeping 部署说明](deploy/ezbookkeeping/README.md)。
+
 ## ✨ 核心功能
 
 | 功能                | 说明                                                                                       |
@@ -61,6 +71,7 @@
 | [一羽记账](https://www.coolapk.com/apk/com.github.nicekid1.yiyu) | v6.3.2+ |              —               |
 |               [一木记账](https://www.yimuapp.com/)               |    —    |              —               |
 |    [小星记账](https://www.coolapk.com/apk/com.xstar.chenzhuo)    | v3.5.0+ |              —               |
+| [ezBookkeeping](docs/usage.md) | 自托管 | 通过 HTTP API 同步，支持转账手续费和失败补传 |
 
 > 受限于各个软件的接口实现方式，功能支持情况有所不同，详见
 > 👉 [记账软件选择](https://www.ez-book.org/%E7%94%A8%E6%88%B7%E6%89%8B%E5%86%8C/%E5%87%86%E5%A4%87%E5%B7%A5%E4%BD%9C/%E8%AE%B0%E8%B4%A6%E8%BD%AF%E4%BB%B6%E9%80%89%E6%8B%A9.md)
@@ -118,6 +129,8 @@
 > 4. 一切正常仍无法识别？点击数据页面的上传按钮上传数据到云端等待适配
 
 ## 🛠️ 编译步骤
+
+如需构建本分支的 ezBookkeeping 和 OCR 改动，请从当前仓库根目录按[架构与开发指南](docs/development.md)操作。下方命令克隆上游仓库。
 
 ```bash
 git clone https://github.com/AutoAccountingOrg/AutoAccounting

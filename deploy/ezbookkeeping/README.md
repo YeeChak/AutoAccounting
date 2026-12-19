@@ -37,7 +37,11 @@ If using either IP allowlist, set `EBK_SECURITY_TRUSTED_PROXY_IPS` to the immedi
 4. Keep asset management enabled when sending transfers, assign different source and destination leaf accounts, and confirm the bill normally. For each bill type you use, create at least one visible child category. A visible **Other** subcategory gives unmapped income and expenses a fallback.
 5. For screen OCR / vision recognition, trigger OCR on a single transaction detail or payment-success page rather than a multi-transaction list view.
 
-A failed upload leaves the bill pending. Retry promptly with the same bill ID. The server keeps its deduplication history in memory for the configured window. After a server restart or a retry outside that window, check the remote ledger first if the previous upload outcome is uncertain. Use a separate ezBookkeeping user for each independent AutoAccounting database to avoid overlapping local bill IDs. [Upstream HTTP API](https://ezbookkeeping.mayswind.net/httpapi/)
+With automatic sync enabled, AutoAccounting queues transient upload failures and retries with backoff. Manual sync leaves retries to the user. For authentication or mapping errors, correct the configuration and retry the original bill. If a transfer succeeded but its fee failed, keep the original record so the adapter can reuse the confirmed transaction ID.
+
+If the server may have accepted an upload before the response was lost, check the remote ledger before retrying manually. The server keeps its deduplication history in memory for a limited window. A restart or an expired window can leave a retry vulnerable to duplicate entries. Use a separate ezBookkeeping user for each independent AutoAccounting database to avoid overlapping local bill IDs.
+
+See the [Chinese troubleshooting guide](../../docs/usage.md) and the [upstream HTTP API](https://ezbookkeeping.mayswind.net/httpapi/).
 
 ## Connect an external AI agent
 

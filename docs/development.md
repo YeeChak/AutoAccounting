@@ -1,0 +1,135 @@
+# AutoAccounting 架构与开发指南
+
+[项目首页](../README.md) · [使用与排障](usage.md) · [验证结果与计划](roadmap.md)
+
+## 系统边界
+
+应用端负责权限、截图、编辑确认和同步。本地 `:server` 模块在 Android 设备上运行 Ktor、Room、规则引擎和 AI 客户端。ezBookkeeping 是独立的远端账本。三者的可用性需要分别判断，例如手机能访问局域网时，远端账本仍可能停机。
+
+```mermaid
+flowchart TD
+    A[磁贴、背部双击、记住的页面] --> B[截图与预处理]
+    B --> C{视觉识别已获允许}
+    C -->|是| D[本机分析服务请求视觉模型]
+    C -->|否| E[本地 OCR 与关键词检查]
+    D -->|明确失败且未入账| E
+    D -->|有效账单| H[资产映射与分类]
+    D -->|无有效账单| X[结束并提示]
+    E --> F[本地规则]
+    G[通知、短信、Hook 数据] --> F
+    F -->|匹配成功| H
+    F -->|允许文本 AI 且未命中| I[文本模型]
+    I -->|有效账单| H
+    H --> J[本地保存与去重分组]
+    J --> K[编辑确认或自动处理]
+    K --> L[按同步策略调用记账适配器]
+    L --> M[ezBookkeeping]
+    M -->|暂时失败且允许自动同步| N[本地补传队列]
+    N -->|到期并重新核对账单| L
+```
+
+图中省略了部分结束分支。禁用规则命中时可直接丢弃。视觉回退只走本机规则，不能再从文本、资产、分类路径调用 AI。其他记账软件使用独立适配器。
+
+## 源码导航
+
+| 要改什么 | 阅读顺序 |
+| --- | --- |
+| 入口、冷启动、页面匹配 | [OcrTileService](../app/src/main/java/net/ankio/auto/service/OcrTileService.kt) → [OcrService](../app/src/main/java/net/ankio/auto/service/OcrService.kt) → [SelectToSpeakService](../app/src/main/java/com/google/android/accessibility/selecttospeak/SelectToSpeakService.kt) |
+| 图像质量和识别分流 | [service/ocr](../app/src/main/java/net/ankio/auto/service/ocr/) 下的 OcrTools、OcrFrame、OcrRecognition → [OcrProcessor](../ocr/src/main/java/net/ankio/ocr/OcrProcessor.kt) |
+| 分析与分类 | [JsAPI](../app/src/main/java/net/ankio/auto/http/api/JsAPI.kt) → [JsRoutes](../server/src/main/java/org/ezbook/server/server/JsRoutes.kt) → [BillService](../server/src/main/java/org/ezbook/server/tools/BillService.kt) |
+| 模型输出和提示词 | 服务端 [ai/tools](../server/src/main/java/org/ezbook/server/ai/tools/) 中的 BillTool、CategoryTool、AssetTool 和 [providers](../server/src/main/java/org/ezbook/server/ai/providers/) |
+| 保存后何时同步 | 应用端 [utils/BillTool.kt](../app/src/main/java/net/ankio/auto/utils/BillTool.kt) → [BillAPI](../app/src/main/java/net/ankio/auto/http/api/BillAPI.kt) → [适配器](../app/src/main/java/net/ankio/auto/adapter/) |
+| 服务端查询和版本升级 | [BillRoutes](../server/src/main/java/org/ezbook/server/server/BillRoutes.kt) → [BillInfoDao](../server/src/main/java/org/ezbook/server/db/dao/BillInfoDao.kt) → [AppDatabase](../server/src/main/java/org/ezbook/server/db/AppDatabase.kt) 与 [Db](../server/src/main/java/org/ezbook/server/db/Db.kt) |
+| 设置、备份与恢复 | [PrefManager](../app/src/main/java/net/ankio/auto/utils/PrefManager.kt)、[BackupFileManager](../app/src/main/java/net/ankio/auto/storage/backup/BackupFileManager.kt)、[SettingUtils](../server/src/main/java/org/ezbook/server/tools/SettingUtils.kt) |
+
+模块清单见 [settings.gradle.kts](../settings.gradle.kts)。`:shell` 提供 Root/Shizuku 支持，`:tap` 处理背部触发，`:dex` 和 `:hook` 提供注入相关能力。修改 Xposed 入口前查阅 [Xposed 模块说明](../app/src/main/java/net/ankio/auto/xposed/README.md)。
+
+## 识别请求的生命周期
+
+1. **触发与就绪**。磁贴通过 `FloatingWindowTriggerActivity` 拉起 `CoreService`。检查忙碌、锁屏、横屏免打扰和无障碍实例。等待通知栏收起及窗口可用，在同一页面采集包名与签名。服务开启状态不能替代实例就绪检查。
+2. **图像所有权**。`OcrTools` 在后台把硬件截图复制为软件位图，关闭硬件缓冲区。`OcrFrame` 计算裁剪尺寸和缩放比例。处理时不放大原图，短边最多 720 px。原图与输出可能是同一对象，回收时必须判断引用。取消、空结果、异常和服务销毁均需释放资源。
+3. **分流**。`useVisionFirst` 检查 AI 总开关、视觉开关以及触发权限。仅图片路径执行 JPEG 质量 60 与 Base64 编码。普通本地路径按需加载 PP-OCRv5 Mobile，当前使用 ncnn CPU。仅在模型确需使用时初始化，避免视觉成功时仍支付本地模型成本。
+4. **分析**。`POST /js/analysis` 的正文是 OCR 文本或带 `data:image/jpeg;base64,` 前缀的图片。查询参数传递 `type`、`app`、`fromAppData`、`manual` 和 `localOnly`。文本路径按用户规则、系统规则的顺序匹配。启用禁用规则匹配时，禁用命中会阻止后续 AI 分析。
+5. **写入边界**。视觉分析失败时，`BillService` 在原始数据和账单写入之前返回业务码 `460`。只有 `ResultModel.code == VISION_LOCAL_FALLBACK` 且 `data == null` 时才允许同帧重试。模型正常返回空对象、普通 HTTP 错误或客户端因超时收不到响应都不能作为重提依据。
+6. **保存与去重**。有效账单先做账户映射和分类，再进入串行保存、转账识别及去重区域。合并到已有主账单时再处理主账单分类。OCR 每次截图均视为新输入，不能把外部消息的哈希过滤当成重复点击保护。
+
+**数据留存**。正常截图预处理不经过临时 PNG，但视觉输入仍可随 `AppDataModel.image` 保存在本地原始数据中，调试模式还可能生成带框图片。排障和导出时将图片、OCR 文本、日志及备份按敏感数据处理。关闭外部账本同步也不会关闭已启用的 AI 服务。
+
+## 远端入账与恢复
+
+实现集中在 [adapter/ezbookkeeping](../app/src/main/java/net/ankio/auto/adapter/)。修改时按下表选择入口。
+
+| 阶段 | 代码 | 必须保持的行为 |
+| --- | --- | --- |
+| 配置 | `EzBookkeepingConfig`、`EzBookkeepingPreferences` | 地址剔除歧义，令牌独立存放，避免写入日志 |
+| 元数据 | `EzBookkeepingMetadataStore`、`EzBookkeepingSyncManager` | 按配置身份隔离账户、分类和标签，避免跨用户复用 |
+| 映射 | `EzBookkeepingMapper` | 校验可见叶子账户和交易子分类。同币种转账两端本金相等，手续费另建支出 |
+| 请求 | `EzBookkeepingClient` | 校验 HTTP 响应、业务成功及交易 ID。主单和手续费使用不同的会话 ID |
+| 分步确认 | `EzTransferSync`、`EzBookkeepingBillLinkStore` | 每一步成功就保存远端 ID。全部完成再将本地状态改为 `Synced`。联动删除先删手续费，再删主单 |
+| 失败补传 | `EzRetryQueue`、`EzRetryWorker` | 仅重试符合条件的暂时性故障。后台执行前重新读取账单和当前配置 |
+
+### 三种常被混淆的状态
+
+- **待同步**。本地 `state = Edited` 且 `groupId = -1` 的账单可进入待同步列表。手动同步、阈值尚未达到、配置错误都可能使记录停留在这里。
+- **已排队**。发生可重试错误后，队列保存 `id`、`time`、`scope`。它只是一组待核对的引用，上传时读取当前记录。队列长度与待同步数量可以不同。
+- **已确认部分远端交易**。主单已返回 ID 但手续费失败时保留主单 ID，下一次只补没有确认的步骤。上传计划发生冲突时应先核对，不能用另一笔新单覆盖。
+
+网络异常、HTTP 408、429 和 5xx 属于重点重试场景。任务要求联网，首次计划延迟 1 分钟，重试采用从 2 分钟开始的指数退避。每轮遇到首个暂时故障就停止，避免对同一不可用服务连续发送整批请求。当前配置、手动模式、账单时间、状态和分组都会影响是否实际上传。
+
+**幂等边界**。本地关联表最多保留 2000 条记录，旧单的联动删除能力有范围限制。若服务端已写入但客户端没有收到交易 ID，单靠固定 `clientSessionId` 无法保证跨服务重启或去重窗口后仍然只写一次。不要把已确认交易的断点续传等同于任意网络故障下的严格去重。
+
+## 数据与本机诊断
+
+应用侧 MMKV 维护用户偏好，服务侧 Room 的 `SettingModel` 供规则和 AI 读取。启动时 `syncAllToBackend()` 推送可同步项。只改服务侧设置可能在重启后被覆盖。ezBookkeeping 令牌位于独立的 `noBackupFilesDir` 存储，不进入普通偏好同步。恢复旧备份时保留 SharedPreferences 到 MMKV 的迁移逻辑。
+
+Room 的 `MIGRATION_21_22` 为 `BillInfoModel` 增加三组索引。
+
+| 索引列 | 对应查询 |
+| --- | --- |
+| `money, groupId, time` | 相同金额及时间窗口内的查重、转账匹配 |
+| `state, groupId` | 待同步列表与计数 |
+| `groupId, time` | 主账单的时间范围查询与统计 |
+
+修改索引时同时检查实体、版本、迁移 SQL、迁移注册和新建数据库结构。对相同时间的记录使用稳定的次级排序，检查跨页重复与遗漏。测量查询收益时记录额外磁盘占用及插入、编辑、删除成本。
+
+### 只读检查
+
+先用 `adb devices` 选择目标设备，执行 `adb -s <serial> forward tcp:0 tcp:52045`，记下返回的端口。以下路径均相对 `http://127.0.0.1:<port>`，结束后用 `adb -s <serial> forward --remove tcp:<port>` 移除本次转发。
+
+| 请求 | 用途 | 限制 |
+| --- | --- | --- |
+| `GET /` | 检查本地服务是否启动 | 不能说明远端账本可用 |
+| `GET /bill/sync/count` | 检查待同步主账单数量 | 旧服务可能只支持 `/bill/sync/list`，列表含账单详情 |
+| `POST /setting/get?key=ai_vision_recognition` | 检查服务侧视觉开关 | 只读布尔配置，不能据此判断令牌是否有效 |
+
+OCR 和 LSPatch 模式下，补传任务通过 `Db.withLocalBills` 访问本机数据库。Xposed 模式通过本地 HTTP 读取账单。遇到冷启动读取失败时先确认工作模式，不要直接创建另一份数据库。不要把本地服务暴露到公网。
+
+## 构建与验证
+
+以下命令在仓库根目录的 Windows CMD 中执行。准备带 `jlink.exe` 的完整 JDK 21 和包含 Android 36 平台的 SDK。先将示例路径替换为本机实际位置。版本和 ABI 以 [app/build.gradle.kts](../app/build.gradle.kts) 为准。
+
+```bat
+set "JAVA_HOME=C:\path\to\jdk-21"
+set "ANDROID_HOME=D:\path\to\Android\SDK"
+"%JAVA_HOME%\bin\jlink.exe" --version
+.\gradlew.bat --version "-Dorg.gradle.java.home=%JAVA_HOME%"
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleRelease --console=plain "-Dorg.gradle.java.home=%JAVA_HOME%"
+```
+
+首次构建需要获取缺失依赖，缓存齐全时可追加 `--offline`。日常改动可先跑相关测试，再执行完整验证。
+
+```bat
+.\gradlew.bat :app:testDebugUnitTest --tests "net.ankio.auto.service.ocr.*"
+.\gradlew.bat :app:testDebugUnitTest --tests "net.ankio.auto.adapter.ezbookkeeping.*" --tests "net.ankio.auto.WithdrawalFeeTest"
+```
+
+| 验证对象 | 证据 |
+| --- | --- |
+| 识别分流、裁剪、磁贴、页面签名 | [OCR 测试](../app/src/test/java/net/ankio/auto/service/ocr/) |
+| 提现费用、交易映射、补传和 HTTP 响应 | [WithdrawalFeeTest](../app/src/test/java/net/ankio/auto/WithdrawalFeeTest.kt)、[适配器测试](../app/src/test/java/net/ankio/auto/adapter/ezbookkeeping/) |
+| 测试与静态检查结果 | `app/build/test-results/testDebugUnitTest/`、`app/build/reports/lint-results-debug.txt` |
+| Release 安装包 | `app/build/outputs/apk/release/` 下的 APK |
+
+本分支应用 ID 为 `net.ankio.auto`，最低 API 29。当前无障碍截图入口需要 API 30 或以上。Release 默认打包 `arm64-v8a`，使用本地 debug 签名。覆盖安装前核对设备、签名和备份。确认兼容后可用 `adb -s <serial> install -r "<apk>"`，再用 `adb -s <serial> shell pm path net.ankio.auto` 核对安装路径。签名不一致时不要为通过安装而直接卸载原应用。
+
+提交前先检查 `git status -sb` 和 `git diff --check`，单独查看未跟踪文件。测试使用合成账单和回环服务，避免提交真实截图、个人数据库、凭据或 `_local_sync/` 下的内容。
