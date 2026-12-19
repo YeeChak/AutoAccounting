@@ -40,30 +40,13 @@ import org.ezbook.server.log.ServerLog
 class AssetsMap {
 
     // 懒加载缓存：首次访问时从数据库加载，后续复用内存数据
-    private var assets: List<AssetsModel> = emptyList()
-    private var assetsMap: List<AssetsMapModel> = emptyList()
+    private var assets: List<AssetsModel>? = null
+    private var assetsMap: List<AssetsMapModel>? = null
 
-    /**
-     * 懒加载获取资产列表，读取一次后缓存到内存
-     */
-    private suspend fun getAssets(): List<AssetsModel> {
-        if (assets.isEmpty()) {
-            assets = Db.get().assetsDao().load()
-            ServerLog.d("资产列表已加载: ${assets.size} 条")
-        }
-        return assets
-    }
+    private suspend fun getAssets() = assets ?: Db.get().assetsDao().load().also { assets = it }
 
-    /**
-     * 懒加载获取资产映射列表，读取一次后缓存到内存
-     */
-    private suspend fun getAssetsMap(): List<AssetsMapModel> {
-        if (assetsMap.isEmpty()) {
-            assetsMap = Db.get().assetsMapDao().list()
-            ServerLog.d("资产映射列表已加载: ${assetsMap.size} 条")
-        }
-        return assetsMap
-    }
+    private suspend fun getAssetsMap() =
+        assetsMap ?: Db.get().assetsMapDao().list().also { assetsMap = it }
 
     /**
      * 设置资产映射
@@ -148,9 +131,8 @@ class AssetsMap {
      * 2. 自定义映射查找 - 使用用户定义的映射规则
      * 3. 正则表达式匹配 - 使用模式匹配进行灵活映射
      * 4. 过于宽泛的账户名（如以"支付"结尾）跳过以下自动策略
-     * 5. 创建空映射占位符
-     * 6. AI映射
-     * 7. 卡号匹配
+     * 5. 优先采用唯一的卡号或钱包线索，卡号冲突时停止推断
+     * 6. 按设置建立映射占位符或用候选账户做 AI 映射
      *
      * @param rawName 原始账户名称（映射前）
      * @param rawOtherName 对方原始账户名称（传给AI做上下文）
@@ -192,93 +174,34 @@ class AssetsMap {
             return mapping.mapName
         }
 
-        // 仅对自动 fallback 忽略过于宽泛的账户名；用户自定义/正则映射已在上方处理
-        if (rawName.endsWith("支付")) {
-            ServerLog.d("映射账户跳过自动匹配: 账户名过于宽泛 '$rawName'")
-            return null
-        }
+        if (rawName.endsWith("支付") && !AccountClues.hasNumber(rawName)) return null
 
-        // 4. 创建空白占位符（在 AI 之前，避免 AI 不稳定导致错过创建）
-        if (!billInfoModel.generateByAi() && SettingUtils.autoAssetMap()) {
-            runCatchingExceptCancel {
-                val emptyMapping = AssetsMapModel().apply {
-                    name = rawName
-                    mapName = ""
-                }
-                ServerLog.d("创建空资产映射占位符: '$rawName'")
-                Db.get().assetsMapDao().insert(emptyMapping)
-            }
-        }
-
-        // 5. AI映射（仅来源账户触发，避免双向冲突）
-        if (useAi &&
-            SettingUtils.featureAiAvailable() &&
-            SettingUtils.aiAssetMapping() &&
-            !isAccountName2
+        val names = getAssets().filter {
+            it.type != org.ezbook.server.constant.AssetsType.BORROWER &&
+                it.type != org.ezbook.server.constant.AssetsType.CREDITOR
+        }.map { it.name }
+        AccountClues.match(rawName, names)?.let { return it }
+        // Do not let a model break a tie between cards or override the opposite side.
+        if (AccountClues.hasNumber(rawName)) return null
+        if (!billInfoModel.generateByAi() && SettingUtils.autoAssetMap() &&
+            getAssetsMap().none { it.name == rawName }
         ) {
-            ServerLog.d("通过AI进行资产映射")
-            val json = AssetTool().execute(
-                rawOtherName,
-                rawName,
-                billInfoModel.app,
-                billInfoModel.type
-            )
-            if (json != null) {
-                val aiTo = json.safeGetString("asset1")
-                val aiFrom = json.safeGetString("asset2")
-                billInfoModel.accountNameTo = aiTo.ifBlank { billInfoModel.accountNameTo }
-                billInfoModel.accountNameFrom = aiFrom.ifBlank { billInfoModel.accountNameFrom }
-                ServerLog.d("AI建议: to='$aiTo' from='$aiFrom'")
-                return null
-            } else {
-                ServerLog.d("AI未返回有效结果")
+            runCatchingExceptCancel {
+                Db.get().assetsMapDao().insert(AssetsMapModel().apply { name = rawName })
             }
         }
-
-        // 6. 卡号匹配
-        findByCardNumber(getAssets(), rawName)?.let {
-            ServerLog.d("卡号映射命中: '$rawName' -> '$it'")
-            return it
+        if (useAi && !isAccountName2 && SettingUtils.featureAiAvailable() && SettingUtils.aiAssetMapping()) {
+            val options = AccountClues.candidates(rawName, names)
+            if (options.isEmpty()) return null
+            val targets = if (billInfoModel.type == BillType.Transfer)
+                AccountClues.candidates(rawOtherName, names) else emptyList()
+            val json = AssetTool().execute(rawOtherName, rawName, billInfoModel.app, billInfoModel.type,
+                (options + targets).distinct())
+            json?.safeGetString("asset1")?.takeIf { it.isNotBlank() && it in targets }?.let {
+                billInfoModel.accountNameTo = it
+            }
+            return json?.safeGetString("asset2")?.takeIf { it.isNotBlank() && it in options }
         }
-
-        ServerLog.d("卡号映射未命中: '$rawName'")
         return null
-    }
-
-
-    /**
-     * 基于卡号的资产匹配（纯函数，无数据库与日志依赖，便于单元测试）
-     *
-     * 只认卡号这一个强信号：账户名中 4 位及以上的数字，在资产名中原样出现。
-     * 文本相似度匹配已移除——它把"付""中国"这类通用字的巧合重叠当成同一个资产，
-     * 猜错会静默记错账，代价远大于省下一次手动映射。名字对不上就交给空映射占位符。
-     *
-     * @param assets 候选资产列表
-     * @param accountName 原始账户名
-     * @return 唯一命中的资产名称；无命中或存在歧义时返回 null
-     */
-    internal fun findByCardNumber(assets: List<AssetsModel>, accountName: String): String? {
-        // 少于 4 位的数字（如"1号店""建行2"）不足以标识一张卡
-        val number = Regex("\\d{4,}").find(accountName)?.value ?: return null
-
-        // 不同银行的卡尾号可能相同，双方都能识别出银行名时要求一致
-        val inputBank = extractBankName(accountName)
-        val matched = assets.filter { candidate ->
-            if (!candidate.name.contains(number)) return@filter false
-            val candidateBank = extractBankName(candidate.name)
-            inputBank == null || candidateBank == null || candidateBank == inputBank
-        }
-
-        // 多个资产共用同一尾号时无法判断是哪一个，放弃匹配
-        return matched.singleOrNull()?.name
-    }
-
-    /**
-     * 从文本中提取银行名称。
-     * 仅做保守提取：匹配“[若干中文]银行”的最早出现，用于卡号匹配时的银行一致性校验。
-     */
-    private fun extractBankName(text: String): String? {
-        val match = Regex("([\\u4e00-\\u9fa5]{2,10}银行)").find(text)
-        return match?.value
     }
 }

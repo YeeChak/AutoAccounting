@@ -54,7 +54,7 @@ fun Route.databaseRoutes(context: Context) {
             }
 
             Db.cleanupResidualBackups(context)
-            val targetFile = context.getDatabasePath("db_backup.db")
+            val targetFile = context.getDatabasePath("db_backup_${java.util.UUID.randomUUID()}.db")
             targetFile.parentFile?.apply {
                 if (!exists()) mkdirs()
             }
@@ -70,7 +70,7 @@ fun Route.databaseRoutes(context: Context) {
 
                 Db.import(context, targetFile)
             } finally {
-                runCatching { targetFile.delete() }
+                runCatching { context.deleteDatabase(targetFile.name) }
             }
 
             call.respond(ResultModel.ok("File uploaded successfully"))
@@ -138,4 +138,4 @@ fun Route.databaseRoutes(context: Context) {
             }
         }
     }
-} 
+}

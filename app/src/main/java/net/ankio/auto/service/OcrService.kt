@@ -15,6 +15,9 @@ import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService.TileTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,6 +26,7 @@ import net.ankio.auto.R
 import net.ankio.auto.constant.WorkMode
 import net.ankio.auto.http.api.JsAPI
 import net.ankio.auto.service.ocr.ocrFrame
+import net.ankio.auto.service.ocr.frameStillValid
 import net.ankio.auto.service.ocr.recognizeFrame
 import net.ankio.auto.service.ocr.useVisionFirst
 import net.ankio.auto.service.api.ICoreService
@@ -54,7 +58,7 @@ internal enum class OcrPulse(val durationMs: Long, val amplitude: Int) {
 }
 
 internal class OcrTrigger(
-    val rememberedPackage: String?, manualRequest: Boolean, private val fromTile: Boolean,
+    val rememberedPackage: String?, manualRequest: Boolean, val fromTile: Boolean,
     clickedAt: Long = 0L,
 ) {
     val manual = rememberedPackage == null && manualRequest
@@ -75,6 +79,8 @@ internal class OcrTrigger(
 class OcrService : ICoreService() {
 
     private val ocrProcessor = OcrProcessor()
+    private val modelMutex = Mutex()
+    private var releaseModel: Job? = null
     private var destroyed = false
     private var saveProgressView: SaveProgressView? = null
 
@@ -123,7 +129,10 @@ class OcrService : ICoreService() {
     override fun onDestroy() {
         // 与 triggerOcr 同在主线程。推理期间由其 finally 释放，避免关闭正在使用的 native 引擎。
         destroyed = true
-        if (!ocrDoing) ocrProcessor.close()
+        releaseModel?.cancel()
+        if (!ocrDoing && modelMutex.tryLock()) {
+            try { ocrProcessor.close() } finally { modelMutex.unlock() }
+        }
         // 确保状态横幅被清理
         ocrView.dismiss()
 
@@ -202,7 +211,17 @@ class OcrService : ICoreService() {
                 return
             }
 
-            val target = OcrTools.collapseStatusBar(trigger.tileTime)
+            val early = OcrTools.collapseStatusBar(trigger.tileTime)
+            // Even after the full delay the cached package can refer to a closed payment page.
+            val target = early ?: if (trigger.fromTile) OcrTools.awaitVisibleTileWindow() else null
+            if (trigger.fromTile && target == null) {
+                if (manual && !keyguardManager.isKeyguardLocked) {
+                    val error = if (OcrTools.isServiceConnected()) R.string.ocr_error_no_foreground_app
+                        else R.string.ocr_error_accessibility_not_ready
+                    ocrView.showError(coreService, coreService.getString(error))
+                }
+                return
+            }
             val topPackage = target?.pkg ?: OcrTools.getTopApp() ?: run {
                 Logger.d("[TapBack→OCR] skip: no foreground package manual=$manual")
                 if (manual) {
@@ -234,7 +253,7 @@ class OcrService : ICoreService() {
             startedCapture = true
             trigger.pulse(PrefManager.ocrTileVibration)?.let(::triggerVibration)
             Logger.i("[TapBack→OCR] proceed: pkg=$packageName manual=$manual")
-            executeOcrFlow(packageName, manual, page, target, trigger.tileTime)
+            executeOcrFlow(packageName, manual, page, target, trigger.tileTime, early != null)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -242,7 +261,9 @@ class OcrService : ICoreService() {
             ocrView.dismiss()
         } finally {
             ocrDoing = false
-            if (destroyed) ocrProcessor.close()
+            if (destroyed && modelMutex.tryLock()) {
+                try { ocrProcessor.close() } finally { modelMutex.unlock() }
+            }
             if (startedCapture && !PrefManager.ocrAccessibilityKeepAlive) {
                 SelectToSpeakService.instance?.disableSelf()
             }
@@ -258,6 +279,7 @@ class OcrService : ICoreService() {
      */
     private suspend fun executeOcrFlow(
         packageName: String, manual: Boolean, page: PageSignature?, target: TileTarget?, clickedAt: Long,
+        overlap: Boolean,
     ) {
         val startTime = SystemClock.uptimeMillis()
         val result = withContext(Dispatchers.IO) {
@@ -281,7 +303,7 @@ class OcrService : ICoreService() {
             ocrView.showError(coreService, result.msg)
         }
         if (clickedAt > 0 && startTime - clickedAt in 0L..15_000L) {
-            Logger.d("OCR tile readyMs=${startTime - clickedAt} totalMs=${SystemClock.uptimeMillis() - clickedAt} overlap=${target != null}")
+            Logger.d("OCR tile readyMs=${startTime - clickedAt} totalMs=${SystemClock.uptimeMillis() - clickedAt} overlap=$overlap")
         }
     }
 
@@ -311,9 +333,11 @@ class OcrService : ICoreService() {
         val bitmap = try {
             val valid = withContext(Dispatchers.Main) {
                 // Never send an early frame to OCR or vision if the window changed during capture.
-                if (coreService.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked ||
-                    (target != null && target != SelectToSpeakService.instance?.tileTarget())
-                ) return@withContext false
+                val locked = coreService.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+                val stable = frameStillValid(locked, target) {
+                    SelectToSpeakService.instance?.tileTarget(requireFullScreen = false)
+                }
+                if (!stable) return@withContext false
                 ocrView.show(coreService, coreService.getString(R.string.ocr_status_processing_screenshot))
                 true
             }
@@ -363,7 +387,18 @@ class OcrService : ICoreService() {
             ocrView.show(coreService, coreService.getString(R.string.ocr_status_recognizing))
         }
         val text = runCatchingExceptCancel {
-            ocrProcessor.attach(coreService).startProcess(bitmap)
+            releaseModel?.cancel()
+            modelMutex.withLock {
+                try {
+                    ocrProcessor.attach(coreService).startProcess(bitmap)
+                } finally {
+                    // One cancellable timer per local recognition burst. Vision-only runs never load the engine.
+                    releaseModel = coreService.lifecycleScope.launch(Dispatchers.Default) {
+                        delay(120_000L)
+                        modelMutex.withLock { ocrProcessor.release() }
+                    }
+                }
+            }
         }.getOrElse {
             Logger.e("OCR recognition failed", it)
             return captureError(R.string.ocr_error_ocr_failed)

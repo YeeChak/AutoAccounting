@@ -157,15 +157,16 @@ class BillService(
                     )
                 }
 
-            // 2) 仅对外部数据做重复触发过滤（OCR/图片不参与，每次截图均视为新数据）
-            val skipDedup = analysisParams.fromAppData || dataType == DataType.OCR
-            if (!skipDedup) {
-                val key = MD5HashTable.md5(analysisParams.data)
-                if (hash.contains(key)) {
-                    ServerLog.d("Duplicate analysis skipped, key=$key")
-                    return@withContext ResultModel<BillResultModel>(400, "检测到重复触发分析", null)
-                }
-                hash.put(key)
+            val external = !analysisParams.fromAppData
+            val ocrKey = if (external && dataType == DataType.OCR) {
+                val payload = analysisParams.image.ifBlank { analysisParams.data }
+                "${analysisParams.app}:${if (analysisParams.image.isNotBlank()) "image" else "text"}:${MD5HashTable.md5(payload)}"
+            } else null
+            if (external && ocrKey == null &&
+                !hash.claim("${analysisParams.app}:$dataType:${analysisParams.data}")
+            ) return@withContext ResultModel(400, "检测到重复触发分析", null)
+            if (ocrKey != null && recentOcr.contains(ocrKey)) {
+                return@withContext ResultModel(409, "相同截图已生成账单，请查看账单列表", null)
             }
             val start = System.currentTimeMillis()
             val localOnly = dataType == DataType.OCR && analysisParams.localOnly
@@ -246,6 +247,9 @@ class BillService(
             // 保存映射前的原始账户名，供编辑器"记住资产映射"使用
             billInfo.rawAccountNameFrom = billInfo.accountNameFrom
             billInfo.rawAccountNameTo = billInfo.accountNameTo
+            if (billInfo.channel.isBlank() && dataType != DataType.DATA) {
+                billInfo.channel = dataType.name
+            }
             // 设置资产映射
             AssetsMap().setAssetsMap(billInfo, useAi = !localOnly)
             // 先根据已有的信息进行分类
@@ -258,9 +262,13 @@ class BillService(
             val parent = deduplicationMutex.withLock {
                 // 如果不是来自应用数据，则保存到数据库（保存前统一金额 2 位小数）
                 if (!analysisParams.fromAppData) {
+                    if (ocrKey != null && recentOcr.contains(ocrKey)) {
+                        return@withContext ResultModel(409, "相同截图已生成账单，请查看账单列表", null)
+                    }
                     billInfo.money = billInfo.money.roundAmount()
                     billInfo.fee = billInfo.fee.roundAmount()
                     billInfo.id = db.billInfoDao().insert(billInfo)
+                    if (ocrKey != null && billInfo.id > 0) recentOcr.put(ocrKey)
                     ServerLog.d("Bill saved: id=${billInfo.id}")
                 }
 
@@ -274,6 +282,13 @@ class BillService(
                     BillManager.groupBillInfo(billInfo)
                 }
 
+                if (parentBill?.state == BillState.Synced) {
+                    billInfo.groupId = parentBill.id
+                    billInfo.state = BillState.Edited
+                    db.billInfoDao().update(billInfo)
+                    BillExportSignal.notifyCommitted()
+                    return@withLock parentBill
+                }
                 // 确定最终要分类和保存的账单
                 val finalBill = if (parentBill != null) {
                     parentBill.ruleName = formatParentBillRuleName()
@@ -675,6 +690,7 @@ class BillService(
 
     companion object {
         private val hash = MD5HashTable(300_000)
+        private val recentOcr = MD5HashTable(10_000) { System.nanoTime() / 1_000_000L }
 
         /**
          * 去重锁：确保账单入库和去重查询串行执行，避免并发竞态

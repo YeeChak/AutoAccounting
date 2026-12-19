@@ -371,13 +371,13 @@ class PaymentInfoComponent(
         }
     }
 
-    internal fun promptAccount(issue: EzAccountIssue) {
+    internal fun promptAccount(issue: EzAccountIssue, onSelected: () -> Unit) {
         ToastUtils.info(issue.messageRes)
-        showAssetSelector(issue != EzAccountIssue.TRANSFER_TO && issue != EzAccountIssue.SAME_ACCOUNT)
+        showAssetSelector(issue != EzAccountIssue.TRANSFER_TO && issue != EzAccountIssue.SAME_ACCOUNT, onSelected)
     }
 
     /** 收支共用第一个选择器，转账才区分转出、转入。 */
-    private fun showAssetSelector(isFirstAccount: Boolean) {
+    private fun showAssetSelector(isFirstAccount: Boolean, onSelected: (() -> Unit)? = null) {
         if (!::billInfoModel.isInitialized) {
             return
         }
@@ -394,6 +394,7 @@ class PaymentInfoComponent(
                 updateAccountName(isFirstAccount, selectedAsset.name)
                 // 刷新显示
                 refresh()
+                onSelected?.invoke()
             }
             .show()
     }

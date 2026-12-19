@@ -58,34 +58,78 @@ internal class BillLinks(json: String = "") {
 
     fun toJson(): String = snapshot ?: gson.toJson(links.values).also { snapshot = it }
 
+    fun checkpoint(): String = toJson().also { snapshot = null }
+
     private companion object {
         val gson = Gson()
     }
 }
 
-internal object EzBookkeepingBillLinkStore {
-    private var cachedJson = ""
-    private var cached = BillLinks()
+/**
+ * The old array remains the checkpoint. Replay at most 32 ordered puts.
+ * Writing the checkpoint first is crash-safe: replaying the same tail is idempotent.
+ * Flush before deletions so a stale tail cannot resurrect a deleted link.
+ */
+internal class LinkHistory(
+    base: String, tail: String,
+    private val writeBase: (String) -> Unit,
+    private val writeTail: (String) -> Unit,
+) {
+    private val links = BillLinks(base)
+    private val pending = mutableListOf<RemoteLink>()
 
-    private fun load(): BillLinks {
-        val json = PrefManager.ezBookkeepingBillLinks
-        if (json != cachedJson) {
-            cached = BillLinks(json)
-            cachedJson = json
+    init {
+        if (tail.isNotBlank()) {
+            val changes = checkNotNull(gson.fromJson(tail, Array<RemoteLink>::class.java))
+            check(changes.size <= LIMIT)
+            for (link in changes) {
+                check(link.billId > 0 && link.remoteId.isNotBlank() && link.scope.isNotBlank())
+                links.put(link)
+                pending.add(link)
+            }
         }
-        return cached
     }
 
-    private fun save(json: String) {
-        PrefManager.ezBookkeepingBillLinks = json
-        cachedJson = json
+    fun find(scope: String, id: Long) = links.find(scope, id)
+
+    fun put(link: RemoteLink) {
+        require(link.billId > 0 && link.remoteId.isNotBlank() && link.scope.isNotBlank())
+        if (pending.size >= LIMIT) flush()
+        writeTail(gson.toJson(pending + link))
+        pending.add(link)
+        links.put(link)
     }
+
+    fun flush() {
+        if (pending.isEmpty()) return
+        writeBase(links.checkpoint())
+        writeTail("")
+        pending.clear()
+    }
+
+    fun remove(scope: String, id: Long) {
+        if (links.find(scope, id) == null) return
+        flush()
+        links.remove(scope, id)
+        writeBase(links.checkpoint())
+    }
+
+    private companion object {
+        const val LIMIT = 32
+        val gson = Gson()
+    }
+}
+
+internal object EzBookkeepingBillLinkStore {
+    private var cached: LinkHistory? = null
+
+    private fun load() = cached ?: LinkHistory(
+        PrefManager.ezBookkeepingBillLinks, PrefManager.ezBookkeepingLinkTail,
+        { PrefManager.ezBookkeepingBillLinks = it }, { PrefManager.ezBookkeepingLinkTail = it },
+    ).also { cached = it }
 
     @Synchronized
-    fun put(link: RemoteLink) {
-        load().put(link)
-        save(cached.toJson())
-    }
+    fun put(link: RemoteLink) = load().put(link)
 
     @Synchronized
     fun get(config: EzBookkeepingConfig, billId: Long): RemoteLink? =
@@ -93,15 +137,23 @@ internal object EzBookkeepingBillLinkStore {
 
     @Synchronized
     fun remove(config: EzBookkeepingConfig, billId: Long) {
-        val scope = EzBookkeepingMetadataStore.identity(config)
-        if (load().get(scope, billId) == null) return
-        cached.remove(scope, billId)
-        save(cached.toJson())
+        try {
+            load().remove(EzBookkeepingMetadataStore.identity(config), billId)
+        } finally {
+            cached = null
+        }
     }
 
     @Synchronized
+    fun flush() = load().flush()
+
+    @Synchronized
+    fun invalidate() { cached = null }
+
+    @Synchronized
     fun clear() {
-        cached.clear()
-        save("")
+        cached = null
+        PrefManager.ezBookkeepingLinkTail = ""
+        PrefManager.ezBookkeepingBillLinks = ""
     }
 }

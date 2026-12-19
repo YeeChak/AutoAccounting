@@ -41,6 +41,9 @@ object EzBookkeepingSyncManager {
     private val uploadMutex = Mutex()
     private val waitBillsMutex = Mutex()
 
+    internal suspend fun <T> withBackupLock(block: suspend () -> T): T =
+        uploadMutex.withLock { syncMutex.withLock { block() } }
+
     private data class RecentExpenses(val scope: String, val items: Map<String, EzTransactionItem>)
 
     @Volatile

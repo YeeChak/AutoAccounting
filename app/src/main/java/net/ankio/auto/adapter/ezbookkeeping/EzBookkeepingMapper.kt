@@ -248,19 +248,27 @@ object EzBookkeepingMapper {
         type: Int, original: EzCachedAccount?,
         missing: (EzAccountIssue) -> Nothing,
     ): Pair<EzCachedAccount, EzCachedAccount?> {
-        val from = resolveAccount(bill.accountNameFrom, accounts)
+        val from = resolveBillAccount(bill.accountNameFrom, accounts)
         if (type == TX_TYPE_TRANSFER) {
             val source = from ?: missing(EzAccountIssue.TRANSFER_FROM)
-            val target = resolveAccount(bill.accountNameTo, accounts) ?: missing(EzAccountIssue.TRANSFER_TO)
+            val target = resolveBillAccount(bill.accountNameTo, accounts) ?: missing(EzAccountIssue.TRANSFER_TO)
             if (source.id == target.id) missing(EzAccountIssue.SAME_ACCOUNT)
             return source to target
         }
         val income = type == TX_TYPE_INCOME
         val account = from ?: original
-            ?: (if (income) resolveAccount(bill.accountNameTo, accounts) else null)
+            ?: (if (income) resolveBillAccount(bill.accountNameTo, accounts) else null)
             ?: resolveAccount(defaultName, accounts)
             ?: missing(if (income) EzAccountIssue.RECEIPT else EzAccountIssue.PAYMENT)
         return account to null
+    }
+
+    private fun resolveBillAccount(name: String, accounts: List<EzCachedAccount>): EzCachedAccount? {
+        if (name.isBlank()) return null
+        resolveAccount(name, accounts)?.let { return it }
+        val matched = org.ezbook.server.tools.AccountClues.match(name, accounts.map { it.displayName })
+            ?: return null
+        return accounts.singleOrNull { it.displayName == matched }
     }
 
     private fun resolveAccount(name: String, accounts: List<EzCachedAccount>): EzCachedAccount? {

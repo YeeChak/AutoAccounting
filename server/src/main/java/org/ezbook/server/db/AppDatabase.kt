@@ -66,7 +66,7 @@ import org.ezbook.server.db.model.TagModel
         TagModel::class,
         AnalysisTaskModel::class
     ],
-    version = 22,
+    version = DATABASE_VERSION,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -445,7 +445,9 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
     }
 }
 
-val MIGRATION_21_22 = object : Migration(21, 22) {
+const val DATABASE_VERSION = 22
+
+val MIGRATION_21_22 = object : Migration(21, DATABASE_VERSION) {
     override fun migrate(database: SupportSQLiteDatabase) {
         database.execSQL("CREATE INDEX IF NOT EXISTS index_BillInfoModel_money_groupId_time ON BillInfoModel(money, groupId, time)")
         database.execSQL("CREATE INDEX IF NOT EXISTS index_BillInfoModel_state_groupId ON BillInfoModel(state, groupId)")

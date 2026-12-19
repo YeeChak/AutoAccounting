@@ -10,6 +10,15 @@ class TileCaptureTest {
     private data class Window(val service: Int = 1, val id: Int = 7, val revision: Long = 1)
     private val app = Window()
     private val start = 10_000L
+
+    @Test fun rejectLockRebindAndWindowChangeDuringCapture() {
+        assertTrue(frameStillValid(false, app) { app.copy() })
+        assertFalse(frameStillValid(true, app) { error("locked") })
+        assertFalse(frameStillValid(false, app) { null })
+        assertFalse(frameStillValid(false, app) { app.copy(service = 2) })
+        assertFalse(frameStillValid(false, app) { app.copy(revision = 2) })
+        assertTrue(frameStillValid<Window>(false, null) { error("not a tile") })
+    }
     private var clock = start
     private var probes = 0
 

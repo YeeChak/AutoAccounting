@@ -31,8 +31,12 @@ class BillAdapter :
         val layoutManager = WrapContentLinearLayoutManager(holder.context)
         layoutManager.isSmoothScrollbarEnabled = true
         holder.binding.recyclerView.layoutManager = layoutManager
+        val adapter = BillItemAdapter()
+        adapter.setOnItemClickListener { bill, pos -> onItemClickListener?.invoke(bill, pos, adapter) }
+        adapter.setOnItemLongClickListener { bill, pos -> onItemLongClickListener?.invoke(bill, pos, adapter) }
+        adapter.setOnMoreClickListener { onMoreClickListener?.invoke(it, adapter) }
+        holder.binding.recyclerView.adapter = adapter
     }
-
 
     override fun onBindViewHolder(
         holder: BaseViewHolder<AdapterOrderBinding, OrderGroup>,
@@ -40,19 +44,7 @@ class BillAdapter :
         position: Int
     ) {
         val binding = holder.binding
-        // 直接创建新的适配器，避免缓存导致的问题
-        val adapter = BillItemAdapter()
-        adapter.setOnItemClickListener { billInfoModel, pos ->
-            onItemClickListener?.invoke(billInfoModel, pos, adapter)
-        }
-        adapter.setOnItemLongClickListener { billInfoModel, pos ->
-            onItemLongClickListener?.invoke(billInfoModel, pos, adapter)
-        }
-        adapter.setOnMoreClickListener {
-            onMoreClickListener?.invoke(it, adapter)
-        }
-        adapter.updateItems(data.bills)
-        binding.recyclerView.adapter = adapter
+        (binding.recyclerView.adapter as BillItemAdapter).bindGroup(data.bills)
         binding.title.text = data.date
 
     }
@@ -74,7 +66,7 @@ class BillAdapter :
     }
 
     override fun areItemsSame(oldItem: OrderGroup, newItem: OrderGroup): Boolean {
-        return oldItem.date == newItem.date && oldItem.bills == newItem.bills
+        return oldItem.date == newItem.date
     }
 
     override fun areContentsSame(oldItem: OrderGroup, newItem: OrderGroup): Boolean {

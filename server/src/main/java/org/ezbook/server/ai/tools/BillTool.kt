@@ -53,7 +53,8 @@ class BillTool {
         dataType: DataType,
         image: String = ""
     ): Result<BillInfoModel?> {
-        val prompt = withTransferFeeConvention(getPrompt())
+        val prompt = withTransferFeeConvention(getPrompt()) +
+            "\n账户仅提取本次交易明确可见的实际资金来源和去向，保留银行名称和卡尾号。微信支付、支付宝支付仅表示渠道，不能据此推断零钱、余额或某张卡。看不到扣款账户时留空。"
         val categories = Db.get().categoryDao().all()
         val expendCategoryNames = categories
             .filter { it.type.name.startsWith(BillType.Expend.name) }
@@ -90,7 +91,6 @@ $rawDataBlock
             val data = resp.getOrThrow()
 
             val bill = data.removeMarkdown()
-            ServerLog.d("AI分析结果: $bill")
             // 提取 timeText 并转换为时间戳（毫秒）。为空或解析失败则为 0。
             val json = JsonParser.parseString(bill).asJsonObject
             val timeText = if (json.has("timeText")) json.get("timeText").asString else ""

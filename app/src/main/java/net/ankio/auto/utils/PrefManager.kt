@@ -242,7 +242,11 @@ object PrefManager {
 
     var ezBookkeepingBillLinks: String
         get() = getString("ezbookkeeping_bill_links", "")
-        set(value) = pref.edit { putString("ezbookkeeping_bill_links", value) }
+        set(value) { check(pref.encode("ezbookkeeping_bill_links", value)) }
+
+    internal var ezBookkeepingLinkTail: String
+        get() = getString("ezbookkeeping_link_tail_v1", "")
+        set(value) { check(pref.encode("ezbookkeeping_link_tail_v1", value)) }
 
     internal fun assetOrder(scope: String): String = getString("asset_order_v1_$scope", "")
 

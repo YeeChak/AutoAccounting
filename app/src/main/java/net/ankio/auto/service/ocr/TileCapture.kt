@@ -5,6 +5,9 @@ import kotlinx.coroutines.delay
 private const val SHADE_MS = 500L
 private const val STABLE_MS = 80L
 
+internal inline fun <T : Any> frameStillValid(locked: Boolean, expected: T?, current: () -> T?) =
+    !locked && (expected == null || expected == current())
+
 // Only a recent startActivityAndCollapse may overlap the second dismissal.
 // Null means the caller must use the normal foreground discovery path.
 internal suspend fun <T : Any> awaitTileTarget(

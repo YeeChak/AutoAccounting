@@ -264,13 +264,20 @@ class BookCardComponent(binding: CardBookBinding) :
     }
 
 
+    private var renderedActions: List<Triple<Int, String, PaletteManager.Duo>>? = null
+
     private fun initActionGrid(actions: List<ActionTile>) {
+        val presentation = actions.map {
+            val label = context.getString(it.label)
+            Triple(it.icon, label, PaletteManager.getColorsByLabel(context, label))
+        }
+        if (renderedActions == presentation && binding.gridActions.childCount == actions.size) return
+        renderedActions = presentation
         val grid = binding.gridActions                    // ← XML 里的 id
         grid.removeAllViews()
 
         actions.forEachIndexed { index, tile ->
-            val labelText = context.getString(tile.label)
-            val colors = PaletteManager.getColorsByLabel(context, labelText)
+            val (_, labelText, colors) = presentation[index]
             val view = IconTileView(context).apply {
                 setIcon(tile.icon)
                 setLabel(labelText)

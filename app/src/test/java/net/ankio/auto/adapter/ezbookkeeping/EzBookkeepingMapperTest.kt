@@ -29,6 +29,13 @@ class EzBookkeepingMapperTest {
         (1..12).map { EzCachedTag(it.toString(), "Tag $it") },
     )
 
+    @Test fun unambiguousCardOnOlderBillSavesWithoutPromptBeforeDefault() {
+        val accounts = snapshot.accounts + EzCachedAccount("99", "工商银行 1234", null, "工商银行 1234", "CNY", 1, 3)
+        val bill = BillInfoModel(type = BillType.Expend, money = 5.0, accountNameFrom = "工行（1234）")
+        assertNull(mapper.accountIssue(bill, accounts, ""))
+        assertEquals("99", mapper.buildTransactionRequest(bill, snapshot.copy(accounts = accounts), config).sourceAccountId)
+    }
+
     @Test fun missingPaymentRequiresExplicitChoiceUnlessDefaultResolves() {
         val bill = BillInfoModel(type = BillType.Expend, money = 8.48, app = "com.tencent.mm")
         for (name in listOf("", "Removed", "Card")) {

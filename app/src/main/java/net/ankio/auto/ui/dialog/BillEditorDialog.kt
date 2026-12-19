@@ -78,37 +78,49 @@ class BillEditorDialog internal constructor(
             binding.reviewSync.visibility = if (status.review == null) View.GONE else View.VISIBLE
             val record = status.review ?: return@launch
             binding.reviewSync.setOnClickListener {
-                BaseSheetDialog.create<EditorDialogBuilder>(ctx)
+                fun resolveRecord(remoteId: String?) {
+                    if (!uiReady() || !binding.reviewSync.isEnabled) return
+                    binding.reviewSync.isEnabled = false
+                    launch resolve@{
+                        val result = EzBookkeepingSyncManager.resolve(saved, UploadReview(record, remoteId))
+                        if (!uiReady()) return@resolve
+                        if (result.getOrNull()?.id != null) {
+                            ToastUtils.info(R.string.ezb_status_linked)
+                            onResolved?.invoke()
+                            dismiss()
+                        } else {
+                            ToastUtils.error(R.string.ezb_status_review_failed)
+                            binding.reviewSync.isEnabled = true
+                            displaySyncStatus(saved)
+                        }
+                    }
+                }
+
+                val dialog = BaseSheetDialog.create<EditorDialogBuilder>(ctx)
                     .setTitleInt(status.messages.first())
                     .setHint(R.string.ezb_status_review_hint)
+                    .setInputType(android.text.InputType.TYPE_CLASS_NUMBER)
                     .setMessage("")
                     .setNegativeButton(R.string.cancel_msg) { _, _ -> }
                     .setEditorPositiveButton(R.string.ezb_status_review_action) { input ->
-                        val value = input.trim()
-                        val remoteId = when {
-                            value == ctx.getString(R.string.ezb_status_retry_word) -> null
-                            value.matches(Regex("[1-9][0-9]{0,19}")) -> value
-                            else -> {
-                                ToastUtils.error(R.string.ezb_status_review_invalid)
-                                return@setEditorPositiveButton
-                            }
+                        val id = input.trim()
+                        if (id.matches(Regex("[1-9][0-9]{0,19}"))) resolveRecord(id)
+                        else ToastUtils.error(R.string.ezb_status_review_invalid)
+                    }
+                dialog.addCustomView(com.google.android.material.button.MaterialButton(
+                    dialog.context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle
+                ).apply {
+                    setText(R.string.ezb_status_retry_absent)
+                    setOnClickListener {
+                        if (dialog.getText().isNotBlank()) {
+                            ToastUtils.error(R.string.ezb_status_retry_clear)
+                        } else {
+                            dialog.dismiss()
+                            resolveRecord(null)
                         }
-                        if (!uiReady()) return@setEditorPositiveButton
-                        binding.reviewSync.isEnabled = false
-                        launch resolve@{
-                            val result = EzBookkeepingSyncManager.resolve(saved, UploadReview(record, remoteId))
-                            if (!uiReady()) return@resolve
-                            if (result.getOrNull()?.id != null) {
-                                ToastUtils.info(R.string.ezb_status_linked)
-                                onResolved?.invoke()
-                                dismiss()
-                            } else {
-                                ToastUtils.error(R.string.ezb_status_review_failed)
-                                binding.reviewSync.isEnabled = true
-                                displaySyncStatus(saved)
-                            }
-                        }
-                    }.show()
+                    }
+                })
+                dialog.show()
             }
         }
     }
@@ -237,7 +249,17 @@ class BillEditorDialog internal constructor(
         if (deferOnCancel) actionButtonsComponent.showDeferLabel()
         actionButtonsComponent.beforeConfirm = {
             val issue = billInfoModel?.let { EzBookkeepingSyncManager.accountIssue(it) }
-            if (issue != null) paymentInfoComponent.promptAccount(issue)
+            if (issue != null) {
+                val pending = billInfoModel
+                val view = binding.root
+                paymentInfoComponent.promptAccount(issue) {
+                    view.post {
+                        if (view.isAttachedToWindow && billInfoModel === pending) {
+                            actionButtonsComponent.confirm()
+                        }
+                    }
+                }
+            }
             issue == null
         }
         actionButtonsComponent.setOnCancelClickListener {

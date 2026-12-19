@@ -160,6 +160,16 @@ object OcrTools {
         })
     }
 
+    internal suspend fun awaitVisibleTileWindow(): SelectToSpeakService.TileTarget? =
+        withTimeoutOrNull(4_000L) {
+            var target = SelectToSpeakService.instance?.tileTarget(requireFullScreen = false)
+            while (target == null) {
+                delay(150L)
+                target = SelectToSpeakService.instance?.tileTarget(requireFullScreen = false)
+            }
+            target
+        }
+
     internal suspend fun collapseStatusBar(clickedAt: Long): SelectToSpeakService.TileTarget? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SelectToSpeakService.instance?.performGlobalAction(

@@ -65,11 +65,14 @@ object Db {
      * 初始化数据库
      */
     fun init(context: Context) {
-        context.let {
-            db = databaseBuilder(
-                it,
+        db = openDatabase(context, DATABASE_NAME)
+    }
+
+    private fun openDatabase(context: Context, name: String): AppDatabase =
+            databaseBuilder(
+                context,
                 AppDatabase::class.java,
-                DATABASE_NAME
+                name
             ).fallbackToDestructiveMigrationFrom(false, 1)
                 .addMigrations(MIGRATION_2_3) // 注册迁移
                 .addMigrations(MIGRATION_3_4) // 注册迁移
@@ -92,8 +95,6 @@ object Db {
                 .addMigrations(MIGRATION_20_21)
                 .addMigrations(MIGRATION_21_22)
                 .build()
-        }
-    }
 
     /**
      * 获取数据库实例
@@ -116,24 +117,17 @@ object Db {
      */
     suspend fun cleanupResidualBackups(context: Context) {
         runCatchingExceptCancel {
-            // 1) 清理 filesDir 下历史遗留的 autoAccount_backup_*.db
+            // 只回收一天前的临时文件，避免并发导入、下载误删正在使用的文件。
+            val cutoff = System.currentTimeMillis() - 86_400_000L
             context.filesDir.listFiles()?.forEach { file ->
-                val name = file.name
-                if (file.isFile &&
-                    name.startsWith("autoAccount_backup_") &&
-                    name.endsWith(".db")
-                ) {
-                    if (file.delete()) {
-                        ServerLog.d("已清理历史备份临时文件：${file.absolutePath}")
-                    }
-                }
+                if (file.isFile && file.name.startsWith("autoAccount_backup_") &&
+                    file.name.endsWith(".db") && file.lastModified() in 1L..cutoff
+                ) file.delete()
             }
-
-            // 2) 清理导入阶段临时文件 db_backup.db（位于 databases 目录）
-            val stagingFile = context.getDatabasePath("db_backup.db")
-            if (stagingFile.exists()) {
-                if (stagingFile.delete()) {
-                    ServerLog.d("已清理导入阶段临时文件：${stagingFile.absolutePath}")
+            val staging = Regex("db_backup(?:_[0-9a-f-]{36})?[.]db")
+            context.databaseList().filter { staging.matches(it) }.forEach { name ->
+                if (context.getDatabasePath(name).lastModified() in 1L..cutoff) {
+                    context.deleteDatabase(name)
                 }
             }
         }.onFailure { e ->
@@ -166,10 +160,19 @@ object Db {
             ServerLog.d("数据库已安全复制到：${dbNewFile.absolutePath}")
         }.onFailure { e ->
             ServerLog.e("数据库VACUUM复制失败，回退到文件复制：${e.message}", e)
-            // 如果VACUUM INTO失败，回退到文件复制（但仍需要同步）
-            val originalDbFile = context.getDatabasePath(DATABASE_NAME)
-            if (originalDbFile.exists()) {
-                originalDbFile.copyTo(dbNewFile, overwrite = true)
+            // 旧版 SQLite 不支持 VACUUM INTO。合并 WAL 后持有写事务，避免复制到一半被修改。
+            val source = db.openHelper.writableDatabase
+            val original = context.getDatabasePath(DATABASE_NAME)
+            source.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
+                check(it.moveToFirst() && it.getInt(0) == 0) { "Database checkpoint busy" }
+            }
+            source.beginTransaction()
+            try {
+                check(File(original.path + "-wal").length() == 0L) { "Database changed during backup" }
+                original.copyTo(dbNewFile, overwrite = true)
+                source.setTransactionSuccessful()
+            } finally {
+                source.endTransaction()
             }
         }
 
@@ -203,6 +206,22 @@ object Db {
                 throw IOException("Import file does not exist or is empty")
             }
 
+            // Run Room migrations and schema validation on the staging DB before closing the live one.
+            check(file.canonicalFile == context.getDatabasePath(file.name).canonicalFile && file.name != DATABASE_NAME)
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use { staged ->
+                check(staged.version in 2..DATABASE_VERSION) { "Unsupported backup database version" }
+            }
+            val staged = openDatabase(context, file.name)
+            try {
+                staged.openHelper.writableDatabase.query("SELECT id FROM BillInfoModel LIMIT 0").use {
+                    it.moveToFirst()
+                }
+                staged.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
+                    check(it.moveToFirst() && it.getInt(0) == 0) { "Backup migration checkpoint failed" }
+                }
+            } finally {
+                staged.close()
+            }
             // 关闭当前数据库连接（这里必须关闭，因为要替换文件）
             db.close()
 
@@ -236,11 +255,10 @@ object Db {
             }
         }.onFailure { e ->
             ServerLog.e("数据库导入失败：${e.message}", e)
+            if (!db.isOpen) init(context)
             throw e
-        }.also {
-            // 重新初始化数据库
-            init(context)
         }
+        init(context)
     }
 
     /**

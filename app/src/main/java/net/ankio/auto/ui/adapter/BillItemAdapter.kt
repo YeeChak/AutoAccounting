@@ -17,8 +17,7 @@ package net.ankio.auto.ui.adapter
 
 import android.content.res.ColorStateList
 import android.view.View
-import android.view.ViewGroup
-import androidx.constraintlayout.widget.ConstraintSet
+import androidx.constraintlayout.widget.ConstraintLayout
 import com.google.android.material.color.MaterialColors
 import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterOrderItemBinding
@@ -28,8 +27,9 @@ import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.components.IconView
 import net.ankio.auto.ui.utils.PaletteManager
 import net.ankio.auto.ui.utils.TagUtils
-import net.ankio.auto.ui.utils.setAssetIconByName
-import net.ankio.auto.ui.utils.setCategoryIcon
+import net.ankio.auto.http.api.AssetsAPI
+import net.ankio.auto.http.api.CategoryAPI
+import net.ankio.auto.ui.utils.load
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.DateUtils
 import org.ezbook.server.constant.BillState
@@ -39,6 +39,11 @@ import org.ezbook.server.db.model.BillInfoModel
 class BillItemAdapter(
     private val showMore: Boolean = true
 ) : BaseAdapter<AdapterOrderItemBinding, BillInfoModel>() {
+    private val icons = BillIconCache()
+    internal fun bindGroup(bills: List<BillInfoModel>) {
+        icons.clear()
+        updateItems(bills)
+    }
 
     private var onItemClickListener: ((BillInfoModel, Int) -> Unit)? = null
     private var onItemLongClickListener: ((BillInfoModel, Int) -> Unit)? = null
@@ -98,61 +103,44 @@ class BillItemAdapter(
         renderTags(binding, data)
 
 
+        val showAssets = PrefManager.featureAssetManage
         fun loadCategoryIcon(name: String) {
             binding.category.setText(name)
+            val image = binding.category.imageView()
+            val category = name.substringAfter("-").substringBefore("-").trim()
+            if (category.isBlank()) return
             launchInAdapter {
-                binding.category.imageView().setCategoryIcon(name)
+                val icon = icons.get("category:$category") { CategoryAPI.getByName(category)?.icon }
+                if (holder.item === data) image.load(icon, R.drawable.default_cate)
             }
         }
 
         fun loadAssetIcon(view: IconView, name: String) {
             view.setText(name)
+            if (!showAssets) return
+            val image = view.imageView()
+            image.load(null, R.drawable.default_asset)
+            if (name.isBlank()) return
             launchInAdapter {
-                view.imageView().setAssetIconByName(name)
+                val icon = icons.get("asset:$name") { AssetsAPI.getByName(name)?.icon }
+                if (holder.item === data) image.load(icon, R.drawable.default_asset)
             }
         }
 
+        binding.category.imageView().load(null, R.drawable.default_cate)
+        val visibility = if (showAssets) View.VISIBLE else View.GONE
+        binding.payTools1.visibility = visibility
+        binding.payTools2.visibility = visibility
+        binding.iconHeader.visibility = visibility
 
-        binding.payTools1.visibility =
-            if (PrefManager.featureAssetManage) View.VISIBLE else View.GONE
-        binding.payTools2.visibility =
-            if (PrefManager.featureAssetManage) View.VISIBLE else View.GONE
-        binding.iconHeader.visibility =
-            if (PrefManager.featureAssetManage) View.VISIBLE else View.GONE
-
-        /**
-         * 根据账户信息是否展示，动态切换第三行的约束，避免“GONE 导致不右对齐/挤没/顶出”的特殊情况。
-         *
-         * 约束策略（只做一件事）：
-         * - 只显示 account1 时：payTools1 的 end 直接约束到 parent end，确保靠右。
-         * - 显示转账关系时：payTools1 的 end 约束到箭头（iconHeader），保持结构一致。
-         *
-         * 注意：RecyclerView 复用会保留旧约束，所以必须在每次 bind 时显式恢复/设置。
-         */
         fun updateAccountLineConstraints(showArrowAndAccount2: Boolean) {
-            val layout =
-                binding.root.findViewById<androidx.constraintlayout.widget.ConstraintLayout>(R.id.account_line)
-            val set = ConstraintSet()
-            set.clone(layout)
-
-            set.clear(R.id.payTools1, ConstraintSet.END)
-            if (showArrowAndAccount2) {
-                set.connect(
-                    R.id.payTools1,
-                    ConstraintSet.END,
-                    R.id.icon_header,
-                    ConstraintSet.START
-                )
-            } else {
-                set.connect(
-                    R.id.payTools1,
-                    ConstraintSet.END,
-                    ConstraintSet.PARENT_ID,
-                    ConstraintSet.END
-                )
-            }
-
-            set.applyTo(layout)
+            val params = binding.payTools1.layoutParams as ConstraintLayout.LayoutParams
+            val start = if (showArrowAndAccount2) R.id.icon_header else -1
+            val end = if (showArrowAndAccount2) -1 else 0
+            if (params.endToStart == start && params.endToEnd == end) return
+            params.endToStart = start
+            params.endToEnd = end
+            binding.payTools1.layoutParams = params
         }
 
         fun notShowAccount() {

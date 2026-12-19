@@ -107,9 +107,20 @@ object TransferRecognizer {
         }
 
         // 找到匹配的转账账单（金额相同、类型匹配、未被去重）
-        return candidates.find { candidate ->
-            candidate.id != billInfoModel.id
-        }
+        return candidates.singleOrNull { candidate -> canCombine(billInfoModel, candidate) }
+    }
+
+    fun canCombine(current: BillInfoModel, candidate: BillInfoModel): Boolean {
+        if (candidate.id == current.id || candidate.state == org.ezbook.server.constant.BillState.Synced ||
+            candidate.type !in setOf(BillType.Income, BillType.Expend, BillType.Transfer) ||
+            candidate.currencyCode() != current.currencyCode() || candidate.bookName != current.bookName
+        ) return false
+        fun source(b: BillInfoModel) = if (b.type == BillType.Income) "" else b.accountNameFrom.trim()
+        fun destination(b: BillInfoModel) = if (b.type == BillType.Income)
+            b.accountNameTo.ifBlank { b.accountNameFrom }.trim() else b.accountNameTo.trim()
+        val from = listOf(source(current), source(candidate)).filter(String::isNotEmpty).distinct()
+        val to = listOf(destination(current), destination(candidate)).filter(String::isNotEmpty).distinct()
+        return from.size <= 1 && to.size <= 1 && (from.isEmpty() || from != to)
     }
 
     /**

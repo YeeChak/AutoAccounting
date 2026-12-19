@@ -46,8 +46,9 @@ class NotificationService : NotificationListenerService() {
         super.onNotificationPosted(sbn)
         //获取用户通知
         runCatching {
-            val notification = sbn?.notification!!
+            val notification = sbn?.notification ?: return
             val app = sbn.packageName
+            if (app !in PrefManager.appWhiteList) return
             val title = runCatching {
                 notification.extras.getString(Notification.EXTRA_TITLE) ?: ""
             }.getOrElse { "" }
@@ -57,7 +58,7 @@ class NotificationService : NotificationListenerService() {
                     ?: ""  // 如果都没有，返回空字符串
             }.getOrElse { "" }
 
-            checkNotification(app!!, title, text)
+            checkNotification(app, title, text)
         }.onFailure {
             Logger.e("NotificationService error: ${it.message}", it)
         }
@@ -72,7 +73,7 @@ class NotificationService : NotificationListenerService() {
         requestRebind(
             ComponentName(
                 this,
-                NotificationListenerService::class.java
+                NotificationService::class.java
             )
         )
     }
@@ -82,22 +83,15 @@ class NotificationService : NotificationListenerService() {
         title: String,
         text: String,
     ) {
-        val apps = PrefManager.appWhiteList
 
         if (title.isEmpty() && text.isEmpty()) {
             Logger.d("Notification skipped: pkg=$pkg, title and text empty")
             return
         }
 
-        val key = "$pkg$title$text"
-        if (hashTable.contains(key)) {
+        val key = "$pkg\u0000$title\u0000$text"
+        if (!hashTable.claim(key)) {
             Logger.d("Notification skipped: pkg=$pkg, duplicate content")
-            return
-        }
-        hashTable.put(key)
-
-        if (!apps.contains(pkg)) {
-            Logger.d("Notification skipped: pkg=$pkg not in app whitelist")
             return
         }
         val content = "$title $text".trim()

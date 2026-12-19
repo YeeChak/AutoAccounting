@@ -67,7 +67,7 @@ class BackupManager(private val context: Context) {
      * 生成备份文件名 - 包含版本和时间戳
      */
     private fun generateBackupFilename(): String {
-        return "backup_${BuildConfig.VERSION_NAME}(${BackupFileManager.SUPPORT_VERSION})_${System.currentTimeMillis()}.${BackupFileManager.SUFFIX}"
+        return "backup_${BuildConfig.VERSION_NAME}(${BackupIntegrity.VERSION})_${System.currentTimeMillis()}.${BackupFileManager.SUFFIX}"
     }
 
     /**

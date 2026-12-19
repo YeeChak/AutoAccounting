@@ -65,6 +65,7 @@ class ActionButtonsComponent(
 
     /** 对话框打开时的分类名，用于检测用户是否手动修改了分类 */
     private var initialCateName: String = ""
+    private var originalAccounts: Pair<String, String>? = null
 
     override fun onComponentCreate() {
         super.onComponentCreate()
@@ -76,6 +77,9 @@ class ActionButtonsComponent(
      * 设置账单信息
      */
     fun setBillInfo(billInfoModel: BillInfoModel) {
+        if (!::billInfoModel.isInitialized || this.billInfoModel.id != billInfoModel.id) {
+            originalAccounts = billInfoModel.accountNameFrom to billInfoModel.accountNameTo
+        }
         this.billInfoModel = billInfoModel
         if (this.initialCateName.isEmpty()) {
             this.initialCateName = billInfoModel.cateName
@@ -134,21 +138,19 @@ class ActionButtonsComponent(
             onCancelClickListener?.invoke()
         }
 
-        binding.confirmButton.setOnClickListener {
-            if (!beforeConfirm()) return@setOnClickListener
-            if (binding.checkboxRememberCategory.isChecked) {
-                // 仅当分类被用户明确修改，且当前账单不需要再自动分类时，才执行自动记忆
-                if (initialCateName != billInfoModel.cateName && !billInfoModel.needReCategory()) {
-                    rememberCategoryAuto()
-                }
-            }
+        binding.confirmButton.setOnClickListener { confirm() }
+    }
 
-            if (binding.checkboxRememberAsset.isChecked) {
-                rememberAssetMap()
-            }
-
-            onConfirmClickListener?.invoke()
+    // 只有点过保存后弹出的账户选择器才会继续这次保存。
+    internal fun confirm() {
+        if (!beforeConfirm()) return
+        if (binding.checkboxRememberCategory.isChecked &&
+            initialCateName != billInfoModel.cateName && !billInfoModel.needReCategory()
+        ) {
+            rememberCategoryAuto()
         }
+        if (binding.checkboxRememberAsset.isChecked) rememberAssetMap()
+        onConfirmClickListener?.invoke()
     }
 
     /**
@@ -183,11 +185,17 @@ class ActionButtonsComponent(
         }
             .filter { (raw, curr) -> raw.isNotBlank() && curr.isNotBlank() && raw != curr }
 
-        if (pairs.isEmpty()) return
+        val changes = pairs.filter { (raw, selected) ->
+            val original = if (raw == billInfoModel.rawAccountNameFrom) originalAccounts?.first else originalAccounts?.second
+            selected != original && raw.trim() !in setOf("微信支付", "支付宝支付", "银行卡", "微信", "支付宝") &&
+                pairs.none { it.first == raw && it.second != selected }
+        }
+        if (changes.isEmpty()) return
 
         App.launchIO {
-            pairs.forEach { (rawName, newName) ->
-                val model: AssetsMapModel = AssetsMapAPI.getByName(rawName) ?: return@forEach
+            changes.forEach { (rawName, newName) ->
+                val model = AssetsMapAPI.getByName(rawName) ?: AssetsMapModel().apply { name = rawName }
+                if (model.regex) return@forEach
                 if (model.mapName != newName) {
                     model.mapName = newName
                     runCatchingExceptCancel {

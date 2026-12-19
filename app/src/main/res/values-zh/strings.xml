@@ -1115,10 +1115,11 @@
     <string name="ezb_status_review_main">主单结果待核对，已暂停重发。</string>
     <string name="ezb_status_review_fee">本金已关联，手续费结果待核对。</string>
     <string name="ezb_status_review">核对远端记录</string>
-    <string name="ezb_status_review_hint">输入对应的远端交易 ID。仅在确认远端没有这笔记录后输入“重试”。将使用已保存的账单，忽略未保存的修改。</string>
-    <string name="ezb_status_retry_word">重试</string>
-    <string name="ezb_status_review_action">核对并继续同步</string>
-    <string name="ezb_status_review_invalid">请输入交易 ID 或“重试”。</string>
+    <string name="ezb_status_review_hint">远端已有记录？输入交易 ID 关联。仅在确认未入账时重发，使用上次保存的内容。</string>
+    <string name="ezb_status_retry_absent">确认远端未入账，重新发送</string>
+    <string name="ezb_status_retry_clear">已填写交易 ID，请点「关联并同步」。如需重发，请先清空 ID。</string>
+    <string name="ezb_status_review_action">关联并同步</string>
+    <string name="ezb_status_review_invalid">请输入有效的交易 ID。</string>
     <string name="ezb_status_conflict">账本身份或交易信息不匹配，请核对原账本和账单。</string>
     <string name="ezb_status_partial">本金已关联，手续费尚未确认。</string>
     <string name="ezb_status_linked">已同步，已关联远端交易。</string>

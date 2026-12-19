@@ -16,6 +16,8 @@
 package net.ankio.auto.storage.backup
 
 import android.content.Context
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingBillLinkStore
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
 import android.database.sqlite.SQLiteDatabase
 import com.google.gson.Gson
 import com.google.gson.JsonObject
@@ -54,17 +56,17 @@ class BackupFileManager(private val context: Context) {
      * @param filename 目标文件名
      */
     suspend fun packData(filename: String) = withContext(Dispatchers.IO) {
+        val backupDir = prepareBackupDirectory()
         try {
             loading?.show(context.getString(R.string.backup_preparing))
-            val backupDir = prepareBackupDirectory()
 
-            // 下载数据库文件
-            loading?.setText(context.getString(R.string.backup_database))
-            downloadDatabase(backupDir)
-
-            // 备份配置文件
-            loading?.setText(context.getString(R.string.backup_preferences))
-            backupDataDirectory(backupDir)
+            EzBookkeepingSyncManager.withBackupLock {
+                loading?.setText(context.getString(R.string.backup_database))
+                downloadDatabase(backupDir)
+                loading?.setText(context.getString(R.string.backup_preferences))
+                EzBookkeepingBillLinkStore.flush()
+                backupDataDirectory(backupDir)
+            }
 
             // 创建索引文件
             loading?.setText(context.getString(R.string.backup_creating_index))
@@ -74,10 +76,9 @@ class BackupFileManager(private val context: Context) {
             loading?.setText(context.getString(R.string.backup_compressing))
             ZipUtils.zipAll(backupDir, filename, excludeRootDir = true)
 
+        } finally {
+            backupDir.deleteRecursively()
             loading?.close()
-        } catch (e: Exception) {
-            loading?.close()
-            throw e
         }
     }
 
@@ -86,16 +87,13 @@ class BackupFileManager(private val context: Context) {
      * @param file 备份文件
      */
     suspend fun unpackData(file: File) = withContext(Dispatchers.IO) {
+        val backupDir = prepareBackupDirectory()
         try {
             loading?.show(context.getString(R.string.restore_preparing))
-            val backupDir = prepareBackupDirectory()
 
             // 解压文件
             loading?.setText(context.getString(R.string.restore_extracting))
-            ZipUtils.unzip(file.absolutePath, backupDir.absolutePath) {
-                Logger.d("解压进度: $it")
-            }
-            file.delete()
+            ZipUtils.unzip(file.absolutePath, backupDir.absolutePath, strict = true)
 
             // 验证备份文件
             loading?.setText(context.getString(R.string.restore_validating))
@@ -103,13 +101,25 @@ class BackupFileManager(private val context: Context) {
             // 损坏的配置快照应在导入数据库前报错，避免只恢复一半。
             PreferenceSnapshot(backupDir).validate(PrefManager::validateMmkvBackup)
 
-            // 恢复数据库
-            loading?.setText(context.getString(R.string.restore_database))
-            restoreDatabase(backupDir)
-
-            // 恢复配置文件
-            loading?.setText(context.getString(R.string.restore_preferences))
-            restoreDataDirectory(backupDir)
+            val database = File(backupDir, "auto.db")
+            SQLiteDatabase.openDatabase(database.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                check(db.version in 2..org.ezbook.server.db.DATABASE_VERSION) { "不支持此数据库版本" }
+                db.rawQuery("PRAGMA quick_check(1)", null).use {
+                    check(it.moveToFirst() && it.getString(0) == "ok") { "数据库完整性校验失败" }
+                }
+                db.rawQuery("SELECT id FROM BillInfoModel LIMIT 0", null).use { it.moveToFirst() }
+            }
+            EzBookkeepingSyncManager.withBackupLock {
+                loading?.setText(context.getString(R.string.restore_database))
+                restoreDatabase(backupDir)
+                loading?.setText(context.getString(R.string.restore_preferences))
+                try {
+                    restoreDataDirectory(backupDir)
+                } finally {
+                    EzBookkeepingBillLinkStore.invalidate()
+                }
+            }
+            if (file.canonicalFile.startsWith(context.cacheDir.canonicalFile)) file.delete()
 
             // 清空缓存，确保恢复的数据生效
             loading?.setText(context.getString(R.string.restore_clearing_cache))
@@ -121,8 +131,10 @@ class BackupFileManager(private val context: Context) {
 
             // 延迟后重启应用，确保UI有时间关闭
             delay(1000)
+            backupDir.deleteRecursively()
             SystemUtils.restart()
         } catch (e: Exception) {
+            backupDir.deleteRecursively()
             loading?.close()
             throw e
         }
@@ -131,14 +143,8 @@ class BackupFileManager(private val context: Context) {
     /**
      * 准备备份目录
      */
-    private fun prepareBackupDirectory(): File {
-        val backupDir = File(context.cacheDir, "backup")
-        if (backupDir.exists()) {
-            backupDir.deleteRecursively()
-        }
-        backupDir.mkdirs()
-        return backupDir
-    }
+    private fun prepareBackupDirectory(): File =
+        java.nio.file.Files.createTempDirectory(context.cacheDir.toPath(), "backup-").toFile()
 
     /**
      * 下载数据库文件
@@ -163,7 +169,8 @@ class BackupFileManager(private val context: Context) {
      */
     private fun createIndexFile(backupDir: File) {
         val indexData = mapOf(
-            "version" to SUPPORT_VERSION,
+            "version" to BackupIntegrity.VERSION,
+            "files" to BackupIntegrity.inventory(backupDir),
             "versionName" to BuildConfig.VERSION_NAME,
             "packageName" to BuildConfig.APPLICATION_ID,
             "packageVersion" to BuildConfig.VERSION_CODE,
@@ -183,14 +190,11 @@ class BackupFileManager(private val context: Context) {
     private fun validateBackup(backupDir: File) {
         val indexFile = File(backupDir, "auto.index")
         val json = indexFile.readText()
-        indexFile.delete()
-
         val backupInfo = Gson().fromJson(json, JsonObject::class.java)
-        Logger.d("备份文件信息: $backupInfo")
 
         // 检查版本兼容性
         val version = backupInfo.get("version").asInt
-        if (version < SUPPORT_VERSION) {
+        if (version !in SUPPORT_VERSION..BackupIntegrity.VERSION) {
             throw RestoreBackupException(
                 context.getString(
                     R.string.unsupport_backup,
@@ -198,8 +202,7 @@ class BackupFileManager(private val context: Context) {
                 )
             )
         }
-
-
+        BackupIntegrity.verify(backupDir, backupInfo)
     }
 
     /**
@@ -211,8 +214,8 @@ class BackupFileManager(private val context: Context) {
         // 旧备份的 auto.db 可能高达数百 MB（几乎全是日志），直接经 HTTP 上传会撑爆 server 端内存导致 OOM。
         shrinkDatabaseForImport(dbFile)
         val requestUtils = RequestsUtils()
-        val result = requestUtils.put("http://127.0.0.1:52045/db/import", dbFile)
-        Logger.d("数据库导入结果: $result")
+        val result = requestUtils.put("http://127.0.0.1:52045/db/import", dbFile).getOrThrow()
+        BackupIntegrity.confirmImport(result)
     }
 
     /**

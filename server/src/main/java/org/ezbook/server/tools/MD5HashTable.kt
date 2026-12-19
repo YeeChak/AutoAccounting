@@ -59,13 +59,22 @@ class MD5HashTable(
      * @param key 原始键值，将被转换为 MD5 哈希存储
      */
     fun put(key: String) {
-        // 优化清理策略：不是每次都清理，而是按计数器清理
-        if (++putCount % cleanupThreshold == 0) {
-            cleanup()
-        }
-        val k = md5(key)
-        map[k] = clock()
+        if (++putCount % cleanupThreshold == 0) cleanup()
+        map[md5(key)] = clock()
     }
+
+    /** Atomically admit the first trigger without extending the TTL on duplicates. */
+    @Synchronized
+    fun claim(key: String): Boolean {
+        val k = md5(key)
+        val now = clock()
+        val previous = map[k]
+        if (previous != null && now - previous in 0..ttlMs) return false
+        if (++putCount % cleanupThreshold == 0) cleanup()
+        map[k] = now
+        return true
+    }
+
 
     /**
      * 判断键是否存在且未过期。

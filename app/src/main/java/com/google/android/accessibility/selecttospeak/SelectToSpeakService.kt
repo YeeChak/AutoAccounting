@@ -84,23 +84,28 @@ class SelectToSpeakService : AccessibilityService() {
     private var windowRevision = 0L
 
     // Read live windows only. The last accessibility event can predate the shade.
-    internal fun tileTarget(): TileTarget? = runCatching {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val metrics = getSystemService(WindowManager::class.java).currentWindowMetrics
-        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
-        val content = Rect(metrics.bounds).apply { inset(bars.left, bars.top, bars.right, bars.bottom) }
+    internal fun tileTarget(requireFullScreen: Boolean = true): TileTarget? = runCatching {
+        // 快速路径要求已铺满可用屏幕。正常等待结束后也允许带边距的应用窗口。
+        val content = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) runCatching {
+            val metrics = getSystemService(WindowManager::class.java).currentWindowMetrics
+            val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+            Rect(metrics.bounds).apply { inset(bars.left, bars.top, bars.right, bars.bottom) }
+        }.getOrNull()?.takeUnless { it.isEmpty } else null
         val snapshot = windows.orEmpty()
         try {
             val app = snapshot.singleOrNull {
                 it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive && it.isFocused
             } ?: return null
             val bounds = Rect().also(app::getBoundsInScreen)
-            if (content.isEmpty || !bounds.contains(content) || app.id < 0) return null
+            if (app.id < 0 || bounds.isEmpty) return null
+            if (requireFullScreen && (content == null || !bounds.contains(content))) return null
+            if (content != null && !Rect.intersects(content, bounds)) return null
+            val visible = content ?: bounds
             val overlay = Rect()
             for (window in snapshot) {
                 if (window.layer <= app.layer) continue
                 window.getBoundsInScreen(overlay)
-                if (overlay.isEmpty || Rect.intersects(content, overlay)) return null
+                if (overlay.isEmpty || Rect.intersects(visible, overlay)) return null
             }
             val root = rootInActiveWindow ?: return null
             try {
@@ -171,6 +176,9 @@ class SelectToSpeakService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) windowRevision++
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            !PrefManager.ocrAccessibilityAutoTrigger
+        ) return
         val pkg = event.packageName?.toString() ?: return
         if (!filterPkg(pkg)) return
 
@@ -181,7 +189,6 @@ class SelectToSpeakService : AccessibilityService() {
             }
 
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                if (!PrefManager.ocrAccessibilityAutoTrigger) return
                 contentChangeDebounce.run()
             }
 
@@ -193,6 +200,7 @@ class SelectToSpeakService : AccessibilityService() {
 
     /** 防抖后的实际处理：收集结构指纹进行匹配，内容指纹去重 */
     private fun processContentChange() {
+        if (instance !== this || !PrefManager.ocrAccessibilityAutoTrigger) return
         val snapshot = capturePage() ?: return
         if (!PageSignatureManager.matches(snapshot)) return
         val pkg = snapshot.packageName
@@ -417,8 +425,10 @@ class SelectToSpeakService : AccessibilityService() {
     override fun onDestroy() {
         super.onDestroy()
         Logger.d("Accessibility service destroyed")
-        instance = null
         contentChangeDebounce.cancel()
-        page = null
+        if (instance === this) {
+            instance = null
+            page = null
+        }
     }
 }

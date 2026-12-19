@@ -73,44 +73,31 @@ object DuplicateDetector {
         return Db.get().billInfoDao().query(bill.money, startTime, endTime, bill.type)
     }
 
-    /**
-     * 判断两个账单是否重复
-     *
-     * 判断规则：
-     * 1. 时间完全相同 → 一定是重复（用户重复识别同一条通知/短信）
-     * 2. 双方都是AI生成 → 不是重复（AI识别不稳定，易误判）
-     * 3. 规则相同且渠道相同 → 不是重复（场景：用户多次转账给同一个人）
-     * 4. 规则相同但渠道不同 → 可能是重复（同一笔交易的不同通知源）
-     *
-     * @param bill1 账单1
-     * @param bill2 账单2
-     * @return true 表示是重复账单，false 表示不是重复账单
-     */
-    private fun isDuplicate(bill1: BillInfoModel, bill2: BillInfoModel): Boolean {
-        ServerLog.d("重复判断开始：b1(${bill1}), b2(${bill2})")
-
-        // 规则1：时间完全相同 → 一定是重复
-        if (bill1.time == bill2.time) {
-            ServerLog.d("重复判断：时间完全相同 -> 重复")
-            return true
+    /** DAO already restricts the time window. Never group on amount and time alone. */
+    fun isDuplicate(a: BillInfoModel, b: BillInfoModel): Boolean {
+        fun conflict(left: String, right: String) =
+            left.isNotBlank() && right.isNotBlank() && left.trim() != right.trim()
+        if (a.money != b.money || a.type != b.type || a.currencyCode() != b.currencyCode() ||
+            conflict(a.bookName, b.bookName) || conflict(a.accountNameFrom, b.accountNameFrom) ||
+            conflict(a.accountNameTo, b.accountNameTo) || conflict(a.shopName, b.shopName) ||
+            (a.fee != 0.0 && b.fee != 0.0 && a.fee != b.fee)
+        ) return false
+        val sameShop = a.shopName.isNotBlank() && a.shopName.trim() == b.shopName.trim()
+        val sameItem = a.shopItem.isNotBlank() && a.shopItem.trim() == b.shopItem.trim()
+        val sameAccount = a.accountNameFrom.isNotBlank() && a.accountNameFrom == b.accountNameFrom
+        if (!sameShop && !(sameItem && sameAccount)) return false
+        if (a.time == b.time && a.time > 0) {
+            return !conflict(a.shopItem, b.shopItem) &&
+                (sameAccount || sameItem || (a.app.isNotBlank() && a.app == b.app))
         }
-
-        // 规则2：如果两个都是AI生成，不做去重（AI识别不稳定，易误判）
-        if (bill1.generateByAi() && bill2.generateByAi()) {
-            ServerLog.d("重复判断：双方都是AI生成 -> 非重复")
-            return false
+        if (a.channel.isBlank() || b.channel.isBlank() ||
+            a.channel.split(' ').any { it in b.channel.split(' ') }
+        ) return false
+        if (conflict(a.shopItem, b.shopItem)) return false
+        if (a.generateByAi() && b.generateByAi()) {
+            return sameShop && sameAccount && sameItem && setOf(a.channel, b.channel) == setOf("NOTICE", "OCR")
         }
-
-        // 规则3：规则相同 && 渠道相同 → 一定不是重复（场景：用户多次转账给同一个人）
-        if (bill1.channel == bill2.channel && bill1.channel.isNotEmpty()) {
-            ServerLog.d("重复判断：规则相同且渠道相同(${bill1.channel}) -> 非重复")
-            return false
-        }
-
-        // 规则4：规则相同但渠道不同 → 可能是重复（同一笔交易的不同通知源）
-        // 例如：微信支付通知 + 银行卡扣款通知
-        ServerLog.d("重复判断：规则相同(${bill1.ruleName})但渠道不同 -> 可能重复")
-        return true
+        return sameShop && (sameAccount || sameItem)
     }
 
     /**
@@ -128,11 +115,11 @@ object DuplicateDetector {
         // 设置去重关系
         currentBill.groupId = parentBill.id
 
-        // 合并账单基础数据（不含分类）
-        BillMerger.mergeBillData(currentBill, parentBill)
-
-        // 更新数据库
-        BillMerger.saveBillGroup(currentBill, parentBill)
+        // An already confirmed remote transaction must not be rewritten by a later notification.
+        if (parentBill.state != org.ezbook.server.constant.BillState.Synced) {
+            BillMerger.mergeBillData(currentBill, parentBill)
+            BillMerger.saveBillGroup(currentBill, parentBill)
+        }
 
 
 

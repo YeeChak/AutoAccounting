@@ -62,27 +62,28 @@ abstract class BaseAIProvider {
     ): Result<String>
 
 
-    protected val client = OkHttpClient.Builder()
-        .connectTimeout(5, TimeUnit.MINUTES)
-        .writeTimeout(5, TimeUnit.MINUTES)
-        .readTimeout(5, TimeUnit.MINUTES)
-        .build()
-
-    // 视觉识别需要保留一帧用于失败回退，限制等待时间，复用现有连接池。
-    private val visionClient by lazy {
-        client.newBuilder()
+    // Providers share transport only. Authentication stays on each request.
+    private object Transport {
+        val text = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(5, TimeUnit.MINUTES)
+            .readTimeout(5, TimeUnit.MINUTES)
+            .build()
+        val vision = text.newBuilder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .callTimeout(30, TimeUnit.SECONDS)
             .build()
+        val gson = Gson()
+        val think = Regex("(?si)<think\\b[^>]*?>.*?</think>")
     }
 
-    protected fun recognitionClient(image: String) = if (image.isBlank()) client else visionClient
-
-    protected val gson = Gson()
+    protected val client get() = Transport.text
+    protected fun recognitionClient(image: String) = if (image.isBlank()) client else Transport.vision
+    protected val gson get() = Transport.gson
 
     fun String.removeThink(): String {
         // (?si) = DOTALL + IGNORECASE => “s” 让 . 匹配换行，“i” 忽略大小写
-        val regex = Regex("(?si)<think\\b[^>]*?>.*?</think>")
+        val regex = Transport.think
         return replace(regex, "")          // 去掉所有 <think>…</think>
             .replace(Regex("\\n{3,}"), "\n\n") // 压缩连续空行
             .trim()

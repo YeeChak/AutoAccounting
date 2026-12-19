@@ -57,6 +57,7 @@ object ZipUtils {
             }
         } catch (e: Exception) {
             Logger.e("Zip failed: ${e.message}")
+            throw e
         }
     }
 
@@ -70,6 +71,7 @@ object ZipUtils {
         zipFilePath: String,
         desDirectory: String,
         password: String? = null,
+        strict: Boolean = false,
         callback: ((String) -> Unit)? = null
     ) {
         try {
@@ -81,6 +83,7 @@ object ZipUtils {
             zipFile.fileHeaders.forEach { callback?.invoke(it.fileName) }
         } catch (e: Exception) {
             Logger.e("Unzip failed: ${e.message}")
+            if (strict) throw e
         }
     }
 }
