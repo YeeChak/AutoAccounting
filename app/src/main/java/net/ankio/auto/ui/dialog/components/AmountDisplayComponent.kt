@@ -15,27 +15,24 @@
 
 package net.ankio.auto.ui.dialog.components
 
-import android.content.res.ColorStateList
 import android.text.InputType
 import android.view.View
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.core.widget.TextViewCompat
 import net.ankio.auto.R
 import net.ankio.auto.databinding.ComponentAmountDisplayBinding
-import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.api.BaseComponent
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.dialog.BillEditorDialog
 import net.ankio.auto.ui.dialog.EditorDialogBuilder
 
+import net.ankio.auto.ui.utils.BillPresentation
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.PrefManager
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BillInfoModel
-import java.text.NumberFormat
 import kotlin.math.abs
 
 /**
@@ -66,9 +63,13 @@ class AmountDisplayComponent(
      * 设置账单信息
      */
     fun setBillInfo(billInfoModel: BillInfoModel) {
+        val first = !::billInfoModel.isInitialized
         this.billInfoModel = billInfoModel
         refresh()
-        setupClickListeners()
+        if (first) {
+            binding.amountSurface.clipToOutline = true
+            setupClickListeners()
+        }
     }
 
     /**
@@ -78,14 +79,14 @@ class AmountDisplayComponent(
         if (!::billInfoModel.isInitialized) return
 
         // 更新金额显示
-        setAmount(billInfoModel.money)
+        binding.amountContainer.text = BillPresentation.amount(billInfoModel)
 
         // 更新本位币换算显示
         updateConversionDisplay()
 
         // 更新账单类型
         currentBillType = BillTool.getType(billInfoModel.type)
-        setBillType(currentBillType)
+        updateTypeDisplay()
 
         // 更新费用显示
         setFeeDisplay(billInfoModel.fee)
@@ -138,7 +139,6 @@ class AmountDisplayComponent(
                 .setEditorPositiveButton(R.string.sure_msg) { result ->
                     val newAmount = result.toDoubleOrNull() ?: 0.0
                     if (newAmount != billInfoModel.money) {
-                        val oldAmount = billInfoModel.money
                         billInfoModel.money = newAmount
                         refresh()
                     }
@@ -169,7 +169,7 @@ class AmountDisplayComponent(
                 .setSelectedValue(currentBillType)
                 .setOnItemClick { _, _, value ->
                     if (value != currentBillType) {
-                        val oldType = billInfoModel.type
+
                         currentBillType = value
                         billInfoModel.type = value
                         updateTypeDisplay()
@@ -243,32 +243,12 @@ class AmountDisplayComponent(
     }
 
     /**
-     * 设置金额显示
-     *
-     * @param amount 金额数值
-     */
-    private fun setAmount(amount: Double) {
-        binding.amountContainer.text = NumberFormat.getNumberInstance().format(amount)
-    }
-
-    /**
-     * 设置账单类型并更新UI样式
-     *
-     * @param billType 账单类型
-     */
-    private fun setBillType(billType: BillType) {
-        currentBillType = billType
-        updateTypeDisplay()
-        updateTypeLabelDisplay()
-    }
-
-    /**
      * 设置费用显示（仅支出、转账显示）
      *
      * 规则（自动记账）：
      * - fee < 0 表示【手续费】，展示为手续费 abs(fee)
      * - fee > 0 表示【优惠】，展示为优惠 fee
-     * - fee = 0 展示为无优惠
+     * - fee = 0 仅显示编辑入口
      *
      * 示例（仅说明含义，组件不计算 total）：
      * - 支出优惠: total = money + fee
@@ -284,7 +264,7 @@ class AmountDisplayComponent(
         if (!visible) return
 
         val text = when {
-            fee == 0.0 -> context.getString(R.string.no_discount)
+            fee == 0.0 -> context.getString(R.string.bill_edit_fee)
             fee < 0 -> context.getString(R.string.handling_fee, abs(fee))
             else -> context.getString(R.string.discounted, fee)
         }
@@ -297,6 +277,7 @@ class AmountDisplayComponent(
     private fun updateFlagDisplay() {
         if (!::billInfoModel.isInitialized) return
         // 根据设置开关控制可见性与可用性，确保组件状态与全局配置一致
+        binding.flags.isVisible = PrefManager.billFlagNotCount || PrefManager.billFlagNotBudget
         binding.noIncomeExpenseLabel.isVisible = PrefManager.billFlagNotCount
         binding.noIncomeExpenseLabel.isEnabled = PrefManager.billFlagNotCount
         binding.noBudgetLabel.isVisible = PrefManager.billFlagNotBudget
@@ -308,50 +289,23 @@ class AmountDisplayComponent(
     }
 
 
-    /**
-     * 更新类型标签显示
-     */
-    private fun updateTypeLabelDisplay() {
-        // 当未启用资产管理时，将“转账”按“支出”标签展示
-        val displayType =
-            if (currentBillType == BillType.Transfer && !PrefManager.featureAssetManage) {
-                BillType.Expend
-            } else currentBillType
-
-        val typeText = when (displayType) {
-            BillType.Expend -> context.getString(R.string.float_expend)
-            BillType.Income -> context.getString(R.string.float_income)
-            BillType.Transfer -> context.getString(R.string.float_transfer)
-            else -> context.getString(R.string.float_expend)
-        }
-        binding.typeLabel.text = typeText
-    }
-
-    /**
-     * 根据当前账单类型更新显示样式
-     * 包括图标、颜色等视觉元素
-     */
     private fun updateTypeDisplay() {
-        // 当未启用资产管理时，将“转账”的视觉样式按“支出”处理
-        val displayType =
-            if (currentBillType == BillType.Transfer && !PrefManager.featureAssetManage) {
-                BillType.Expend
-            } else currentBillType
-
-        val drawableRes = when (displayType) {
-            BillType.Expend -> R.drawable.float_minus
+        val type = if (currentBillType == BillType.Transfer && !PrefManager.featureAssetManage) {
+            BillType.Expend
+        } else currentBillType
+        binding.typeLabel.setText(BillPresentation.typeLabel(type))
+        val symbol = when (type) {
             BillType.Income -> R.drawable.float_add
             BillType.Transfer -> R.drawable.float_round
             else -> R.drawable.float_minus
         }
-
-        val tintRes = BillTool.getColor(displayType)
-        val drawable = AppCompatResources.getDrawable(context, drawableRes)
-        val tint = ColorStateList.valueOf(ContextCompat.getColor(context, tintRes))
-        val color = ContextCompat.getColor(context, tintRes)
-
-        binding.amountContainer.setCompoundDrawablesWithIntrinsicBounds(drawable, null, null, null)
-        TextViewCompat.setCompoundDrawableTintList(binding.amountContainer, tint)
-        binding.amountContainer.setTextColor(color)
+        val mark = AppCompatResources.getDrawable(context, symbol)?.mutate()
+        val size = (context.resources.displayMetrics.density * 21).toInt()
+        mark?.setBounds(0, 0, size, size)
+        val color = ContextCompat.getColor(context, BillTool.getColor(type))
+        mark?.setTint(androidx.core.graphics.ColorUtils.blendARGB(color, android.graphics.Color.WHITE, 0.52f))
+        val down = AppCompatResources.getDrawable(context, R.drawable.aa_down)
+        down?.setBounds(0, 0, size, size)
+        binding.typeLabel.setCompoundDrawablesRelative(mark, null, down, null)
     }
 }

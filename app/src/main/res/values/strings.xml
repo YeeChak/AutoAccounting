@@ -92,8 +92,8 @@
     <string name="upload_waiting">Uploading…</string>
     <string name="sure_update">Update</string>
     <string name="share_file">Share log</string>
-    <string name="auto_success">Auto accounting success, amount is %s</string>
-    <string name="bill_saved_locally">Saved locally · %s</string>
+    <string name="auto_success">Bill saved · %1$s %2$s</string>
+    <string name="bill_saved_locally">Saved on device · %1$s %2$s</string>
     <string name="btn_save">Save</string>
     <string name="float_remark">Remark</string>
     <string name="float_income">Income</string>
@@ -668,7 +668,6 @@
     <string name="edit_amount">Edit Amount</string>
     <string name="edit_fee">Edit Fee/Discount</string>
     <string name="hint_fee">Negative for fee, positive for discount</string>
-    <string name="no_discount">No discount</string>
     <string name="discounted">Discounted %.2f</string>
     <string name="handling_fee">Handling fee %.2f</string>
     <!-- Amount display: bill flags -->
@@ -1111,7 +1110,6 @@
     <string name="clear_all_analysis_success">All analysis tasks cleared</string>
     <string name="clear_all_analysis_failed">Clear failed, please try again</string>
     <string name="switch_transfer_direction">Switch transfer direction</string>
-    <string name="transfer_direction_arrow" translatable="false">➜</string>
     <string name="range_separator" translatable="false">–</string>
     <string name="percentage_format" translatable="false">%d%%</string>
     <string name="approximate_rate_format">≈ %1$s %2$s</string>
@@ -1189,4 +1187,25 @@
     <string name="ai_enter_url">Base URL</string>
     <string name="ai_enter_key">Enter your API key</string>
     <string name="ai_refresh_action">Refresh model list</string>
+    <string name="home_month_balance">Monthly balance</string>
+    <string name="home_hide_totals">Hide amounts</string>
+    <string name="home_show_totals">Show amounts</string>
+    <string name="home_refresh_ledger">Refresh accounts and categories</string>
+    <string name="home_app_build">App %1$s</string>
+    <string name="home_rule_build">Rules %1$s</string>
+    <string name="home_month_stamp">%1$d / %2$02d</string>
+    <string name="home_open_ledger">Choose ledger</string>
+    <string name="bill_review_title">Review bill</string>
+    <string name="bill_edit_title">Edit bill</string>
+    <string name="bill_amount_label">%1$s · %2$s</string>
+    <string name="bill_select_account">Choose account</string>
+    <string name="bill_select_category">Choose category</string>
+    <string name="bill_payment_account">Account</string>
+    <string name="bill_uncategorized">Uncategorized</string>
+    <string name="bill_edit_fee">Fee or discount</string>
+    <string name="bill_editor_save">Save</string>
+    <string name="bill_date_label">Time</string>
+    <string name="bill_remember_account">Remember account</string>
+    <string name="bill_transfer_from">From</string>
+    <string name="bill_transfer_to">To</string>
 </resources>

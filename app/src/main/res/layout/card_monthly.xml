@@ -1,212 +1,183 @@
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/income_expense_card"
-    style="@style/HomeCard">
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
 
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:padding="@dimen/cardPadding2"
+    android:background="@drawable/aa_hero">
+
+    <ImageView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no"
+        android:src="@drawable/aa_wave" />
 
-        <!-- 收入支出展示区域 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
         <LinearLayout
             android:id="@+id/incomeExpenseLayout"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:baselineAligned="false"
-            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="18dp"
+            android:paddingBottom="11dp"
+            android:background="?attr/selectableItemBackground"
+            android:orientation="vertical">
 
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toTopOf="@id/bottomButtonsLayout"
-            android:layout_marginBottom="@dimen/padding">
-
-            <!-- 收入区域 -->
             <LinearLayout
-                android:layout_width="0dp"
-                android:layout_weight="1"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-
                 android:gravity="center_vertical">
-
-                <!-- 收入图标背景 -->
-                <LinearLayout
-                    android:id="@+id/llIncome"
-                    android:layout_width="@dimen/image_size_large"
-                    android:layout_height="@dimen/image_size_large"
-                    android:background="@drawable/bg_success_icon"
-                    android:gravity="center">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/ivIncomeIcon"
-                        android:layout_width="@dimen/image_size_small"
-                        android:layout_height="@dimen/image_size_small"
-                        android:tint="@color/success" />
-
-                </LinearLayout>
-
-                <!-- 收入信息 -->
-                <LinearLayout
+                <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/one_padding"
-                    android:orientation="vertical">
+                    android:text="@string/home_month_balance"
+                    android:textSize="14sp"
+                    android:textColor="#E2EDFF" />
+                <ImageView
+                    android:id="@+id/visibilityIcon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/aa_show"
+                    android:importantForAccessibility="yes" />
+                <TextView
+                    android:id="@+id/monthStamp"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:gravity="end"
+                    android:textSize="13sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textColor="#F0F6FF" />
+            </LinearLayout>
 
-                    <com.google.android.material.textview.MaterialTextView
+            <androidx.appcompat.widget.AppCompatTextView
+                android:id="@+id/tvNetAmount"
+                style="@style/AaAmount"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:gravity="center_vertical"
+                android:textSize="35sp"
+                android:maxLines="1"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="16sp"
+                app:autoSizeMaxTextSize="35sp"
+                app:autoSizeStepGranularity="1sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/month_income"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-
-                    <com.google.android.material.textview.MaterialTextView
+                        android:gravity="center_vertical">
+                        <ImageView
+                            android:id="@+id/ivIncomeIcon"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_marginEnd="4dp"
+                            android:importantForAccessibility="no" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="#EBF2FF"
+                            android:textSize="13sp"
+                            android:text="@string/month_income" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.AppCompatTextView
                         android:id="@+id/tvIncomeAmount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        tools:text="¥1,735.90"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                        android:textColor="@color/success"
-                        android:textStyle="bold" />
-
+                        style="@style/AaAmount"
+                        android:layout_width="match_parent"
+                        android:layout_height="30dp"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        app:autoSizeTextType="uniform"
+                        app:autoSizeMinTextSize="11sp"
+                        app:autoSizeMaxTextSize="19sp"
+                        app:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
 
-            </LinearLayout>
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="18dp"
+                    android:background="#44FFFFFF" />
 
-            <!-- 支出区域 -->
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-
-                android:gravity="center_vertical">
-
-                <!-- 支出图标背景 -->
                 <LinearLayout
-                    android:id="@+id/llExpense"
-                    android:layout_width="@dimen/image_size_large"
-                    android:layout_height="@dimen/image_size_large"
-                    android:background="@drawable/bg_danger_icon"
-                    android:gravity="center">
-
-                    <com.google.android.material.imageview.ShapeableImageView
-                        android:id="@+id/ivExpenseIcon"
-                        android:layout_width="@dimen/image_size_small"
-                        android:layout_height="@dimen/image_size_small"
-                        android:tint="@color/danger" />
-
-                </LinearLayout>
-
-                <!-- 支出信息 -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/one_padding"
                     android:orientation="vertical">
-
-                    <com.google.android.material.textview.MaterialTextView
+                    <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/month_expense"
-                        android:textAppearance="@style/TextAppearance.Material3.BodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
-
-                    <com.google.android.material.textview.MaterialTextView
+                        android:gravity="center_vertical">
+                        <ImageView
+                            android:id="@+id/ivExpenseIcon"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_marginEnd="4dp"
+                            android:importantForAccessibility="no" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="#EBF2FF"
+                            android:textSize="13sp"
+                            android:text="@string/month_expense" />
+                    </LinearLayout>
+                    <androidx.appcompat.widget.AppCompatTextView
                         android:id="@+id/tvExpenseAmount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        tools:text="¥8,000.00"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                        android:textColor="@color/danger"
-                        android:textStyle="bold" />
-
+                        style="@style/AaAmount"
+                        android:layout_width="match_parent"
+                        android:layout_height="30dp"
+                        android:gravity="center_vertical"
+                        android:maxLines="1"
+                        app:autoSizeTextType="uniform"
+                        app:autoSizeMinTextSize="11sp"
+                        app:autoSizeMaxTextSize="19sp"
+                        app:autoSizeStepGranularity="1sp" />
                 </LinearLayout>
-
             </LinearLayout>
-
         </LinearLayout>
 
-        <!-- 底部按钮组 -->
         <LinearLayout
             android:id="@+id/bottomButtonsLayout"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent">
-
-            <com.google.android.material.button.MaterialButtonGroup
-                android:id="@+id/monthlyButtonGroup"
-                style="@style/Widget.Material3.MaterialButtonGroup.Connected"
-                android:layout_width="0dp"
-                android:layout_weight="1"
-                android:layout_height="wrap_content"
-                app:selectionRequired="false"
-                app:singleSelection="false">
-
-                <!-- AI分析按钮 -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAiAnalysis"
-                    style="?attr/materialButtonTonalStyle"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:text="@string/btn_ai_analysis"
-                    android:textSize="12sp"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    app:icon="@drawable/ic_ai"
-                    app:iconGravity="textStart"
-                    app:iconPadding="2dp"
-                    app:iconSize="16dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAnalysis"
-                    style="?attr/materialButtonTonalStyle"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:text="@string/btn_bill_statistics"
-                    android:textSize="12sp"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    app:icon="@drawable/ic_statistic"
-                    app:iconGravity="textStart"
-                    app:iconPadding="2dp"
-                    app:iconSize="16dp" />
-                <!-- 账单同步按钮 -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnSync"
-                    style="?attr/materialButtonTonalStyle"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:text="@string/btn_bill_sync"
-                    android:textSize="12sp"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    app:icon="@drawable/ic_sync"
-                    app:iconGravity="textStart"
-                    app:iconPadding="2dp"
-                    app:iconSize="16dp" />
-
-            </com.google.android.material.button.MaterialButtonGroup>
-
+            android:paddingHorizontal="10dp"
+            android:paddingBottom="11dp"
+            android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAnalysis"
+                style="@style/AaHeroAction"
+                android:text="@string/btn_bill_statistics"
+                app:icon="@drawable/aa_chart" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAiAnalysis"
+                style="@style/AaHeroAction"
+                android:text="@string/btn_ai_analysis"
+                app:icon="@drawable/aa_spark" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSync"
+                style="@style/AaHeroAction"
+                android:text="@string/btn_bill_sync"
+                app:icon="@drawable/aa_refresh" />
         </LinearLayout>
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-
-</com.google.android.material.card.MaterialCardView>
+    </LinearLayout>
+</FrameLayout>

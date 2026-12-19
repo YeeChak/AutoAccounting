@@ -14,7 +14,7 @@
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
-            style="@style/Widget.Material3.Toolbar"
+            style="@style/AaRootToolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@android:color/transparent"
@@ -36,36 +36,28 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/screen_horizontal_margin"
-            android:paddingVertical="@dimen/screen_vertical_margin">
+            android:paddingTop="8dp"
+            android:paddingBottom="16dp">
 
-            <!-- 卡片 1：状态 -->
-            <include
-                android:id="@+id/active_card"
-                layout="@layout/card_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="0dp"
-                android:maxWidth="@dimen/max_content_width" />
-
-
-            <!-- 卡片 3：月度信息 -->
             <include
                 android:id="@+id/monthly_card"
                 layout="@layout/card_monthly"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:maxWidth="@dimen/max_content_width" />
+                android:layout_height="wrap_content" />
 
-            <!-- 卡片 4：账本功能 -->
             <include
                 android:id="@+id/book_card"
                 layout="@layout/card_book"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:maxWidth="@dimen/max_content_width" />
+                android:layout_marginTop="14dp" />
 
+            <include
+                android:id="@+id/active_card"
+                layout="@layout/card_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

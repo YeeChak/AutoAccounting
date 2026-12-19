@@ -12,96 +12,112 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
-<!-- 基础信息组件 - 分类、货币、时间、备注 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/category_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+        <TextView
+            android:id="@+id/category_label"
+            style="@style/AaCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:text="@string/title_category" />
 
-                <!-- 分类选择 -->
-                <net.ankio.auto.ui.components.IconView
-                    android:id="@+id/category"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:padding="@dimen/float_padding"
-                    app:iconSrc="@drawable/default_cate"
-                    app:iconTintEnabled="true"
-                    app:textColor="?attr/colorOnSurface"
-                    tools:text="分类" />
+        <net.ankio.auto.ui.components.IconView
+            android:id="@+id/category"
+            style="@style/AaReceiptRow"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            app:iconTintEnabled="true"
+            app:iconSrc="@drawable/default_cate" />
 
-                <!-- 货币类型选择 -->
-                <net.ankio.auto.ui.components.IconView
-                    android:id="@+id/money_type"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:padding="@dimen/float_padding"
-                    app:iconSrc="@drawable/float_money"
-                    app:iconTintEnabled="false"
-                    app:textColor="?attr/colorOnSurface"
-                    tools:text="人民币" />
-        </LinearLayout>
+        <net.ankio.auto.ui.components.IconView
+            android:id="@+id/money_type"
+            style="@style/AaReceiptRow"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            app:iconSrc="@drawable/float_money" />
 
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/aa_next" />
+    </LinearLayout>
 
-        <!-- 时间选择 -->
+    <LinearLayout
+        android:id="@+id/time_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            style="@style/AaCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:text="@string/bill_date_label" />
+
         <net.ankio.auto.ui.components.IconView
             android:id="@+id/time"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="@dimen/float_padding"
-            app:iconSrc="@drawable/float_time"
-            app:iconTintEnabled="true"
-            app:textColor="?attr/colorOnSurface"
-            tools:text="2023年12月21日 11:11:00" />
+            style="@style/AaReceiptRow"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            app:iconSrc="@drawable/aa_time" />
 
-    <!-- 标签选择（对话框） -->
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/aa_next" />
+    </LinearLayout>
+
     <com.google.android.flexbox.FlexboxLayout
         android:id="@+id/tag_labels"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="@dimen/float_padding"
+        android:minHeight="48dp"
+        android:paddingVertical="5dp"
         android:visibility="gone"
         app:alignItems="center"
         app:dividerDrawableHorizontal="@drawable/flex_item_gap"
-
         app:dividerDrawableVertical="@drawable/flex_item_gap"
         app:flexWrap="wrap"
         app:showDividerHorizontal="middle"
-        app:showDividerVertical="middle"
-        tools:visibility="visible">
+        app:showDividerVertical="middle" />
 
-
-
-    </com.google.android.flexbox.FlexboxLayout>
-
-    <!-- 备注输入 -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/text_field"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/float_remark"
-            android:padding="@dimen/float_padding">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/remark"
-                style="@style/TextAppearance.AppCompat.Medium"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxLines="3"
-                android:minLines="1"
-                android:scrollbars="vertical"
-                android:scrollHorizontally="false"
-                android:inputType="textMultiLine|textCapSentences"
-                tools:text="备注信息" />
-
-        </com.google.android.material.textfield.TextInputLayout>
-
+    <androidx.appcompat.widget.AppCompatEditText
+        android:id="@+id/remark"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/aa_receipt_field"
+        android:drawableStart="@drawable/aa_note"
+        android:drawablePadding="9dp"
+        android:gravity="start|center_vertical"
+        android:hint="@string/float_remark"
+        android:inputType="textMultiLine|textCapSentences"
+        android:maxLines="3"
+        android:minHeight="50dp"
+        android:minLines="1"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="12dp"
+        android:scrollHorizontally="false"
+        android:scrollbars="vertical"
+        android:textColor="@color/aa_ink"
+        android:textColorHint="@color/aa_muted"
+        android:textSize="14sp" />
 </LinearLayout>

@@ -69,13 +69,11 @@ class RuleInfoComponent(
     fun refresh() {
         if (!::billInfoModel.isInitialized) return
 
-        binding.root.isVisible = PrefManager.showRuleName
+        binding.root.isVisible = PrefManager.showRuleName && billInfoModel.ruleName.isNotBlank()
 
         binding.ruleName.setText(billInfoModel.ruleName)
 
-        if (billInfoModel.generateByAi()) {
-            binding.close.visibility = View.INVISIBLE
-        }
+        binding.close.isVisible = !billInfoModel.generateByAi()
 
     }
 

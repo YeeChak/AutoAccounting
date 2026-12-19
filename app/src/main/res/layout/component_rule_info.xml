@@ -12,37 +12,31 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
-<!-- 规则信息组件 - 显示规则名称和手续费 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:padding="@dimen/one_padding">
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="42dp"
+    android:orientation="horizontal">
 
-        <!-- 规则名称显示 -->
-        <net.ankio.auto.ui.components.IconView
-            android:id="@+id/rule_name"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_weight="1"
-            android:ellipsize="end"
-            android:gravity="center_vertical"
-            android:maxLines="1"
-            app:iconSrc="@drawable/home_rule"
-            app:textColor="?attr/colorPrimary"
-            tools:text="这是一条很长的规则名称很长的规则名称很长的规则名称很长的规则名称很长的规则名称很长的规则名称很长的规则名称很长的规则名称" />
+    <net.ankio.auto.ui.components.IconView
+        android:id="@+id/rule_name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        app:iconSrc="@drawable/home_rule"
+        app:maxLines="2"
+        app:textColor="@color/aa_muted"
+        app:textSize="12sp" />
 
-        <!-- 关闭规则 -->
-        <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/close"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical|end"
-            app:tint="?attr/colorPrimary"
-            app:srcCompat="@drawable/ic_cancel" />
-
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/close"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/disable_rule_title"
+        android:padding="14dp"
+        app:srcCompat="@drawable/ic_cancel"
+        app:tint="@color/aa_muted" />
 </LinearLayout>

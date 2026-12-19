@@ -82,7 +82,6 @@ class PaymentInfoComponent(
      * 刷新显示 - 根据当前账单信息更新UI
      */
     fun refresh() {
-        Logger.d("刷新：$billInfoModel")
         configureUIForBillType()
         updateAccountDisplay()
         updateChooseBillDisplay()
@@ -153,7 +152,7 @@ class PaymentInfoComponent(
             BillType.Expend, BillType.Income, BillType.ExpendReimbursement,
             BillType.IncomeRefund, BillType.IncomeReimbursement -> {
                 binding.singleAccount.setText(issue?.let { context.getString(it.messageRes) }
-                    ?: billInfoModel.accountNameFrom)
+                    ?: billInfoModel.accountNameFrom.ifBlank { context.getString(R.string.bill_select_account) })
                 launch {
                     binding.singleAccount.imageView()
                         .setAssetIconByName(billInfoModel.accountNameFrom)
@@ -162,10 +161,13 @@ class PaymentInfoComponent(
 
             // 转账模式：accountNameFrom → accountNameTo
             BillType.Transfer -> {
-                binding.transferFrom.setText(if (issue == EzAccountIssue.TRANSFER_FROM)
-                    context.getString(issue.messageRes) else billInfoModel.accountNameFrom)
-                binding.transferTo.setText(if (issue == EzAccountIssue.TRANSFER_TO)
-                    context.getString(issue.messageRes) else billInfoModel.accountNameTo)
+                fun account(name: String, field: EzAccountIssue): String = when {
+                    issue == field -> context.getString(field.messageRes)
+                    name.isBlank() -> context.getString(R.string.bill_select_account)
+                    else -> name
+                }
+                binding.transferFrom.setText(account(billInfoModel.accountNameFrom, EzAccountIssue.TRANSFER_FROM))
+                binding.transferTo.setText(account(billInfoModel.accountNameTo, EzAccountIssue.TRANSFER_TO))
                 launch {
                     binding.transferFrom.imageView()
                         .setAssetIconByName(billInfoModel.accountNameFrom)
@@ -262,9 +264,16 @@ class PaymentInfoComponent(
      */
     private fun updateDebtDropdownOptions() {
         if (!::billInfoModel.isInitialized) return
-        
+        val type = billInfoModel.type
+        when (type) {
+            BillType.ExpendLending, BillType.ExpendRepayment,
+            BillType.IncomeLending, BillType.IncomeRepayment -> Unit
+            else -> return
+        }
+
         launch {
             val allAssets = AssetsAPI.list()
+            if (billInfoModel.type != type) return@launch
             val borrowers = allAssets.filter { it.type == AssetsType.BORROWER }.map { it.name }
             val creditors = allAssets.filter { it.type == AssetsType.CREDITOR }.map { it.name }
 
@@ -334,11 +343,14 @@ class PaymentInfoComponent(
      */
     private fun setupClickListeners() {
         // 单账户点击
+        binding.singleAccountContainer.setOnClickListener { binding.singleAccount.performClick() }
         binding.singleAccount.setOnClickListener {
             showAssetSelector(true)
         }
 
         // 转账账户点击
+        binding.labelFrom.setOnClickListener { binding.transferFrom.performClick() }
+        binding.labelTo.setOnClickListener { binding.transferTo.performClick() }
         binding.transferFrom.setOnClickListener {
             showAssetSelector(true)
         }

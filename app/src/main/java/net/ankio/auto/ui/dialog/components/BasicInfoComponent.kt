@@ -18,6 +18,7 @@ package net.ankio.auto.ui.dialog.components
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import androidx.core.view.isVisible
 import net.ankio.auto.R
 import net.ankio.auto.databinding.ComponentBasicInfoBinding
 import net.ankio.auto.http.api.BookNameAPI
@@ -85,7 +86,7 @@ class BasicInfoComponent(
         val billType = BillTool.getType(billInfoModel.type)
 
         // 更新分类显示
-        updateCategoryDisplay(billType)
+        if (billType != BillType.Transfer) updateCategoryDisplay(billType)
 
         // 更新货币显示
         updateCurrencyDisplay()
@@ -97,14 +98,15 @@ class BasicInfoComponent(
         updateTagDisplay()
 
         // 更新备注
-        binding.remark.setText(billInfoModel.remark)
+        if (binding.remark.text?.toString() != billInfoModel.remark) {
+            binding.remark.setText(billInfoModel.remark)
+        }
 
         // 根据账单类型控制分类可见性
-        binding.category.visibility = if (billType == BillType.Transfer) {
-            View.GONE
-        } else {
-            View.VISIBLE
-        }
+        val showCategory = billType != BillType.Transfer
+        binding.category.isVisible = showCategory
+        binding.categoryLabel.setText(if (showCategory) R.string.title_category else R.string.currency_label)
+        binding.categoryRow.isVisible = showCategory || PrefManager.featureMultiCurrency
 
 
     }
@@ -113,7 +115,7 @@ class BasicInfoComponent(
      * 更新分类显示
      */
     private fun updateCategoryDisplay(billType: BillType) {
-        binding.category.setText(billInfoModel.cateName)
+        binding.category.setText(billInfoModel.cateName.ifBlank { context.getString(R.string.bill_select_category) })
         launch {
             val book = BookNameAPI.getBook(billInfoModel.bookName)
             binding.category.imageView().setCategoryIcon(
@@ -174,6 +176,11 @@ class BasicInfoComponent(
 
         }
 
+        binding.categoryRow.setOnClickListener {
+            if (binding.moneyType.isVisible) binding.moneyType.performClick()
+            else binding.category.performClick()
+        }
+        binding.timeRow.setOnClickListener { binding.time.performClick() }
         binding.time.setOnClickListener {
             showTimeSelector()
         }

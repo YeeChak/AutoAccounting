@@ -15,7 +15,6 @@
 
 package net.ankio.auto.service.overlay
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PixelFormat
 import android.os.CountDownTimer
@@ -27,9 +26,13 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import androidx.core.content.ContextCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.widget.ImageViewCompat
-import com.google.android.material.progressindicator.CircularProgressIndicator
-import java.util.Locale
+import android.widget.ProgressBar
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import net.ankio.auto.R
+import net.ankio.auto.ui.utils.BillPresentation
 import net.ankio.auto.App
 import net.ankio.auto.databinding.FloatTipBinding
 import net.ankio.auto.databinding.FloatTipLeftBinding
@@ -79,8 +82,7 @@ class FloatingTip(
         val logo: View,
         val moneyView: android.widget.TextView,
         val timeView: android.widget.TextView? = null,           // 倒计时文字（仅顶部布局）
-        val countdownProgress: CircularProgressIndicator? = null, // 红线环进度（仅左右布局）
-        val logoContainer: View? = null,                         // logo 容器（左右布局用于宽度计算）
+        val countdownProgress: ProgressBar? = null, // 倒计时环进度（仅左右布局）
         val categoryView: android.widget.TextView? = null,       // 分类名称（仅顶部布局）
         val remarkView: android.widget.TextView? = null,         // 备注（仅顶部布局）
         val assetView: IconView? = null,                         // 资产视图（仅顶部布局）
@@ -90,14 +92,13 @@ class FloatingTip(
      * 获取当前应使用的绑定适配器
      * 根据位置配置返回对应的绑定（左侧、右侧或顶部）
      */
-    private fun currentBinding(): BindingAdapter {
-        return when (PrefManager.floatGravityPosition) {
+    private fun currentBinding(position: String): BindingAdapter {
+        return when (position) {
             "right" -> BindingAdapter(
                 root = rightBinding.root,
                 logo = rightBinding.logo,
                 moneyView = rightBinding.money,
                 countdownProgress = rightBinding.countdownProgress,
-                logoContainer = rightBinding.logoContainer,
             )
 
             "top" -> BindingAdapter(
@@ -115,7 +116,6 @@ class FloatingTip(
                 logo = leftBinding.logo,
                 moneyView = leftBinding.money,
                 countdownProgress = leftBinding.countdownProgress,
-                logoContainer = leftBinding.logoContainer,
             )
         }
     }
@@ -123,8 +123,8 @@ class FloatingTip(
     /** 计时器：控制超时自动触发 */
     private var countDownTimer: CountDownTimer? = null
 
-    /** 当前动画对象，用于取消 */
-    private var currentAnimator: ValueAnimator? = null
+    private var active: BindingAdapter? = null
+    private var icons: Job? = null
 
     /**
      * 浮窗事件类型
@@ -138,10 +138,7 @@ class FloatingTip(
     /**
      * 浮窗是否正在显示（任一布局已附加到窗口）
      */
-    fun isVisible(): Boolean =
-        rightBinding.root.isAttachedToWindow ||
-                leftBinding.root.isAttachedToWindow ||
-                topBinding.root.isAttachedToWindow
+    fun isVisible(): Boolean = active?.root?.isAttachedToWindow == true
 
     /**
      * 更新浮窗展示内容（用于重复账单合并时刷新显示）
@@ -151,35 +148,30 @@ class FloatingTip(
     fun updateContent(bill: BillInfoModel) {
         if (!isVisible()) return
         Logger.d("更新浮动提示内容: ${bill.id}")
-        bindBillData(currentBinding(), bill)
+        active?.let { bindBillData(it, bill) }
     }
 
     /**
      * 将账单数据绑定到视图
      */
     private fun bindBillData(b: BindingAdapter, bill: BillInfoModel) {
-        val colorRes = BillTool.getColor(bill.type)
-        val color = ContextCompat.getColor(context, colorRes)
-
-        // 金额显示
-        val moneyText = if (b.categoryView != null) {
-            String.format(Locale.getDefault(), "¥%.2f", bill.money)
-        } else {
-            String.format(Locale.getDefault(), "%.2f", bill.money)
-        }
-        b.moneyView.text = moneyText
+        icons?.cancel()
+        val iconJob = SupervisorJob()
+        icons = iconJob
+        val color = ContextCompat.getColor(context, BillTool.getColor(BillTool.getType(bill.type)))
+        b.moneyView.text = BillPresentation.amount(bill)
         b.moneyView.setTextColor(color)
-
-        // 顶部布局特有
-        b.categoryView?.text = bill.cateName.ifEmpty { "未分类" }
-        b.remarkView?.text = bill.remark.ifEmpty { "无备注" }
+        val label = context.getString(BillPresentation.typeLabel(bill.type))
+        val category = bill.cateName.ifBlank { context.getString(R.string.bill_uncategorized) }
+        b.categoryView?.text = context.getString(R.string.bill_amount_label, label, category)
+        b.remarkView?.text = bill.remark
         b.remarkView?.visibility = if (bill.remark.isNotEmpty()) View.VISIBLE else View.GONE
 
         b.assetView?.let { assetView ->
             if (PrefManager.featureAssetManage && bill.accountNameFrom.isNotEmpty()) {
                 assetView.visibility = View.VISIBLE
                 assetView.setText(bill.accountNameFrom)
-                App.launch {
+                App.launch(iconJob) {
                     assetView.imageView().setAssetIconByName(bill.accountNameFrom)
                 }
             } else {
@@ -189,7 +181,9 @@ class FloatingTip(
 
         // 分类图标：左右布局按账单类型着色，顶部布局使用 XML 中的 colorOnPrimary
         val logoImageView = (b.logo as? ViewGroup)?.getChildAt(0) as? ImageView
-        if (logoImageView != null && bill.cateName.isNotEmpty()) {
+        if (logoImageView != null) {
+            logoImageView.setImageResource(R.drawable.aa_receipt)
+            if (bill.cateName.isBlank()) return
             if (b.categoryView == null) {
                 // 左右布局：按支出/收入类型着色
                 ImageViewCompat.setImageTintList(
@@ -197,7 +191,7 @@ class FloatingTip(
                     android.content.res.ColorStateList.valueOf(color)
                 )
             }
-            App.launch {
+            App.launch(iconJob) {
                 val book = BookNameAPI.getBook(bill.bookName)
                 logoImageView.setCategoryIcon(
                     name = bill.cateName,
@@ -220,7 +214,10 @@ class FloatingTip(
     ) {
         Logger.d("为账单显示浮动提示: ${bill.id}")
 
-        val b = currentBinding()
+        dismiss()
+        val position = PrefManager.floatGravityPosition
+        val b = currentBinding(position)
+        active = b
 
         // 1) 填充展示数据
         bindBillData(b, bill)
@@ -232,7 +229,6 @@ class FloatingTip(
             max = 100
             progress = 100
         }
-        b.root.visibility = View.INVISIBLE
 
         // 2) 准备计时器
         countDownTimer?.cancel()
@@ -249,7 +245,7 @@ class FloatingTip(
             }
 
             override fun onFinish() {
-                Logger.d("倒计时结束，显示编辑器")
+                if (active !== b) return
                 dismiss()
                 onEvent(Event.Timeout)
             }
@@ -257,157 +253,74 @@ class FloatingTip(
 
         // 3) 交互事件
         b.root.setOnClickListener {
-            Logger.d("提示被点击")
-            countDownTimer?.cancel()
+            if (active !== b) return@setOnClickListener
             dismiss()
             onEvent(Event.Click)
         }
         b.root.setOnLongClickListener {
-            Logger.d("提示被长按")
-            countDownTimer?.cancel()
+            if (active !== b) return@setOnLongClickListener true
             dismiss()
             onEvent(Event.LongClick)
             true
         }
 
         // 4) 添加到窗口并显示
+        val top = position == "top"
+        val density = context.resources.displayMetrics.density
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            if (top) WindowManager.LayoutParams.MATCH_PARENT else WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT,
+            PixelFormat.TRANSLUCENT
         ).apply {
-            // 根据位置配置设置重力
-            gravity = when (PrefManager.floatGravityPosition) {
-                "right" -> Gravity.CENTER or Gravity.END
+            gravity = when (position) {
+                "right" -> Gravity.CENTER_VERTICAL or Gravity.END
                 "top" -> Gravity.CENTER_HORIZONTAL or Gravity.TOP
-                else -> Gravity.CENTER or Gravity.START  // 默认左侧
+                else -> Gravity.CENTER_VERTICAL or Gravity.START
             }
-            x = 0
-            // 顶部位置时，y 设置为较小的正值；左右位置时保持原值
-            y = if (PrefManager.floatGravityPosition == "top") 0 else -120
+            y = if (top) 0 else (-30 * density).toInt()
         }
 
         try {
-            windowManager.addView(b.root, params)
-            b.root.post {
-                // 基于内容计算尺寸
-                // 顶部布局使用 wrap_content，其他布局使用固定计算
-                if (PrefManager.floatGravityPosition == "top") {
-                    // 顶部布局：使用 MATCH_PARENT 宽度，高度自适应
-                    // 边距通过布局文件的 padding 设置，不需要在这里设置
-                    params.width = WindowManager.LayoutParams.MATCH_PARENT
-                    params.height = WindowManager.LayoutParams.WRAP_CONTENT
-                } else {
-                    // 左右布局：基于内容计算尺寸，常量必须按 dp 转 px，避免高密度设备金额被截断
-                    val logoW = b.logoContainer?.width ?: b.logo.width
-                    val width = logoW + b.moneyView.width + 150
-                    val height = (b.logoContainer?.height ?: b.logo.height) + 60
-                    params.width = width
-                    params.height = height
-                }
-                windowManager.updateViewLayout(b.root, params)
-
-                // 设置初始位置（屏幕外）并执行滑动动画
-                val position = PrefManager.floatGravityPosition
-                val screenWidth = context.resources.displayMetrics.widthPixels
-
-                // 根据位置设置初始值和目标值
-                val (startValue, endValue, isXAxis) = when (position) {
-                    "top" -> {
-                        // 顶部：从上方滑下来（y 从负值到目标值）
-                        val viewHeight = b.root.height.coerceAtLeast(100) // 确保有最小高度
-                        Triple(-viewHeight.toFloat(), params.y.toFloat(), false)
-                    }
-
-                    "right" -> {
-                        // 右侧：从右侧滑到左边（x 从正值到目标值）
-                        Triple(screenWidth.toFloat(), params.x.toFloat(), true)
-                    }
-
-                    else -> {
-                        // 左侧：从左侧滑到右边（x 从负值到目标值）
-                        val viewWidth = b.root.width.coerceAtLeast(100) // 确保有最小宽度
-                        Triple(-viewWidth.toFloat(), params.x.toFloat(), true)
-                    }
-                }
-
-                // 设置初始位置
-                if (isXAxis) {
-                    params.x = startValue.toInt()
-                } else {
-                    params.y = startValue.toInt()
-                }
-                windowManager.updateViewLayout(b.root, params)
-
-                // 取消之前的动画
-                currentAnimator?.cancel()
-
-                // 创建滑动动画
-                currentAnimator = ValueAnimator.ofFloat(startValue, endValue).apply {
-                    duration = 300 // 动画时长 300ms
-                    interpolator = DecelerateInterpolator() // 减速插值器，更自然的滑动效果
-                    addUpdateListener { animator ->
-                        val animatedValue = animator.animatedValue as Float
-                        if (isXAxis) {
-                            params.x = animatedValue.toInt()
-                        } else {
-                            params.y = animatedValue.toInt()
-                        }
-                        windowManager.updateViewLayout(b.root, params)
-                    }
-                    start()
-                }
-
-                b.root.visibility = View.VISIBLE
+            // Only the contents move. Relayout of a system window per frame is expensive.
+            val view = b.root
+            val shift = 14f * density
+            view.translationX = when (position) {
+                "right" -> shift
+                "top" -> 0f
+                else -> -shift
+            }
+            view.translationY = if (top) -shift else 0f
+            view.alpha = 0f
+            windowManager.addView(view, params)
+            view.doOnPreDraw {
+                if (active !== b) return@doOnPreDraw
+                view.animate().translationX(0f).translationY(0f).alpha(1f)
+                    .setDuration(180L).setInterpolator(DecelerateInterpolator()).start()
                 countDownTimer?.start()
-                Logger.d("提示窗口显示成功")
             }
         } catch (e: Exception) {
             Logger.e("添加提示窗口失败", e)
-            // 失败时视为超时路径：直接回调上层使用其既有策略
+            dismiss()
             onEvent(Event.Timeout)
         }
     }
 
-    /**
-     * 关闭浮窗
-     */
     fun dismiss() {
-        // 分别尝试移除左右顶部三套视图
-        runCatching {
-            if (rightBinding.root.isAttachedToWindow) {
-                windowManager.removeViewImmediate(rightBinding.root)
-                Logger.d("提示窗口移除成功")
-            }
-        }.onFailure { Logger.w("移除提示窗口失败: ${it.message}") }
-
-        runCatching {
-            if (leftBinding.root.isAttachedToWindow) {
-                windowManager.removeViewImmediate(leftBinding.root)
-                Logger.d("提示窗口移除成功")
-            }
-        }.onFailure { Logger.w("移除提示窗口失败: ${it.message}") }
-
-        runCatching {
-            if (topBinding.root.isAttachedToWindow) {
-                windowManager.removeViewImmediate(topBinding.root)
-                Logger.d("提示窗口移除成功")
-            }
-        }.onFailure { Logger.w("移除提示窗口失败: ${it.message}") }
-    }
-
-    /**
-     * 销毁资源：取消计时器和动画，并移除视图
-     */
-    fun destroy() {
+        val shown = active ?: return
+        active = null
         countDownTimer?.cancel()
         countDownTimer = null
-        currentAnimator?.cancel()
-        currentAnimator = null
-        dismiss()
+        icons?.cancel()
+        icons = null
+        shown.root.animate().cancel()
+        runCatching {
+            if (shown.root.parent != null) windowManager.removeViewImmediate(shown.root)
+        }.onFailure { Logger.w("移除提示窗口失败: ${it.message}") }
     }
+
+    fun destroy() = dismiss()
 }
 
 

@@ -12,33 +12,53 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
-<!-- 账簿头部组件 - 显示账簿封面图片 -->
-<!-- The reusable included overlay requires a concrete FrameLayout root for ViewBinding. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="wrap_content"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    tools:ignore="MergeRootFrame">
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
 
-    <!-- 账簿背景图片 -->
-    <net.ankio.auto.ui.components.GradientImageView
-        android:id="@+id/book_image"
-        android:layout_width="match_parent"
-        android:layout_height="170dp"
-        android:layout_gravity="top"
-        android:clickable="true"
-        android:focusable="true"
-        android:scaleType="centerCrop"
-        android:src="@drawable/default_book"
-        app:cornerRadiusTopLeft="@dimen/padding"
-        app:cornerRadiusTopRight="@dimen/padding" />
+    <TextView
+        android:id="@+id/editor_title"
+        style="@style/AaDetailTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:drawableStart="@drawable/aa_receipt"
+        android:drawablePadding="7dp"
+        android:gravity="center_vertical"
+        android:text="@string/bill_review_title" />
 
-    <!-- 透明点击区域 - 用于触发账簿选择 -->
-    <View
+    <LinearLayout
         android:id="@+id/book_image_click"
-        android:layout_width="match_parent"
-        android:layout_height="80dp" />
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="end|center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal">
 
-</FrameLayout>
+        <ImageView
+            android:id="@+id/book_image"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:background="@drawable/aa_icon_tile"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            android:src="@drawable/default_book" />
+
+        <TextView
+            android:id="@+id/book_name"
+            style="@style/AaCaption"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
+            android:drawableEnd="@drawable/aa_down"
+            android:drawableTint="@color/aa_secondary"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:text="@string/action_switch_book" />
+    </LinearLayout>
+</LinearLayout>

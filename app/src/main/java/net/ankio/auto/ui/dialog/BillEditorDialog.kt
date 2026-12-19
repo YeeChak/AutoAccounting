@@ -196,25 +196,13 @@ class BillEditorDialog internal constructor(
     private fun createAllComponents() {
         // 使用 bindAs() 创建组件实例并保存为属性
         bookHeaderComponent = binding.bookHeader.bindAs()
-        billInfoModel?.let { bookHeaderComponent.setBillInfo(it) }
-
         amountDisplayComponent = binding.amountDisplay.bindAs()
-        billInfoModel?.let { amountDisplayComponent.setBillInfo(it) }
-
         ruleInfoComponent = binding.ruleInfo.bindAs()
-        billInfoModel?.let { ruleInfoComponent.setBillInfo(it) }
-
         transactionTypeSelectorComponent = binding.transactionTypeSelector.bindAs()
-        billInfoModel?.let { transactionTypeSelectorComponent.setBillInfo(it) }
-
         paymentInfoComponent = binding.paymentInfo.bindAs()
-        billInfoModel?.let { paymentInfoComponent.setBillInfo(it) }
-
         basicInfoComponent = binding.basicInfo.bindAs()
-        billInfoModel?.let { basicInfoComponent.setBillInfo(it) }
-
         actionButtonsComponent = binding.actionButtons.bindAs()
-        billInfoModel?.let { actionButtonsComponent.setBillInfo(it) }
+
         // 设置操作按钮事件（只需要设置一次）
         setupActionButtonEvents()
     }
@@ -228,6 +216,9 @@ class BillEditorDialog internal constructor(
         
         // 更新基础状态
         currentBillType = BillTool.getType(billInfo.type)
+        binding.bookHeader.editorTitle.setText(
+            if (billInfo.state == BillState.Wait2Edit) R.string.bill_review_title else R.string.bill_edit_title
+        )
 
         // 统一更新所有组件 - 消除组件间的数据不一致
         if (::bookHeaderComponent.isInitialized) bookHeaderComponent.setBillInfo(billInfo)

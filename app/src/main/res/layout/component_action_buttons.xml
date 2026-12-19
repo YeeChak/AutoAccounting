@@ -12,65 +12,62 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
-<!-- 操作按钮组件 - 复选框 + 取消/确认按钮 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="@dimen/float_padding">
+    android:paddingHorizontal="16dp"
+    android:paddingBottom="16dp">
 
-    <!-- 记忆选项 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="6dp"
+        android:background="@color/aa_line" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:baselineAligned="false"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingBottom="@dimen/float_padding">
+        android:orientation="horizontal">
 
-        <!-- 记住分类 -->
-        <com.google.android.material.checkbox.MaterialCheckBox
+        <androidx.appcompat.widget.AppCompatCheckBox
             android:id="@+id/checkbox_remember_category"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/AaFlag"
             android:text="@string/setting_auto_create_category" />
 
-        <!-- 记住资产映射 -->
-        <com.google.android.material.checkbox.MaterialCheckBox
+        <androidx.appcompat.widget.AppCompatCheckBox
             android:id="@+id/checkbox_remember_asset"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:text="@string/setting_auto_asset_mapping" />
-
+            style="@style/AaFlag"
+            android:text="@string/bill_remember_account" />
     </LinearLayout>
 
-    <!-- 操作按钮 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="@dimen/btn_height_small"
-        android:gravity="center">
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
 
-        <!-- 取消按钮 -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cancel_button"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/AaSecondary"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:layout_weight="1"
-            android:text="@string/btn_cancel" />
+            android:layout_height="wrap_content"
+            android:layout_weight="2"
+            app:backgroundTint="@color/aa_quiet"
+            android:text="@string/btn_cancel"
+            android:textColor="@color/aa_secondary" />
 
-        <!-- 确认按钮 -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/confirm_button"
-            style="@style/Widget.Material3.Button"
+            style="@style/AaPrimary"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_weight="1"
-            android:text="@string/btn_save" />
-
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="3"
+            android:text="@string/bill_editor_save" />
     </LinearLayout>
-
 </LinearLayout>

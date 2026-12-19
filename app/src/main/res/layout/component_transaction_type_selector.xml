@@ -25,8 +25,8 @@
         android:id="@+id/chip_group"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:padding="@dimen/half_padding"
-        app:chipSpacingHorizontal="@dimen/one_padding"
+        android:paddingVertical="0dp"
+        app:chipSpacingHorizontal="7dp"
         app:singleLine="true"
         app:singleSelection="true">
 
@@ -36,74 +36,61 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/expend_reimbursement"
-            style="@style/Widget.Material3.Chip.Filter"
-            app:chipMinTouchTargetSize="0dp"
+            style="@style/AaChoice"
             app:chipStrokeWidth="0dp" />
 
         <!-- 收入报销选项 -->
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_income_reimbursement"
-            style="@style/Widget.Material3.Chip.Filter"
+            style="@style/AaChoice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/income_reimbursement"
-
-            app:chipMinTouchTargetSize="0dp"
             app:chipStrokeWidth="0dp" />
 
         <!-- 借出选项 -->
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_lend"
-            style="@style/Widget.Material3.Chip.Filter"
+            style="@style/AaChoice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/lend"
-
-            app:chipMinTouchTargetSize="0dp"
             app:chipStrokeWidth="0dp" />
 
         <!-- 支出还款选项 -->
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_expend_repayment"
-            style="@style/Widget.Material3.Chip.Filter"
+            style="@style/AaChoice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/expend_repayment"
-
-            app:chipMinTouchTargetSize="0dp"
             app:chipStrokeWidth="0dp" />
 
         <!-- 收入还款选项 -->
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_income_repayment"
-            style="@style/Widget.Material3.Chip.Filter"
+            style="@style/AaChoice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/income_repayment"
-
-            app:chipMinTouchTargetSize="0dp"
             app:chipStrokeWidth="0dp" />
 
         <!-- 借入选项 -->
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_borrow"
-            style="@style/Widget.Material3.Chip.Filter"
+            style="@style/AaChoice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/borrow"
-
-            app:chipMinTouchTargetSize="0dp"
             app:chipStrokeWidth="0dp" />
 
         <!-- 退款选项 -->
         <com.google.android.material.chip.Chip
             android:id="@+id/chip_refund"
-            style="@style/Widget.Material3.Chip.Filter"
+            style="@style/AaChoice"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/refund"
-
-            app:chipMinTouchTargetSize="0dp"
             app:chipStrokeWidth="0dp" />
 
     </com.google.android.material.chip.ChipGroup>

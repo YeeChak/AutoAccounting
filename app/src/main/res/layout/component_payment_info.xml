@@ -12,142 +12,152 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
-<!-- 支付信息组件 - 统一处理所有支付相关信息 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="4dp"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/single_account_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
 
-        <!-- 单一账户支付信息（支出/收入/报销） -->
-        <LinearLayout
-            android:id="@+id/single_account_container"
-            android:layout_width="match_parent"
+        <TextView
+            style="@style/AaCaption"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:padding="@dimen/float_padding">
+            android:layout_marginEnd="16dp"
+            android:text="@string/bill_payment_account" />
 
-            <net.ankio.auto.ui.components.IconView
-                android:id="@+id/single_account"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:iconSrc="@mipmap/ic_launcher_round"
-                app:iconTintEnabled="false"
-                app:textColor="?attr/colorOnSurface"
-                tools:text="微信零钱" />
+        <net.ankio.auto.ui.components.IconView
+            android:id="@+id/single_account"
+            style="@style/AaReceiptRow"
+            app:maxLines="3"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            app:iconSrc="@drawable/aa_wallet" />
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/aa_next" />
+    </LinearLayout>
 
-        </LinearLayout>
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/transfer_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone">
 
-        <!-- 双账户传输信息（转账） -->
-        <LinearLayout
-            android:id="@+id/transfer_container"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/label_from"
+            style="@style/AaCaption"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:padding="@dimen/float_padding">
+            android:text="@string/bill_transfer_from"
+            app:layout_constraintBottom_toBottomOf="@id/transfer_from"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/transfer_from" />
 
-            <net.ankio.auto.ui.components.IconView
-                android:id="@+id/transfer_from"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                app:iconSrc="@mipmap/ic_launcher_round"
-                app:iconTintEnabled="false"
-                app:textColor="?attr/colorOnSurface"
-                tools:text="微信零钱" />
+        <net.ankio.auto.ui.components.IconView
+            android:id="@+id/transfer_from"
+            style="@style/AaReceiptRow"
+            android:layout_width="0dp"
+            android:layout_marginStart="12dp"
+            app:iconSrc="@drawable/aa_wallet"
+            app:maxLines="3"
+            app:layout_constraintEnd_toStartOf="@id/transfer_swap"
+            app:layout_constraintStart_toEndOf="@id/label_from"
+            app:layout_constraintTop_toTopOf="parent" />
 
-            <!-- 转账方向箭头：点击可交换来源/目标账户 -->
-            <TextView
-                android:id="@+id/transfer_swap"
-                android:layout_width="@dimen/padding"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/one_padding"
-                android:layout_marginEnd="@dimen/one_padding"
-                android:layout_weight="0"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="@string/switch_transfer_direction"
-                android:gravity="center"
-                android:text="@string/transfer_direction_arrow" />
-
-            <net.ankio.auto.ui.components.IconView
-                android:id="@+id/transfer_to"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                app:iconSrc="@mipmap/ic_launcher_round"
-                app:iconTintEnabled="false"
-                app:textColor="?attr/colorOnSurface"
-                tools:text="支付宝余额" />
-
-        </LinearLayout>
-
-    <!-- 债务信息 - 账户到人员（借出/支出还款） -->
-        <LinearLayout
-            android:id="@+id/debt_account_to_person_container"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/label_to"
+            style="@style/AaCaption"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:padding="@dimen/float_padding">
+            android:text="@string/bill_transfer_to"
+            app:layout_constraintBottom_toBottomOf="@id/transfer_to"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="@id/transfer_to" />
 
-            <net.ankio.auto.ui.components.IconView
-                android:id="@+id/debt_account"
-                android:layout_width="0dp"
+        <net.ankio.auto.ui.components.IconView
+            android:id="@+id/transfer_to"
+            style="@style/AaReceiptRow"
+            android:layout_width="0dp"
+            android:layout_marginStart="12dp"
+            app:iconSrc="@drawable/aa_wallet"
+            app:maxLines="3"
+            app:layout_constraintEnd_toStartOf="@id/transfer_swap"
+            app:layout_constraintStart_toEndOf="@id/label_to"
+            app:layout_constraintTop_toBottomOf="@id/transfer_from" />
+
+        <ImageButton
+            android:id="@+id/transfer_swap"
+            style="@style/AaSwapAccounts"
+            android:contentDescription="@string/switch_transfer_direction"
+            android:rotation="90"
+            app:layout_constraintBottom_toBottomOf="@id/transfer_to"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="@id/transfer_from" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <LinearLayout
+        android:id="@+id/debt_account_to_person_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <net.ankio.auto.ui.components.IconView
+            android:id="@+id/debt_account"
+            style="@style/AaReceiptRow"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            app:iconSrc="@drawable/aa_wallet" />
+
+        <ImageButton
+            android:id="@+id/debt_swap"
+            style="@style/AaSwapAccounts"
+            android:contentDescription="@string/switch_transfer_direction" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/debt_person_input_layout"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/float_income_debt"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp">
+
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                android:id="@+id/debt_person_input"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                app:iconSrc="@mipmap/ic_launcher_round"
-                app:iconTintEnabled="false"
-                app:textColor="?attr/colorOnSurface"
-                tools:text="微信零钱" />
+                android:inputType="text"
+                android:textSize="14sp" />
+        </com.google.android.material.textfield.TextInputLayout>
+    </LinearLayout>
 
-            <TextView
-                android:id="@+id/debt_swap"
-                android:layout_width="@dimen/padding"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/one_padding"
-                android:layout_marginEnd="@dimen/one_padding"
-                android:layout_weight="0"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="@string/switch_transfer_direction"
-                android:gravity="center"
-                android:text="@string/transfer_direction_arrow" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/debt_person_input_layout"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:hint="@string/float_income_debt">
-
-                <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                    android:id="@+id/debt_person_input"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="text"
-                    tools:simpleItems="" />
-
-            </com.google.android.material.textfield.TextInputLayout>
-
-        </LinearLayout>
-
-    <!-- 债务信息 - 人员到账户（借入/收入还款） -->
     <LinearLayout
         android:id="@+id/debt_person_to_account_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
-        android:padding="@dimen/float_padding">
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/debt_person_input_layout2"
@@ -155,49 +165,40 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:hint="@string/float_income_debt">
+            android:hint="@string/float_income_debt"
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp">
 
             <com.google.android.material.textfield.MaterialAutoCompleteTextView
                 android:id="@+id/debt_person_input2"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="text"
-                tools:simpleItems="" />
-
+                android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
-            <TextView
-                android:id="@+id/debt_swap2"
-                android:layout_width="@dimen/padding"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/one_padding"
-                android:layout_marginEnd="@dimen/one_padding"
-                android:layout_weight="0"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:contentDescription="@string/switch_transfer_direction"
-                android:gravity="center"
-                android:text="@string/transfer_direction_arrow" />
+        <ImageButton
+            android:id="@+id/debt_swap2"
+            style="@style/AaSwapAccounts"
+            android:contentDescription="@string/switch_transfer_direction" />
 
         <net.ankio.auto.ui.components.IconView
             android:id="@+id/debt_account2"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
+            style="@style/AaReceiptRow"
+            android:layout_width="0dp"
             android:layout_weight="1"
-            app:iconSrc="@mipmap/ic_launcher_round"
-            app:iconTintEnabled="false"
-            app:textColor="?attr/colorOnSurface"
-            tools:text="微信零钱" />
+            app:iconSrc="@drawable/aa_wallet" />
+    </LinearLayout>
 
-        </LinearLayout>
-
-        <!-- 关联账单选择按钮（退款/报销） -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/choose_bill_button"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/float_choose_bill" />
-
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/choose_bill_button"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:text="@string/float_choose_bill"
+        android:textColor="@color/aa_accent"
+        android:visibility="gone" />
 </LinearLayout>

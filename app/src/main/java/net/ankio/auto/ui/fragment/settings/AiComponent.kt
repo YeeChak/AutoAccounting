@@ -52,6 +52,7 @@ class AiComponent(binding: ComponentAiBinding) : BaseComponent<ComponentAiBindin
 
     override fun onComponentCreate() {
         super.onComponentCreate()
+        binding.platformCard.clipToOutline = true
         val fresh = PrefManager.apiKey.isBlank() && PrefManager.apiUri.isBlank() && PrefManager.apiModel.isBlank()
         val saved = if (fresh) null else runCatching {
             AiEndpoint.resolve(PrefManager.apiProvider, PrefManager.apiUri, PrefManager.apiModel)

@@ -14,71 +14,60 @@
   ~ limitations under the License.
   ~
   -->
-<!-- 右侧记账小窗口：左圆角卡片，倒计时为图标周围的红线环 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="@dimen/btn_height_small"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
     android:background="@drawable/bg_layout_tip"
-    android:elevation="6dp"
+    android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:paddingStart="12dp"
+    android:minHeight="56dp"
+    android:orientation="horizontal"
+    android:paddingStart="8dp"
+    android:paddingVertical="8dp"
     android:paddingEnd="16dp">
 
     <FrameLayout
         android:id="@+id/logo_container"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_gravity="center_vertical">
+        android:layout_width="40dp"
+        android:layout_height="40dp">
 
-        <com.google.android.material.progressindicator.CircularProgressIndicator
+        <ProgressBar
             android:id="@+id/countdown_progress"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:indeterminate="false"
             android:max="100"
+            android:maxHeight="40dp"
             android:progress="100"
-            app:indicatorColor="?colorPrimary"
-            app:indicatorSize="48dp"
-            app:trackColor="@android:color/transparent"
-            app:trackThickness="3dp" />
+            android:progressDrawable="@drawable/aa_countdown" />
 
-        <io.github.xiaofeidev.round.RoundFrameLayout
+        <FrameLayout
             android:id="@+id/logo"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:layout_gravity="center"
-            android:background="?attr/colorSurfaceContainer"
-            android:padding="6dp"
-            app:rd_radius="@dimen/radius">
+            android:padding="3dp">
 
             <ImageView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:adjustViewBounds="true"
                 android:importantForAccessibility="no"
                 android:scaleType="centerInside"
-                android:tint="?colorPrimary"
-                android:src="@drawable/default_cate"
-                app:srcCompat="@drawable/default_cate" />
-        </io.github.xiaofeidev.round.RoundFrameLayout>
+                android:src="@drawable/default_cate" />
+        </FrameLayout>
     </FrameLayout>
-
-    <View
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
 
     <TextView
         android:id="@+id/money"
         android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:layout_marginStart="12dp"
-        android:gravity="center"
-        android:textColor="?attr/colorOnSecondaryContainer"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:fontFamily="sans-serif-medium"
+        android:fontFeatureSettings="tnum"
+        android:gravity="center_vertical"
+        android:maxWidth="202dp"
+        android:textColor="@color/aa_ink"
         android:textSize="18sp"
-        android:typeface="monospace"
-        tools:text="0.00" />
+        android:textStyle="bold" />
 </LinearLayout>

@@ -71,6 +71,13 @@ object ToastUtils {
         })
     }
 
+    fun billSaved(message: String) {
+        Toaster.show(ToastParams().apply {
+            text = message
+            style = CustomToastStyleAnkio(R.layout.toast_bill_saved, position())
+        })
+    }
+
     fun warn(msg: String) {
         Toaster.show(ToastParams().apply {
             text = msg

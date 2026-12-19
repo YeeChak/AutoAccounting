@@ -91,8 +91,8 @@
     <string name="upload_waiting">上传中…</string>
     <string name="sure_update">更新</string>
     <string name="share_file">分享日志</string>
-    <string name="auto_success">自动记账成功，金额为 %s</string>
-    <string name="bill_saved_locally">已保存到本机，金额 %s</string>
+    <string name="auto_success">记账成功 · %1$s %2$s</string>
+    <string name="bill_saved_locally">已存本机 · %1$s %2$s</string>
     <string name="btn_save">保存</string>
     <string name="float_remark">备注</string>
     <string name="float_income">收入</string>
@@ -871,7 +871,6 @@
     <string name="edit_amount">编辑金额</string>
     <string name="edit_fee">编辑手续费/优惠</string>
     <string name="hint_fee">负数为手续费，正数为优惠</string>
-    <string name="no_discount">无折扣</string>
     <string name="discounted">已优惠 %.2f</string>
     <string name="handling_fee">手续费 %.2f</string>
     <!-- 金额显示组件：账单标志位 -->
@@ -1152,4 +1151,25 @@
     <string name="ai_enter_url">填写服务地址</string>
     <string name="ai_enter_key">填写密钥</string>
     <string name="ai_refresh_action">刷新模型列表</string>
+    <string name="home_month_balance">本月结余</string>
+    <string name="home_hide_totals">隐藏金额</string>
+    <string name="home_show_totals">显示金额</string>
+    <string name="home_refresh_ledger">刷新账户和分类</string>
+    <string name="home_app_build">应用 %1$s</string>
+    <string name="home_rule_build">规则 %1$s</string>
+    <string name="home_month_stamp">%1$d 年 %2$d 月</string>
+    <string name="home_open_ledger">选择账本</string>
+    <string name="bill_review_title">确认账单</string>
+    <string name="bill_edit_title">编辑账单</string>
+    <string name="bill_amount_label">%1$s · %2$s</string>
+    <string name="bill_select_account">选择账户</string>
+    <string name="bill_select_category">选择分类</string>
+    <string name="bill_payment_account">账户</string>
+    <string name="bill_uncategorized">未分类</string>
+    <string name="bill_edit_fee">手续费 / 优惠</string>
+    <string name="bill_editor_save">保存账单</string>
+    <string name="bill_date_label">时间</string>
+    <string name="bill_remember_account">记住账户</string>
+    <string name="bill_transfer_from">转出</string>
+    <string name="bill_transfer_to">转入</string>
 </resources>

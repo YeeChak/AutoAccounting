@@ -305,7 +305,7 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
             val drawable = ContextCompat.getDrawable(ctx, drawableRes)?.mutate()
 
             // 设置主题颜色
-            drawable?.setTint(DynamicColors.SurfaceColor3)
+            drawable?.setTint(ContextCompat.getColor(ctx, R.color.aa_surface))
             background = drawable
 
             // 直角样式时底部添加导航栏高度

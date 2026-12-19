@@ -30,6 +30,7 @@ import net.ankio.auto.autoApp
 import net.ankio.auto.constant.WorkMode
 import net.ankio.auto.http.api.BillAPI
 import net.ankio.auto.storage.Logger
+import net.ankio.auto.ui.utils.BillPresentation
 import net.ankio.auto.ui.utils.ToastUtils
 import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
@@ -267,6 +268,12 @@ object BillTool {
         return ok
     }
 
+    private fun showSavedBill(bill: BillInfoModel, @androidx.annotation.StringRes message: Int) {
+        if (!PrefManager.showSuccessPopup) return
+        val type = autoApp.getString(BillPresentation.typeLabel(bill.type))
+        ToastUtils.billSaved(autoApp.getString(message, type, BillPresentation.amount(bill)))
+    }
+
     fun saveBill(bill: BillInfoModel, onSaved: (() -> Unit)? = null, onComplete: (() -> Unit)? = null) {
         Logger.d("保存账单: ${bill.id}")
 
@@ -295,9 +302,7 @@ object BillTool {
                 if (early || onSaved != null) App.launch {
                     runCatching { onSaved?.invoke() }.onFailure { Logger.e("Remembering bill choices failed", it) }
                     if (early) {
-                        if (PrefManager.showSuccessPopup) {
-                            ToastUtils.info(autoApp.getString(R.string.bill_saved_locally, bill.money.toString()))
-                        }
+                    showSavedBill(bill, R.string.bill_saved_locally)
                         onComplete?.invoke()
                     }
                 }
@@ -326,13 +331,7 @@ object BillTool {
                 // 在UI线程执行回调
                 if (!early) App.launch {
                     // 显示成功提示
-                    if (syncSucceeded && PrefManager.showSuccessPopup) {
-                        val message = autoApp.getString(
-                            R.string.auto_success,
-                            bill.money.toString()
-                        )
-                        ToastUtils.info(message)
-                    }
+                if (syncSucceeded) showSavedBill(bill, R.string.auto_success)
 
                     // 执行完成回调
                     onComplete?.invoke()

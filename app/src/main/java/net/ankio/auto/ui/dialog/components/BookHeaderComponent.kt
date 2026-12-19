@@ -15,8 +15,7 @@
 
 package net.ankio.auto.ui.dialog.components
 
-import androidx.lifecycle.LifecycleOwner
-import kotlinx.coroutines.launch
+import net.ankio.auto.R
 import net.ankio.auto.databinding.ComponentBookHeaderBinding
 import net.ankio.auto.ui.api.BaseComponent
 import net.ankio.auto.ui.api.BaseSheetDialog
@@ -46,6 +45,7 @@ class BookHeaderComponent(
 
     override fun onComponentCreate() {
         super.onComponentCreate()
+        binding.bookImage.clipToOutline = true
         binding.bookImageClick.setOnClickListener {
             showBookSelector()
         }
@@ -59,9 +59,15 @@ class BookHeaderComponent(
         refresh()
     }
 
+    private var coverName: String? = null
+
     fun refresh() {
+        val name = billInfoModel.bookName
+        binding.bookName.text = name.ifBlank { context.getString(R.string.action_switch_book) }
+        if (name == coverName) return
+        coverName = name
         launch {
-            billInfoModel.bookName.toBookCover(binding.bookImage)
+            name.toBookCover(binding.bookImage)
         }
     }
 

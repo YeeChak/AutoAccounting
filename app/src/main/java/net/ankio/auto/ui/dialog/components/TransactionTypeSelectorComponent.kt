@@ -250,6 +250,7 @@ class TransactionTypeSelectorComponent(
             }
 
             val oldType = billInfoModel.type
+            if (oldType == selectedType) return@setOnCheckedStateChangeListener
             billInfoModel.type = selectedType
 
             // 检查是否需要更新主类型和chip显示

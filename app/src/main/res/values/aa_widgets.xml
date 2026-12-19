@@ -84,4 +84,75 @@
         <item name="android:textSize">15sp</item>
         <item name="android:importantForAutofill">no</item>
     </style>
+
+    <style name="AaHeroAction" parent="Widget.Material3.Button">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginHorizontal">3dp</item>
+        <item name="android:insetTop">2dp</item>
+        <item name="android:insetBottom">2dp</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:paddingHorizontal">3dp</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconPadding">6dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconTint">@android:color/white</item>
+        <item name="backgroundTint">#25FFFFFF</item>
+        <item name="rippleColor">#33FFFFFF</item>
+    </style>
+
+    <style name="AaAmount" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+
+    <style name="AaChoice" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/aa_choice_bg</item>
+        <item name="android:textColor">@color/aa_choice_text</item>
+        <item name="android:textSize">13sp</item>
+        <item name="chipMinHeight">34dp</item>
+        <item name="chipCornerRadius">12dp</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="checkedIconTint">@color/aa_accent</item>
+        <item name="ensureMinTouchTargetSize">true</item>
+        <item name="chipMinTouchTargetSize">48dp</item>
+    </style>
+
+    <style name="AaReceiptRow">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:paddingVertical">9dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="textColor">@color/aa_ink</item>
+        <item name="textSize">15sp</item>
+        <item name="iconSpacing">10dp</item>
+        <item name="maxLines">2</item>
+        <item name="iconTintEnabled">false</item>
+    </style>
+
+    <style name="AaSwapAccounts">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="android:src">@drawable/aa_transfer</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <style name="AaFlag" parent="Widget.AppCompat.CompoundButton.CheckBox">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/aa_secondary</item>
+        <item name="android:button">@drawable/aa_check_choice</item>
+        <item name="android:paddingStart">7dp</item>
+    </style>
 </resources>
