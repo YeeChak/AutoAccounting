@@ -30,23 +30,29 @@ object BillExportScheduler {
         }
         val periodic = PeriodicWorkRequestBuilder<BillExportWorker>(1, TimeUnit.HOURS)
             .build()
-        work.enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.UPDATE, periodic)
+        work.enqueueUniquePeriodicWork(PERIODIC_NAME, ExistingPeriodicWorkPolicy.KEEP, periodic)
         scheduleAlarm(context, 21, 20, 0, 2120)
         scheduleAlarm(context, 0, 30, -1, 30)
     }
 
-    fun enqueueImmediate(context: Context, dayOffset: Int = 0) {
+    fun enqueueImmediate(context: Context) = enqueue(context, 0, changesOnly = true)
+
+    private fun enqueue(context: Context, dayOffset: Int, changesOnly: Boolean) {
         if (!PrefManager.billExportEnabled) return
         val request = OneTimeWorkRequestBuilder<BillExportWorker>()
-            .setInputData(Data.Builder().putInt(BillExportWorker.KEY_DAY_OFFSET, dayOffset).build())
+            .setInputData(Data.Builder().putInt(BillExportWorker.KEY_DAY_OFFSET, dayOffset)
+                .putBoolean(BillExportWorker.KEY_CHANGES_ONLY, changesOnly).build())
             .build()
         WorkManager.getInstance(context)
-            .enqueueUniqueWork(IMMEDIATE_NAME, ExistingWorkPolicy.KEEP, request)
+            .enqueueUniqueWork(if (changesOnly) IMMEDIATE_NAME else "bill-export-alarm-$dayOffset",
+                ExistingWorkPolicy.KEEP, request)
     }
 
     fun handleAlarm(context: Context, dayOffset: Int) {
-        enqueueImmediate(context, dayOffset)
-        configure(context)
+        if (!PrefManager.billExportEnabled) return
+        enqueue(context, dayOffset, changesOnly = false)
+        if (dayOffset == -1) scheduleAlarm(context, 0, 30, -1, 30)
+        else scheduleAlarm(context, 21, 20, 0, 2120)
     }
 
     private fun scheduleAlarm(context: Context, hour: Int, minute: Int, offset: Int, requestCode: Int) {
@@ -54,7 +60,7 @@ object BillExportScheduler {
         val now = ZonedDateTime.now(ZoneId.of("Asia/Shanghai"))
         var next = now.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
         if (!next.isAfter(now)) next = next.plusDays(1)
-        val pending = alarmIntent(context, offset, requestCode)
+        val pending = checkNotNull(alarmIntent(context, offset, requestCode, PendingIntent.FLAG_UPDATE_CURRENT))
         val millis = next.toInstant().toEpochMilli()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()) {
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, millis, pending)
@@ -63,7 +69,7 @@ object BillExportScheduler {
         }
     }
 
-    private fun alarmIntent(context: Context, offset: Int, requestCode: Int): PendingIntent {
+    private fun alarmIntent(context: Context, offset: Int, requestCode: Int, flags: Int): PendingIntent? {
         val intent = Intent(context, BillExportAlarmReceiver::class.java)
             .setAction(ACTION_ALARM)
             .putExtra(BillExportWorker.KEY_DAY_OFFSET, offset)
@@ -71,13 +77,13 @@ object BillExportScheduler {
             context,
             requestCode,
             intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            flags or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 
     private fun cancelAlarms(context: Context) {
         val manager = context.getSystemService(AlarmManager::class.java)
-        manager.cancel(alarmIntent(context, 0, 2120))
-        manager.cancel(alarmIntent(context, -1, 30))
+        alarmIntent(context, 0, 2120, PendingIntent.FLAG_NO_CREATE)?.let { manager.cancel(it) }
+        alarmIntent(context, -1, 30, PendingIntent.FLAG_NO_CREATE)?.let { manager.cancel(it) }
     }
 }

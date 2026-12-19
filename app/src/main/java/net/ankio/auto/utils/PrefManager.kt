@@ -461,7 +461,10 @@ object PrefManager {
             Setting.OCR_ACCESSIBILITY_AUTO_TRIGGER,
             DefaultData.OCR_ACCESSIBILITY_AUTO_TRIGGER
         )
-        set(value) = putBoolean(Setting.OCR_ACCESSIBILITY_AUTO_TRIGGER, value)
+        set(value) {
+            putBoolean(Setting.OCR_ACCESSIBILITY_AUTO_TRIGGER, value)
+            com.google.android.accessibility.selecttospeak.SelectToSpeakService.refreshAutoPages()
+        }
 
     /** 是否在OCR识别期间显示动画悬浮窗 */
     var ocrShowAnimation: Boolean
@@ -763,7 +766,22 @@ object PrefManager {
     /** 记住的页面特征（JSON 数组）- 用于 OCR 精准触发 */
     var pageSignatures: String
         get() = getString(Setting.PAGE_SIGNATURES, "[]")
-        set(value) = putString(Setting.PAGE_SIGNATURES, value)
+        set(value) {
+            putString(Setting.PAGE_SIGNATURES, value)
+            com.google.android.accessibility.selecttospeak.SelectToSpeakService.refreshAutoPages()
+        }
+
+    internal fun listensToApp(pkg: String): Boolean {
+        if (pkg.isEmpty() || ',' in pkg) return false
+        val csv = getString(Setting.LISTENER_APP_LIST, DefaultData.APP_FILTER)
+        var start = 0
+        while (start < csv.length) {
+            val end = csv.indexOf(',', start).let { if (it < 0) csv.length else it }
+            if (end - start == pkg.length && csv.startsWith(pkg, start)) return true
+            start = end + 1
+        }
+        return false
+    }
 
     /** 监听应用白名单 - 允许自动记账的应用包名列表（CSV 格式存储） */
     var appWhiteList: MutableList<String>

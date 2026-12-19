@@ -86,12 +86,7 @@ object OcrTools {
 
     suspend fun waitForServiceConnected(timeoutMs: Long = 2_500L): SelectToSpeakService? {
         return SelectToSpeakService.instance ?: withTimeoutOrNull(timeoutMs) {
-            var service = SelectToSpeakService.instance
-            while (service == null) {
-                delay(100)
-                service = SelectToSpeakService.instance
-            }
-            service
+            SelectToSpeakService.awaitConnection()
         }
     }
 

@@ -2,6 +2,8 @@ package net.ankio.auto.export
 
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.ankio.auto.http.RequestsUtils
 import net.ankio.auto.http.api.BillAPI
@@ -38,10 +40,16 @@ object BillExporter {
         .build()
     private val states = listOf(BillState.Synced, BillState.Edited, BillState.Wait2Edit)
 
-    suspend fun exportDay(day: LocalDate): Result<BillExportResult> = withContext(Dispatchers.IO) {
+    private val mutex = Mutex()
+    private val receipts = ExportReceipts()
+
+    suspend fun exportDay(day: LocalDate, changesOnly: Boolean = false): Result<BillExportResult> =
+        withContext(Dispatchers.IO) { mutex.withLock { exportLocked(day, changesOnly) } }
+
+    private suspend fun exportLocked(day: LocalDate, changesOnly: Boolean): Result<BillExportResult> {
         val counts = linkedMapOf<String, Int>()
         var posted = 0
-        runCatchingExceptCancel {
+        return runCatchingExceptCancel {
             check(PrefManager.billExportEnabled) { "disabled" }
             val endpoint = PrefManager.billExportUrl.trim()
             val token = PrefManager.billExportToken.trim()
@@ -60,17 +68,20 @@ object BillExporter {
                 bills += stateBills
             }
 
+            receipts.select(day, endpoint, token)
             for (bill in bills) {
-                val request = Request.Builder()
-                    .url(endpoint)
-                    .header("Authorization", "Bearer $token")
-                    .header("Content-Type", "application/json; charset=utf-8")
-                    .post(gson.toJson(bill).toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    check(response.isSuccessful) { "nas_http_${response.code}" }
+                val json = gson.toJson(bill)
+                receipts.send(bill.id, json, changesOnly) {
+                    val request = Request.Builder()
+                        .url(endpoint)
+                        .header("Authorization", "Bearer $token")
+                        .post(json.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                        .build()
+                    client.newCall(request).execute().use { response ->
+                        check(response.isSuccessful) { "nas_http_${response.code}" }
+                    }
+                    posted++
                 }
-                posted++
             }
             BillExportResult(counts.toMap(), posted)
         }.recoverCatching { error ->

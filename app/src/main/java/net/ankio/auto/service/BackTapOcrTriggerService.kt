@@ -5,7 +5,13 @@
 
 package net.ankio.auto.service
 
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.PowerManager
+import androidx.core.content.ContextCompat
 import net.ankio.auto.service.api.ICoreService
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.utils.PrefManager
@@ -25,6 +31,20 @@ import org.ezbook.server.intent.IntentType
 class BackTapOcrTriggerService : ICoreService() {
 
     private var detector: TapBackDetector? = null
+    private var registered = false
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            updateListening()
+        }
+    }
+
+    private fun updateListening() {
+        val tap = detector ?: return
+        val interactive = coreService.getSystemService(PowerManager::class.java).isInteractive
+        val locked = coreService.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+        if (canListenForTap(PrefManager.ocrBackTapTrigger, interactive, locked)) tap.start()
+        else tap.pause()
+    }
 
     override fun onCreate(coreService: CoreService) {
         super.onCreate(coreService)
@@ -40,14 +60,14 @@ class BackTapOcrTriggerService : ICoreService() {
                 putExtra("manual", true)
             }
             coreService.startService(intent)
-        }.also { d ->
-            d.start()
-            if (d.isStarted()) {
-                Logger.d("BackTapOcrTrigger: sensor listener started")
-            } else {
-                Logger.e("BackTapOcrTrigger: unavailable (no accelerometer/gyroscope)")
-            }
         }
+        ContextCompat.registerReceiver(coreService, screenReceiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        registered = true
+        updateListening()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) {
@@ -55,15 +75,24 @@ class BackTapOcrTriggerService : ICoreService() {
     }
 
     override fun onDestroy() {
+        if (registered) {
+            coreService.unregisterReceiver(screenReceiver)
+            registered = false
+        }
         detector?.stop()
         detector = null
     }
 
-    /** 与 [net.ankio.auto.App] 一致：将 :tap 日志接入应用 Logger。 */
+    /** 仅在调试模式转发模型逐次推理日志。 */
     private fun ensureTapLoggerHook() {
         if (TapLogger.hook != null) return
         TapLogger.hook = { level, msg, tr ->
-            Logger.log(LogLevel.fromAndroidLevel(level), msg, tr)
+            if (level != android.util.Log.DEBUG || PrefManager.debugMode) {
+                Logger.log(LogLevel.fromAndroidLevel(level), msg, tr)
+            }
         }
     }
 }
+
+internal fun canListenForTap(enabled: Boolean, interactive: Boolean, locked: Boolean) =
+    enabled && interactive && !locked

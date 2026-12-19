@@ -14,7 +14,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import net.ankio.tap.columbus.BaseTapRT
-import net.ankio.tap.columbus.sensors.TapRT
 import net.ankio.tap.samsung.SamsungBackTapDetectionService
 
 /**
@@ -44,28 +43,13 @@ class TapBackDetector(
     private val callbackHandler = Handler(callbackLooper)
 
     private var classifier: TapTfClassifier? = null
-    private var tapRuntime: BaseTapRT? = null
-
-    private var sensorEventCount = 0L
-    private var loggedFirstAccel = false
-    private var loggedFirstGyro = false
+    @Volatile private var tapRuntime: BaseTapRT? = null
 
     private val listener = object : SensorEventListener {
+        @Synchronized
         override fun onSensorChanged(event: SensorEvent?) {
             val tap = tapRuntime ?: return
             if (event == null) return
-            when (event.sensor.type) {
-                Sensor.TYPE_ACCELEROMETER ->
-                    if (!loggedFirstAccel) {
-                        loggedFirstAccel = true
-                        TapLogger.d(SUB, "first accelerometer batch t=${event.timestamp}")
-                    }
-                Sensor.TYPE_GYROSCOPE ->
-                    if (!loggedFirstGyro) {
-                        loggedFirstGyro = true
-                        TapLogger.d(SUB, "first gyroscope batch t=${event.timestamp}")
-                    }
-            }
             tap.updateData(
                 event.sensor.type,
                 event.values[0],
@@ -75,14 +59,10 @@ class TapBackDetector(
                 SAMPLING_INTERVAL_NS,
                 isHeuristic = false,
             )
-            sensorEventCount++
-            if (sensorEventCount % SENSOR_DIAG_EVERY == 0L) {
-                TapLogger.d(SUB, "sensor throttle #${sensorEventCount} ${tap.debugSummary()}")
-            }
             val timing = tap.checkDoubleTapTiming(event.timestamp)
             if (timing == 2) {
                 TapLogger.i(SUB, "checkDoubleTapTiming=2 -> posting onDoubleBackTap to callbackLooper")
-                callbackHandler.post { onDoubleBackTap() }
+                callbackHandler.post { if (tapRuntime === tap) onDoubleBackTap() }
             }
         }
 
@@ -99,9 +79,6 @@ class TapBackDetector(
             TapLogger.w(SUB, "no accelerometer or gyroscope")
             return
         }
-        sensorEventCount = 0L
-        loggedFirstAccel = false
-        loggedFirstGyro = false
 
         val looper = sensorLooper ?: HandlerThread("tap-back-sensor").also { t ->
             t.start()
@@ -109,9 +86,9 @@ class TapBackDetector(
         }.looper
         sensorHandler = Handler(looper)
 
-        val model = forcedBuiltinModel ?: TapDeviceModelResolver.resolve(appContext)
-        classifier = TapTfClassifier(appContext.assets, model)
-        tapRuntime = if (model.isSamsungRegi()) {
+        val model = selectedModel
+        if (classifier == null) classifier = TapTfClassifier(appContext.assets, model)
+        val runtime = if (model.isSamsungRegi()) {
             val samsungSens = mapColumbusNoiseToSamsungMultiplier(sensitivity)
             SamsungBackTapDetectionService(
                 tripleTapEnabled = false,
@@ -124,27 +101,17 @@ class TapBackDetector(
             }
         }
 
+        synchronized(listener) { tapRuntime = runtime }
         runCatching {
-            sensorManager.registerListener(
-                listener,
-                accelerometer,
-                SensorManager.SENSOR_DELAY_FASTEST,
-                sensorHandler!!,
-            )
-            sensorManager.registerListener(
-                listener,
-                gyroscope,
-                SensorManager.SENSOR_DELAY_FASTEST,
-                sensorHandler!!,
-            )
+            check(sensorManager.registerListener(
+                listener, accelerometer, SensorManager.SENSOR_DELAY_FASTEST, sensorHandler!!
+            )) { "Accelerometer unavailable" }
+            check(sensorManager.registerListener(
+                listener, gyroscope, SensorManager.SENSOR_DELAY_FASTEST, sensorHandler!!
+            )) { "Gyroscope unavailable" }
         }.onFailure { ex ->
             TapLogger.e(SUB, "registerListener failed", ex)
-            tapRuntime = null
-            classifier?.close()
-            classifier = null
-            ownedSensorThread?.quitSafely()
-            ownedSensorThread = null
-            sensorHandler = null
+            stop()
             return
         }
 
@@ -156,22 +123,29 @@ class TapBackDetector(
         )
     }
 
-    fun stop() {
-        if (!started) return
+    private val selectedModel by lazy { forcedBuiltinModel ?: TapDeviceModelResolver.resolve(appContext) }
+
+    /** 熄屏暂停采样，保留模型，解锁后重建手势状态。 */
+    fun pause() {
+        if (sensorHandler == null) return
         sensorManager.unregisterListener(listener)
+        // 等待正在执行的推理结束，再复用或释放分类器。
+        synchronized(listener) { tapRuntime = null }
         ownedSensorThread?.quitSafely()
         ownedSensorThread = null
         sensorHandler = null
+        started = false
+    }
+
+    fun stop() {
+        pause()
         classifier?.close()
         classifier = null
-        tapRuntime = null
-        started = false
-        TapLogger.i(SUB, "stopped (processed ~$sensorEventCount sensor events this session)")
     }
 
     /**
      * 与 TapTap `GestureSensorImpl.startListening(heuristicMode = true)` 滤波/峰值参数一致，
-     * 再配合 [TapRT.updateData] 的 ML 分支（混合模式）。
+     * 再配合 Columbus 的 ML 分支（混合模式）。
      */
     private fun applyHybridColumbusInit(rt: ProjectTapRt) {
         rt.getLowpassKey().setPara(0.2f)
@@ -181,11 +155,6 @@ class TapBackDetector(
         rt.reset(false)
     }
 
-    private fun BaseTapRT.debugSummary(): String = when (this) {
-        is TapRT -> debugPipelineSummary()
-        is SamsungBackTapDetectionService -> debugPipelineSummary()
-        else -> "runtime=${this::class.java.simpleName}"
-    }
 
     /**
      * 将 Columbus 噪声参数映射到三星峰值乘子区间（对齐 TapTap `SAMSUNG_SENSITIVITY_VALUES` 量级）。
@@ -200,6 +169,5 @@ class TapBackDetector(
         private const val SUB = "TapBack"
         private const val SIZE_WINDOW_NS = 160_000_000L
         private const val SAMPLING_INTERVAL_NS = 2_500_000L
-        private const val SENSOR_DIAG_EVERY = 8_000L
     }
 }

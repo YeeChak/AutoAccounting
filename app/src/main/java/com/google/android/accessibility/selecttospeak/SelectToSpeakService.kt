@@ -28,10 +28,15 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ankio.auto.service.AnalysisUtils
 import net.ankio.auto.service.CoreService
 import net.ankio.auto.service.OcrService
+import net.ankio.auto.service.ocr.AutoPageIndex
+import net.ankio.auto.service.ocr.PageTextFingerprint
 import net.ankio.auto.service.ocr.OcrWindow
 import net.ankio.auto.service.ocr.PageSignature
 import net.ankio.auto.service.ocr.PageSignatureManager
@@ -56,9 +61,9 @@ class SelectToSpeakService : AccessibilityService() {
 
     companion object {
         /** 当前服务实例，null 表示服务未运行 */
-        @Volatile
-        var instance: SelectToSpeakService? = null
-            private set
+        private val connected = MutableStateFlow<SelectToSpeakService?>(null)
+        val instance get() = connected.value
+        internal suspend fun awaitConnection() = connected.filterNotNull().first()
 
         @Volatile
         private var page: PageSignature? = null
@@ -67,6 +72,13 @@ class SelectToSpeakService : AccessibilityService() {
         val structFp get() = page?.structureFingerprint
 
         var lastContentFingerprint: String? = null
+
+        fun refreshAutoPages() {
+            val service = instance ?: return
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (instance === service) service.configureEvents()
+            }
+        }
     }
 
     /** 内容变化防抖：最后一次变化后 500ms 执行，保证一定会执行 */
@@ -157,14 +169,30 @@ class SelectToSpeakService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        instance = this
+        configureEvents()
+        connected.value = this
         Logger.d("Accessibility service connected")
+    }
+
+    private var autoPages = AutoPageIndex(false, emptyList())
+    private val numbers = Regex("\\d+(\\.\\d+)?")
+    private val whitespace = Regex("\\s+")
+
+    private fun configureEvents() {
+        val enabled = PrefManager.ocrAccessibilityAutoTrigger
+        autoPages = AutoPageIndex(enabled, if (enabled) PageSignatureManager.getAll() else emptyList())
+        if (!autoPages.active) contentChangeDebounce.cancel()
         // 设置 FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY，使 WebView 子节点可被遍历（findAccessibilityNodeInfosByText 对 WebView 无效，需先找 WebView 再遍历其子节点）
         @Suppress("DEPRECATION")
         serviceInfo?.let { info ->
-            info.flags =
-                info.flags or AccessibilityServiceInfo.FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY
-            serviceInfo = info
+            val flags = info.flags or AccessibilityServiceInfo.FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY
+            val types = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                (if (autoPages.active) AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED else 0)
+            if (info.eventTypes != types || info.flags != flags) {
+                info.eventTypes = types
+                info.flags = flags
+                serviceInfo = info
+            }
         }
         // 不在此处 startActivity 拉起本应用主界面：
         // Xposed/OCR 混合场景下无障碍会随 OCR 结束反复 disable/enable，
@@ -175,47 +203,51 @@ class SelectToSpeakService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) windowRevision++
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
-            !PrefManager.ocrAccessibilityAutoTrigger
-        ) return
-        val pkg = event.packageName?.toString() ?: return
-        if (!filterPkg(pkg)) return
-
+        val pkg = event.packageName?.toString()
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                page = OcrWindow.update(page, pkg, event.className?.toString())
-                Logger.d("[OcrTopApp] cache updated: topPackage=$pkg topActivity=$topActivity")
+                windowRevision++
+                if (pkg != null && filterPkg(pkg)) {
+                    page = OcrWindow.update(page, pkg, event.className?.toString())
+                }
             }
-
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                contentChangeDebounce.run()
+                if (pkg == null || !autoPages.active) return
+                // Embedded payment views may emit under a different package than their host.
+                if (autoPages.watches(pkg) ||
+                    (topPackage?.let(autoPages::watches) == true && filterPkg(pkg))
+                ) contentChangeDebounce.run()
             }
-
-            else -> {
-
-            }
+            else -> Unit
         }
     }
 
     /** 防抖后的实际处理：收集结构指纹进行匹配，内容指纹去重 */
     private fun processContentChange() {
-        if (instance !== this || !PrefManager.ocrAccessibilityAutoTrigger) return
-        val snapshot = capturePage() ?: return
-        if (!PageSignatureManager.matches(snapshot)) return
-        val pkg = snapshot.packageName
-        val activity = snapshot.activityName
-
-        val rawText = collectPageText(maxDepth = 50)
-        if (rawText.isBlank()) {
-            Logger.d("Page text empty, skip: pkg=$pkg")
-            return
+        if (instance !== this || !autoPages.active) return
+        if (!getSystemService(android.os.PowerManager::class.java).isInteractive ||
+            getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return
+        val root = rootInActiveWindow ?: return
+        val pkg: String
+        val activity: String
+        val fingerprint = PageTextFingerprint()
+        try {
+            pkg = root.packageName?.toString() ?: return
+            if (!filterPkg(pkg)) return
+            val current = OcrWindow.update(page, pkg, null)
+            activity = current.activityName
+            val candidates = autoPages.candidates(current)
+            if (candidates.isEmpty()) return
+            if (candidates.none { it.structureFingerprint.isBlank() }) {
+                val snapshot = current.copy(structureFingerprint = buildStructureSkeleton(root, 0, 5))
+                if (!PageSignatureManager.matches(snapshot, candidates)) return
+            }
+            collectPageText(root, 0, fingerprint)
+        } finally {
+            root.recycle()
         }
-        val contentFp = generateFingerprint(rawText)
-        if (contentFp == lastContentFingerprint) {
-            Logger.d("Content unchanged, skip: pkg=$pkg")
-            return
-        }
+        val contentFp = fingerprint.result()
+        if (contentFp.isEmpty() || contentFp == lastContentFingerprint) return
         lastContentFingerprint = contentFp
 
         if (AnalysisUtils.inWhitelist(contentFp)) {
@@ -226,21 +258,6 @@ class SelectToSpeakService : AccessibilityService() {
             }
             CoreService.start(this, intent)
         }
-    }
-
-    /**
-     * 生成内容指纹：移除可变信息后归一化，相同布局得相同指纹
-     * - 千分位逗号移除（1,234.56 → 1234.56）
-     * - 数字替换为 #
-     */
-    fun generateFingerprint(ocrText: String): String {
-        if (ocrText.isBlank()) return ""
-        return ocrText
-            .replace(Regex("(?<=\\d),(?=\\d)"), "")
-            .replace(Regex("\\d+(\\.\\d+)?"), "#")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(300)
     }
 
     /**
@@ -303,6 +320,7 @@ class SelectToSpeakService : AccessibilityService() {
     ): String {
         if (depth > maxDepth) return ""
         val descriptor = buildNodeDescriptor(node)
+        if (depth == maxDepth) return descriptor
         val childCount = minOf(node.childCount, 10)
         val children = (0 until childCount).mapNotNull { i ->
             node.getChild(i)?.let { child ->
@@ -322,8 +340,8 @@ class SelectToSpeakService : AccessibilityService() {
         val id =
             node.viewIdResourceName?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
         val name = node.contentDescription?.toString()
-            ?.replace(Regex("\\d+(\\.\\d+)?"), "#")
-            ?.replace(Regex("\\s+"), " ")
+            ?.replace(numbers, "#")
+            ?.replace(whitespace, " ")
             ?.trim()
             ?.take(30)
             ?.takeIf { it.isNotBlank() }
@@ -334,88 +352,25 @@ class SelectToSpeakService : AccessibilityService() {
         }
     }
 
-    /**
-     * 从当前窗口无障碍树收集文本（最多 [maxDepth] 层）
-     * 用于生成内容指纹，避免重复触发 OCR
-     *
-     * 策略：
-     * 1. 常规遍历收集原生控件文本
-     * 2. 专项处理 WebView：findAccessibilityNodeInfosByText 对 WebView 无效，需先递归找出 WebView 节点再遍历其子控件
-     * 3. WebView 子控件无 ID，只能获取 contentDescription 等有限信息；加载完成后可获取包括屏幕外在内的全部内容
-     */
-    private fun collectPageText(maxDepth: Int): String {
-        val root = rootInActiveWindow
-        if (root == null) {
-            Logger.d("rootInActiveWindow is null, cannot collect page text")
-            return ""
+    // Keep the original leaf order, including WebView nodes. Once the normalized
+    // prefix is complete no later node can change the fingerprint.
+    private fun collectPageText(node: AccessibilityNodeInfo, depth: Int, output: PageTextFingerprint) {
+        val count = node.childCount
+        if (count == 0) {
+            output.append(node.text)
+            if (!output.full) output.append(node.contentDescription)
+            return
         }
-        return collectTextFromNodeWithWebView(root, 0, maxDepth).also { root.recycle() }
-    }
-
-    /**
-     * 遍历收集文本，遇到 WebView 时专项遍历其子控件（需 FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY）
-     */
-    private fun collectTextFromNodeWithWebView(
-        node: AccessibilityNodeInfo,
-        depth: Int,
-        maxDepth: Int
-    ): String {
-        if (depth > maxDepth) return ""
-        val texts = mutableListOf<String>()
-        val childCount = node.childCount
-        if (childCount > 0) {
-            for (i in 0 until childCount) {
-                node.getChild(i)?.let { child ->
-                    val grandchildCount = child.childCount
-                    if (grandchildCount > 0) {
-                        texts.add(collectTextFromNodeWithWebView(child, depth + 1, maxDepth))
-                    } else {
-                        child.text?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
-                        child.contentDescription?.toString()?.takeIf { it.isNotBlank() }
-                            ?.let { texts.add(it) }
-                    }
-                    child.recycle()
-                }
+        if (depth > 50) return
+        for (i in 0 until count) {
+            if (output.full) break
+            val child = node.getChild(i) ?: continue
+            try {
+                collectPageText(child, depth + 1, output)
+            } finally {
+                child.recycle()
             }
-        } else {
-            node.text?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
-            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
         }
-        return texts.filter { it.isNotBlank() }.joinToString(" ")
-    }
-
-    /**
-     * 递归遍历：只收集叶子节点的 text/contentDescription。
-     * - 有子节点：仅递归，不收集当前节点（避免容器重复）
-     * - 无子节点：收集 text 和 contentDescription（含根节点为叶子的情况）
-     */
-    private fun collectTextFromNode(
-        node: AccessibilityNodeInfo,
-        depth: Int,
-        maxDepth: Int
-    ): String {
-        if (depth > maxDepth) return ""
-        val texts = mutableListOf<String>()
-        val childCount = node.childCount
-        if (childCount > 0) {
-            for (i in 0 until childCount) {
-                node.getChild(i)?.let { child ->
-                    val grandchildCount = child.childCount
-                    if (grandchildCount > 0) {
-                        texts.add(collectTextFromNode(child, depth + 1, maxDepth))
-                    } else {
-                        child.text?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
-                        child.contentDescription?.toString()?.takeIf { it.isNotBlank() }
-                            ?.let { texts.add(it) }
-                    }
-                    child.recycle()
-                }
-            }
-        } else {
-            node.text?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
-            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { texts.add(it) }
-        }
-        return texts.filter { it.isNotBlank() }.joinToString(" ")
     }
 
     override fun onInterrupt() {
@@ -427,7 +382,7 @@ class SelectToSpeakService : AccessibilityService() {
         Logger.d("Accessibility service destroyed")
         contentChangeDebounce.cancel()
         if (instance === this) {
-            instance = null
+            connected.value = null
             page = null
         }
     }

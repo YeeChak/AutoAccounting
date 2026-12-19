@@ -13,7 +13,7 @@ class BillExportWorker(context: Context, params: WorkerParameters) : CoroutineWo
         val started = SystemClock.elapsedRealtime()
         val offset = inputData.getInt(KEY_DAY_OFFSET, 0)
         val day = LocalDate.now(ZoneId.of("Asia/Shanghai")).plusDays(offset.toLong())
-        val result = BillExporter.exportDay(day)
+        val result = BillExporter.exportDay(day, inputData.getBoolean(KEY_CHANGES_ONLY, false))
         return result.fold(
             onSuccess = {
                 Logger.d(
@@ -37,5 +37,6 @@ class BillExportWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
     companion object {
         const val KEY_DAY_OFFSET = "day_offset"
+        const val KEY_CHANGES_ONLY = "changes_only"
     }
 }

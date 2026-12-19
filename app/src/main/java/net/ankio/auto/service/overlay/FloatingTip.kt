@@ -226,7 +226,8 @@ class FloatingTip(
         bindBillData(b, bill)
         val totalMillis = PrefManager.floatTimeoutOff * 1000L
         // 顶部：显示倒计时文字；左右：红线环从满到空
-        b.timeView?.text = String.format("%ss", PrefManager.floatTimeoutOff)
+        var displayedSeconds = totalMillis / 1000
+        b.timeView?.text = String.format("%ss", displayedSeconds)
         b.countdownProgress?.apply {
             max = 100
             progress = 100
@@ -235,9 +236,14 @@ class FloatingTip(
 
         // 2) 准备计时器
         countDownTimer?.cancel()
-        countDownTimer = object : CountDownTimer(totalMillis, 100) {
+        val interval = if (b.countdownProgress == null) 1_000L else 100L
+        countDownTimer = object : CountDownTimer(totalMillis, interval) {
             override fun onTick(millisUntilFinished: Long) {
-                b.timeView?.text = String.format("%ss", (millisUntilFinished / 1000).toInt())
+                val seconds = (millisUntilFinished + 999) / 1000
+                if (seconds != displayedSeconds) {
+                    b.timeView?.text = String.format("%ss", seconds)
+                    displayedSeconds = seconds
+                }
                 // 红线环：剩余时间占比，从 100 逐渐减到 0
                 b.countdownProgress?.progress = (millisUntilFinished * 100 / totalMillis).toInt()
             }

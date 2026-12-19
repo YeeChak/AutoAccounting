@@ -12,56 +12,41 @@ open class TfClassifier {
     open fun predict(input: ArrayList<Float>, size: Int): ArrayList<ArrayList<Float>> =
         ArrayList()
 
-    /** 旧版扁平输入拓扑（model 11）。 */
-    protected fun predict11(
-        interpreter: Interpreter,
-        input: ArrayList<Float>,
-        size: Int,
-    ): ArrayList<ArrayList<Float>> {
-        val inputArray = FloatArray(input.size)
-        for (i in 0 until input.size) {
-            inputArray[i] = input[i]
-        }
-        val inputMap = HashMap<Int, Array<FloatArray>>()
-        inputMap[0] = Array(1) { FloatArray(size) }
-        interpreter.runForMultipleInputsOutputs(arrayOf<Any>(inputArray), inputMap.toMap())
-        val firstOutput = inputMap[0] as Array<FloatArray>
-        val output = ArrayList<ArrayList<Float>>()
-        val outputInner = ArrayList<Float>()
-        for (i in 0 until size) {
-            outputInner.add(firstOutput[0][i])
-        }
-        output.add(outputInner)
-        return output
-    }
+    // Each classifier belongs to a single sensor session. Keep exactly one input shape.
+    private var buffers: TapBuffers? = null
 
-    @Suppress("UNCHECKED_CAST", "NULLABILITY_MISMATCH_BASED_ON_JAVA_ANNOTATIONS")
-    protected fun predict12(
-        mInterpreter: Interpreter,
-        input: ArrayList<Float>,
-        size: Int,
-    ): ArrayList<ArrayList<Float>> {
-        val inputArray = java.lang.reflect.Array.newInstance(
-            Float::class.javaPrimitiveType,
-            1,
-            input.size,
-            1,
-            1,
-        ) as Array<Array<Array<FloatArray>>>
-        for (i in 0 until input.size) {
-            inputArray[0][i][0][0] = input[i]
+    protected fun predict11(interpreter: Interpreter, input: ArrayList<Float>, size: Int) =
+        infer(interpreter, input, size, flat = true)
+
+    protected fun predict12(interpreter: Interpreter, input: ArrayList<Float>, size: Int) =
+        infer(interpreter, input, size, flat = false)
+
+    private fun infer(interpreter: Interpreter, input: ArrayList<Float>, size: Int, flat: Boolean):
+        ArrayList<ArrayList<Float>> {
+        val batch = buffers?.takeIf { it.width == input.size && it.size == size && it.flat == flat }
+            ?: TapBuffers(input.size, size, flat).also { buffers = it }
+        batch.prepare(input)
+        interpreter.runForMultipleInputsOutputs(batch.inputs, batch.outputs)
+        return arrayListOf(batch.output[0].toCollection(ArrayList(size)))
+    }
+}
+
+/** Model 11 takes [width], model 12 takes [1, width, 1, 1]. Both return [1, size]. */
+internal class TapBuffers(val width: Int, val size: Int, val flat: Boolean) {
+    private val vector = if (flat) FloatArray(width) else null
+    private val tensor = if (flat) null else Array(1) { Array(width) { Array(1) { FloatArray(1) } } }
+    val inputs = arrayOf<Any>(vector ?: requireNotNull(tensor))
+    val output = arrayOf(FloatArray(size))
+    val outputs = hashMapOf<Int, Any>(0 to output)
+
+    fun prepare(values: List<Float>) {
+        require(values.size == width)
+        if (vector != null) {
+            for (i in values.indices) vector[i] = values[i]
+        } else {
+            val rows = requireNotNull(tensor)[0]
+            for (i in values.indices) rows[i][0][0] = values[i]
         }
-        val outputsArray = HashMap<Int, Any>().apply {
-            this[0] = java.lang.reflect.Array.newInstance(Float::class.javaPrimitiveType, 1, size)
-        }
-        mInterpreter.runForMultipleInputsOutputs(arrayOf<Any>(inputArray), outputsArray)
-        val firstOutput = outputsArray[0] as Array<FloatArray>
-        val output = ArrayList<ArrayList<Float>>()
-        val outputInner = ArrayList<Float>()
-        for (i in 0 until size) {
-            outputInner.add(firstOutput[0][i])
-        }
-        output.add(outputInner)
-        return output
+        output[0].fill(0f)
     }
 }

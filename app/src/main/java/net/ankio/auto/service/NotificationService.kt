@@ -37,6 +37,7 @@ import org.ezbook.server.tools.MD5HashTable
 
 class NotificationService : NotificationListenerService() {
     private val hashTable = MD5HashTable()
+    private val gson = Gson()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return super.onStartCommand(intent, flags, startId)
@@ -48,7 +49,7 @@ class NotificationService : NotificationListenerService() {
         runCatching {
             val notification = sbn?.notification ?: return
             val app = sbn.packageName
-            if (app !in PrefManager.appWhiteList) return
+            if (!PrefManager.listensToApp(app)) return
             val title = runCatching {
                 notification.extras.getString(Notification.EXTRA_TITLE) ?: ""
             }.getOrElse { "" }
@@ -96,11 +97,9 @@ class NotificationService : NotificationListenerService() {
         }
         val content = "$title $text".trim()
         if (!AnalysisUtils.inWhitelist(content)) {
-            Logger.d("Notification skipped: pkg=$pkg, no keyword matched")
             return
         }
         if (AnalysisUtils.inBlackList(content)) {
-            Logger.d("Notification skipped: pkg=$pkg, blacklist matched")
             return
         }
 
@@ -111,20 +110,18 @@ class NotificationService : NotificationListenerService() {
                 addProperty("t", System.currentTimeMillis())
             }
             App.launch {
-                val result = JsAPI.analysis(DataType.DATA, Gson().toJson(json), "com.android.phone")
-                Logger.d("SMS analysis result: ${result.data?.billInfoModel}")
+                val result = JsAPI.analysis(DataType.DATA, gson.toJson(json), "com.android.phone")
+                Logger.d("SMS analysis result: code=${result.code}")
             }
-            // Analyze.start(DataType.DATA, Gson().toJson(json), "com.android.phone")
         } else {
             val json = JsonObject()
             json.addProperty("title", title)
             json.addProperty("text", text)
             json.addProperty("t", System.currentTimeMillis())
             App.launch {
-                val result = JsAPI.analysis(DataType.NOTICE, Gson().toJson(json), pkg)
-                Logger.d("Notice analysis result: pkg=$pkg, bill=${result.data?.billInfoModel}")
+                val result = JsAPI.analysis(DataType.NOTICE, gson.toJson(json), pkg)
+                Logger.d("Notice analysis result: pkg=$pkg, code=${result.code}")
             }
-            //  Analyze.start(DataType.NOTICE, Gson().toJson(json), pkg)
         }
 
     }
