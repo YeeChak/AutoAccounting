@@ -10,6 +10,9 @@ internal data class RemoteLink(
 
 internal class BillLinks(json: String = "") {
     private val links = linkedMapOf<Long, RemoteLink>()
+    // Only reuse JSON produced by this Gson instance. Restored input may use
+    // different whitespace, escaping, field order or duplicate bill IDs.
+    private var snapshot: String? = null
 
     init {
         runCatching {
@@ -22,20 +25,38 @@ internal class BillLinks(json: String = "") {
     fun put(link: RemoteLink) {
         val (scope, billId, remoteId) = link
         if (billId <= 0 || remoteId.isBlank() || scope.isBlank()) return
-        links.remove(billId)
+        val previous = links.remove(billId)
         links[billId] = link
-        if (links.size > 2000) links.remove(links.keys.first())
+        val evicted = if (links.size > 2000) links.remove(links.keys.first()) else null
+        // A new bill appends one element and at capacity drops the first.
+        // Edits (including fee confirmation) rebuild from the ordered map.
+        snapshot = if (previous != null) null else snapshot?.let { array ->
+            val start = if (evicted == null) 1 else 2 + gson.toJson(evicted).length
+            val entry = gson.toJson(link)
+            buildString(array.length + entry.length + 1) {
+                append('[')
+                if (start < array.lastIndex) append(array, start, array.lastIndex).append(',')
+                append(entry).append(']')
+            }
+        }
     }
 
     fun find(scope: String, billId: Long) = links[billId]?.takeIf { it.scope == scope }
     fun get(scope: String, billId: Long): String? = find(scope, billId)?.remoteId
 
     fun remove(scope: String, billId: Long) {
-        if (get(scope, billId) != null) links.remove(billId)
+        if (get(scope, billId) != null) {
+            links.remove(billId)
+            snapshot = null
+        }
     }
 
-    fun clear() = links.clear()
-    fun toJson(): String = gson.toJson(links.values)
+    fun clear() {
+        links.clear()
+        snapshot = null
+    }
+
+    fun toJson(): String = snapshot ?: gson.toJson(links.values).also { snapshot = it }
 
     private companion object {
         val gson = Gson()

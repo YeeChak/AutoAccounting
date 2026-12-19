@@ -68,6 +68,41 @@ class EzBookkeepingBillLinkStoreTest {
         assertEquals("remote", links.get(scope, 7))
     }
 
+    @Test fun incrementalJsonMatchesFullSerializationAcrossEditsAndEvictions() {
+        val gson = com.google.gson.Gson()
+        val links = BillLinks()
+        val expected = linkedMapOf<Long, RemoteLink>()
+        fun checkSnapshot() = assertEquals(gson.toJson(expected.values), links.toJson())
+        fun add(link: RemoteLink) {
+            expected.remove(link.billId)
+            expected[link.billId] = link
+            if (expected.size > 2000) expected.remove(expected.keys.first())
+            links.put(link)
+        }
+        checkSnapshot()
+        val special = RemoteLink("a", 1, "emoji😀,]\\\"<&\n", planKey = "x:y")
+        add(special)
+        checkSnapshot()
+        add(special.copy(feeId = "fee"))
+        checkSnapshot()
+        val restored = BillLinks(gson.newBuilder().setPrettyPrinting().create().toJson(expected.values))
+        restored.put("a", 2, "2")
+        assertEquals(gson.toJson(listOf(special.copy(feeId = "fee"), RemoteLink("a", 2, "2"))), restored.toJson())
+        for (id in 2L..2002L) {
+            add(RemoteLink("a", id, "$id"))
+            if (id >= 2000) checkSnapshot()
+        }
+        add(RemoteLink("b", 3, "changed"))
+        checkSnapshot()
+        links.remove("b", 3)
+        expected.remove(3L)
+        add(RemoteLink("a", 2003, "new"))
+        checkSnapshot()
+        links.clear()
+        expected.clear()
+        checkSnapshot()
+    }
+
     @Test fun evictsOldestAfterTwoThousand() {
         val links = BillLinks()
         for (id in 1L..2001L) links.put("a", id, id.toString())
