@@ -15,6 +15,15 @@
 <resources>
 
     <style name="AppTheme" parent="Theme.Material3.DynamicColors.Dark.Rikka">
+        <item name="android:colorBackground">@color/aa_canvas</item>
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
+        <item name="colorSurface">@color/aa_canvas</item>
+        <item name="colorSurfaceContainerLow">@color/aa_surface</item>
+        <item name="colorOnSurface">@color/aa_ink</item>
+        <item name="colorOnSurfaceVariant">@color/aa_secondary</item>
+        <item name="colorOutlineVariant">@color/aa_line</item>
+        <item name="toolbarStyle">@style/AaToolbar</item>
+        <item name="materialButtonStyle">@style/AaButton</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay.Rikka.Material3</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>

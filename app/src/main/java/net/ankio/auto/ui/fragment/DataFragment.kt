@@ -305,7 +305,13 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
     }
 
     private fun TextView.showFilter(label: String) {
-        text = label
+        val (active, idleLabel) = when (id) {
+            R.id.app_button -> app.isNotEmpty() to R.string.filter_app_all
+            R.id.type_button -> type.isNotEmpty() to R.string.filter_source_all
+            else -> (match != null) to R.string.filter_match_all
+        }
+        isSelected = active
+        text = if (active) label else getString(idleLabel)
         ViewCompat.setStateDescription(this, label)
     }
 

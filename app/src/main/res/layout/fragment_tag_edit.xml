@@ -40,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:minHeight="?attr/actionBarSize"
                 android:tag="back_button"
-                app:navigationIcon="@drawable/ic_arrow_back"
+                app:navigationIcon="@drawable/aa_back"
                 app:title="@string/edit_tag" />
         </com.google.android.material.appbar.AppBarLayout>
 

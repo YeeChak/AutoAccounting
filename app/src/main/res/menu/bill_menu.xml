@@ -16,20 +16,20 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/action_search"
-        android:icon="@drawable/menu_icon_search"
+        android:icon="@drawable/aa_lens"
         android:iconTint="?colorOnBackground"
         android:title="@string/item_search"
         android:actionViewClass="net.ankio.auto.ui.components.MaterialSearchView"
         android:showAsAction="always|collapseActionView" />
     <item
         android:id="@+id/item_sync"
-        android:icon="@drawable/ic_sync2"
+        android:icon="@drawable/aa_refresh"
         android:iconTint="?colorOnBackground"
         android:title="@string/item_sync"
         android:showAsAction="ifRoom" />
     <item
         android:id="@+id/item_clear"
-        android:icon="@drawable/menu_icon_clear"
+        android:icon="@drawable/aa_trash"
         android:title="@string/item_clear"
         android:showAsAction="ifRoom" />
 </menu>

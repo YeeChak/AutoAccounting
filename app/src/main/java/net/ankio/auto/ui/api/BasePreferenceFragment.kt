@@ -31,7 +31,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import net.ankio.auto.R
 import net.ankio.auto.databinding.FragmentPreferenceBaseBinding
+import net.ankio.auto.ui.components.PreferenceGroups
+import net.ankio.auto.ui.components.styleRows
 import net.ankio.auto.ui.activity.HomeActivity
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.utils.DisplayUtils
@@ -104,6 +107,13 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setDivider(null)
+        val inset = resources.getDimensionPixelSize(R.dimen.screen_horizontal_margin)
+        listView.apply {
+            setPadding(inset, 0, inset, inset)
+            clipToPadding = false
+            addItemDecoration(PreferenceGroups(context))
+        }
 
         // 统一设置标题和返回按钮
         binding.toolbar.title = getString(getTitleRes())
@@ -119,6 +129,7 @@ abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
 
         // 调用子类的特定设置
         setupPreferences()
+        preferenceScreen.styleRows()
     }
 
     override fun onDestroyView() {

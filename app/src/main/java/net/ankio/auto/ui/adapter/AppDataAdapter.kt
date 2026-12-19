@@ -15,7 +15,6 @@
 
 package net.ankio.auto.ui.adapter
 
-import android.view.View
 import androidx.core.view.isVisible
 import android.util.LruCache
 import androidx.recyclerview.widget.RecyclerView
@@ -28,7 +27,6 @@ import net.ankio.auto.databinding.AdapterDataBinding
 import net.ankio.auto.utils.InstalledAppInfo
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
-import net.ankio.auto.ui.theme.DynamicColors
 import net.ankio.auto.ui.utils.load
 import net.ankio.auto.utils.DateUtils
 import net.ankio.auto.utils.getAppInfoFromPackageName
@@ -108,7 +106,7 @@ class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>(
             true
         }
 
-        binding.groupCard.setCardBackgroundColor(DynamicColors.SurfaceColor1)
+        binding.contentImage.clipToOutline = true
     }
     override fun onViewRecycled(holder: BaseViewHolder<AdapterDataBinding, AppDataModel>) {
         val binding = holder.binding
@@ -155,6 +153,9 @@ class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>(
         // 内容：有图片时展示图片，否则展示文本
         val hasImage = data.image.isNotBlank()
         binding.content.isVisible = !hasImage
+        if (!hasImage && binding.contentImage.isVisible) {
+            Glide.with(context.applicationContext).clear(binding.contentImage)
+        }
         binding.contentImage.isVisible = hasImage
         if (hasImage) {
             val imgSrc = data.image
@@ -166,7 +167,7 @@ class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>(
         // 规则相关UI状态
         val hasRule = data.isMatched()
         binding.ruleName.setText(if (hasRule) extractRuleName(data.rule) else "")
-        binding.ruleName.visibility = if (hasRule) View.VISIBLE else View.INVISIBLE
+        binding.ruleName.isVisible = hasRule
         binding.uploadData.isVisible = true
 
         // 根据匹配状态设置按钮文案：有效匹配显示"反馈"，无效匹配显示"适配"

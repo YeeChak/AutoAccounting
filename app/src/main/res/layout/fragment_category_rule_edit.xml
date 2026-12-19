@@ -40,7 +40,7 @@
                 android:layout_height="?attr/actionBarSize"
                 android:background="@android:color/transparent"
                 android:tag="back_button"
-                app:navigationIcon="@drawable/abc_ic_ab_back_material"
+                app:navigationIcon="@drawable/aa_back"
                 app:title="@string/edit_category" />
 
         </com.google.android.material.appbar.AppBarLayout>

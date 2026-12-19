@@ -133,7 +133,7 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
      */
     private fun setupMonthFilter() {
         updateMonthFilterLabel()
-        binding.inputMonthChevron.setOnClickListener {
+        binding.inputMonthButton.setOnClickListener {
             val filterOptions = linkedMapOf(
                 getString(R.string.filter_time_month) to TimeFilterMode.MONTH,
                 getString(R.string.filter_time_all) to TimeFilterMode.ALL,
@@ -154,9 +154,6 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
                         reload()
                     }
                 }
-                .setOnDismiss {
-                    binding.inputMonthChevron.isChecked = false
-                }
                 .show()
         }
     }
@@ -172,9 +169,6 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
                 currentMonth = month
                 updateMonthFilterLabel()
                 reload()
-            }
-            .setOnDismiss {
-                binding.inputMonthChevron.isChecked = false
             }
             .show()
     }
@@ -198,18 +192,20 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
             getString(R.string.item_wait_sync) to BillState.Edited,
             getString(R.string.item_wait_edit) to BillState.Wait2Edit
         )
-        binding.inputStatusButton.text = statusItems.keys.first()
-        binding.inputStatusChevron.setOnClickListener { anchorView ->
+        val selected = syncType.singleOrNull()
+        binding.inputStatusButton.isSelected = selected != null
+        binding.inputStatusButton.text = statusItems.entries
+            .firstOrNull { selected != null && it.value?.name == selected }?.key
+            ?: getString(R.string.filter_status_all)
+        binding.inputStatusButton.setOnClickListener { anchorView ->
             ListPopupUtilsGeneric.create<Map.Entry<String, BillState?>>(requireContext())
                 .setAnchor(anchorView)
                 .setList(statusItems.entries.associateBy({ it.key }, { it }))
                 .setOnItemClick { _, key, entry ->
                     updateSyncTypeFilter(entry.value)
-                    binding.inputStatusButton.text = key
+                    binding.inputStatusButton.isSelected = entry.value != null
+                    binding.inputStatusButton.text = if (entry.value == null) getString(R.string.filter_status_all) else key
                     reload()
-                }
-                .setOnDismiss {
-                    binding.inputStatusChevron.isChecked = false
                 }
                 .show()
         }

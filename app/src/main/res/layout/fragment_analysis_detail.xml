@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:minHeight="?attr/actionBarSize"
             android:tag="back_button"
-            app:navigationIcon="@drawable/abc_ic_ab_back_material"
+            app:navigationIcon="@drawable/aa_back"
             app:title="@string/analysis_detail_title" />
 
     </com.google.android.material.appbar.AppBarLayout>
@@ -51,4 +51,4 @@
         android:importantForAccessibility="no"
         app:srcCompat="@drawable/menu_icon_share" />
 
-</androidx.coordinatorlayout.widget.CoordinatorLayout> 
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

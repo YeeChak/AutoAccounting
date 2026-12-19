@@ -1,18 +1,14 @@
 package net.ankio.auto.ui.components
 
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.annotation.DrawableRes
 import androidx.core.content.res.use
-import com.google.android.material.color.MaterialColors
-import com.google.android.material.elevation.SurfaceColors
 import net.ankio.auto.R
 import net.ankio.auto.databinding.ViewSettingItemBinding
+import net.ankio.auto.ui.theme.TileTone
 
 class SettingItemView @JvmOverloads constructor(
     context: Context,
@@ -31,7 +27,7 @@ class SettingItemView @JvmOverloads constructor(
                 // 设置图标
                 val iconRes = it.getResourceId(R.styleable.SettingItemView_settingIcon, 0)
                 if (iconRes != 0) {
-                    binding.settingIcon.setImageResource(iconRes)
+                    setIcon(iconRes)
                 }
 
                 // 设置标题
@@ -41,12 +37,7 @@ class SettingItemView @JvmOverloads constructor(
                 binding.settingDesc.text = it.getString(R.styleable.SettingItemView_settingDesc)
 
         }
-        val surface = GradientDrawable().apply {
-            cornerRadius = resources.getDimension(R.dimen.radius)
-            setColor(SurfaceColors.SURFACE_1.getColor(context))
-        }
-        val highlight = MaterialColors.getColor(this, android.R.attr.colorControlHighlight)
-        binding.root.background = RippleDrawable(ColorStateList.valueOf(highlight), surface, null)
+        binding.root.isFocusable = true
     }
 
     // 点击区域与圆角涟漪保持一致，不包含行间距。
@@ -64,6 +55,15 @@ class SettingItemView @JvmOverloads constructor(
 
     fun setIcon(@DrawableRes iconRes: Int) {
         binding.settingIcon.setImageResource(iconRes)
+        val tone = when (iconRes) {
+            R.drawable.aa_bell -> TileTone.Amber
+            R.drawable.aa_rules -> TileTone.Green
+            R.drawable.aa_spark -> TileTone.Violet
+            R.drawable.aa_sliders -> TileTone.Rose
+            R.drawable.aa_info -> TileTone.Quiet
+            else -> TileTone.Blue
+        }
+        tone.applyTo(binding.settingIcon)
     }
 
 }

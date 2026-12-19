@@ -20,7 +20,6 @@ import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
-import com.google.android.material.color.MaterialColors
 import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterOrderBinding
 import net.ankio.auto.databinding.AdapterOrderItemBinding
@@ -99,7 +98,7 @@ class BillItemAdapter(
             params.leftMargin = space
             params.rightMargin = space
             root.background = GradientDrawable().apply {
-                setColor(MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurfaceContainer))
+                setColor(root.context.getColor(R.color.aa_surface))
             }
         }
     }
@@ -110,8 +109,8 @@ class BillItemAdapter(
         binding.title.isVisible = first
         binding.title.text = row.heading
         val space = root.resources.getDimensionPixelSize(R.dimen.padding)
-        root.setPadding(space, if (first) space else 0, space, if (row.last) space else 0)
-        (root.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = root.paddingBottom
+        binding.divider.isVisible = !row.last
+        (root.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = if (row.last) space else 0
         val radius = root.resources.getDimension(R.dimen.radius)
         val top = if (first) radius else 0f
         val bottom = if (row.last) radius else 0f
@@ -172,7 +171,7 @@ class BillItemAdapter(
         binding.category.imageView().load(null, R.drawable.default_cate)
         when (data.type) {
             BillType.Expend, BillType.Income -> {
-                binding.category.setText(data.cateName)
+                binding.category.setText(data.cateName.ifBlank { context.getString(R.string.bill_uncategorized) })
                 loadCategoryIcon(data.cateName)
             }
             BillType.ExpendReimbursement, BillType.IncomeReimbursement -> {
@@ -190,6 +189,7 @@ class BillItemAdapter(
 
         val showAssets = PrefManager.featureAssetManage
         val showDestination = showAssets && data.type.showsDestination()
+        binding.accountLine.isVisible = showAssets
         binding.payTools1.isVisible = showAssets
         binding.payTools2.isVisible = showDestination
         binding.iconHeader.isVisible = showDestination
@@ -220,35 +220,13 @@ class BillItemAdapter(
         // 手续费/优惠（仅设置文本和样式，visibility在后面统一控制）
         val shouldShowFee = data.fee != 0.0
         if (shouldShowFee) {
-            if (data.fee < 0) {
-                // 手续费：警告信息（红色）
-                val feeAmount = BillTool.formatAmount(kotlin.math.abs(data.fee))
-                binding.fee.text = context.getString(R.string.bill_fee_label, feeAmount)
-                val bgColor = MaterialColors.getColor(
-                    binding.fee,
-                    com.google.android.material.R.attr.colorErrorContainer
-                )
-                val textColor = MaterialColors.getColor(
-                    binding.fee,
-                    com.google.android.material.R.attr.colorOnErrorContainer
-                )
-                binding.fee.backgroundTintList = ColorStateList.valueOf(bgColor)
-                binding.fee.setTextColor(textColor)
-            } else {
-                // 优惠：正面信息（紫色/橙色系）
-                val discountAmount = BillTool.formatAmount(data.fee)
-                binding.fee.text = context.getString(R.string.bill_discount_label, discountAmount)
-                val bgColor = MaterialColors.getColor(
-                    binding.fee,
-                    com.google.android.material.R.attr.colorTertiaryContainer
-                )
-                val textColor = MaterialColors.getColor(
-                    binding.fee,
-                    com.google.android.material.R.attr.colorOnTertiaryContainer
-                )
-                binding.fee.backgroundTintList = ColorStateList.valueOf(bgColor)
-                binding.fee.setTextColor(textColor)
-            }
+            val charge = data.fee < 0
+            val label = if (charge) R.string.bill_fee_label else R.string.bill_discount_label
+            val amount = BillTool.formatAmount(kotlin.math.abs(data.fee))
+            binding.fee.text = context.getString(label, amount)
+            val background = if (charge) R.color.aa_warm_bg else R.color.aa_good_bg
+            binding.fee.backgroundTintList = ColorStateList.valueOf(context.getColor(background))
+            binding.fee.setTextColor(context.getColor(if (charge) R.color.aa_warm else R.color.aa_good))
         }
 
         // 账单标记：仅在设置开启且账单命中时显示
@@ -258,20 +236,29 @@ class BillItemAdapter(
             PrefManager.billFlagNotBudget && data.hasFlag(BillInfoModel.FLAG_NOT_BUDGET)
 
 
+        val statusIcon: Int
+        val statusCaption: Int
+        val statusColor: Int
         when (data.state) {
             BillState.Synced -> {
-                binding.sync.setImageResource(R.drawable.ic_sync)
+                statusIcon = R.drawable.ic_sync
+                statusCaption = R.string.item_synced
+                statusColor = R.color.aa_good
             }
-
             BillState.Wait2Edit -> {
-                binding.sync.setImageResource(R.drawable.icon_edit)
+                statusIcon = R.drawable.icon_edit
+                statusCaption = R.string.item_wait_edit
+                statusColor = R.color.aa_accent
             }
-
-            else -> {
-                binding.sync.setImageResource(R.drawable.ic_no_sync)
+            BillState.Edited -> {
+                statusIcon = R.drawable.ic_no_sync
+                statusCaption = R.string.item_wait_sync
+                statusColor = R.color.aa_warm
             }
         }
-
+        binding.sync.setImageResource(statusIcon)
+        binding.sync.contentDescription = context.getString(statusCaption)
+        binding.sync.imageTintList = ColorStateList.valueOf(context.getColor(statusColor))
 
         binding.date.visibility = View.VISIBLE
         binding.bookName.visibility = if (shouldShowBook) View.VISIBLE else View.GONE
@@ -301,7 +288,9 @@ class BillItemAdapter(
     private fun renderTags(binding: AdapterOrderItemBinding, data: BillInfoModel) {
         val tagNames = data.getTagList()
         // 统一使用标签工具渲染，保持与基础信息组件一致的风格
-        TagUtils.renderTagLabels(binding.flexContainer, tagNames, textSizeSp = 9f)
+        binding.flexContainer.isVisible = tagNames.isNotEmpty()
+        if (tagNames.isEmpty() && binding.flexContainer.childCount == 0) return
+        TagUtils.renderTagLabels(binding.flexContainer, tagNames, textSizeSp = 11f)
     }
 
 

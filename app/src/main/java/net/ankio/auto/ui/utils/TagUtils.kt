@@ -110,6 +110,7 @@ object TagUtils {
 
         // 处理空态占位文本
         val isEmpty = tagNames.isEmpty()
+        if (isEmpty && emptyPlaceholder == null) return
         val labelTexts = if (isEmpty) {
             listOf(emptyPlaceholder ?: "")
         } else {
@@ -133,9 +134,7 @@ object TagUtils {
         val emptyBackgroundColor = applyAlpha(defaultBackgroundColor, 0.6f)
 
         // 无标签且无需占位时，只隐藏纯标签容器，避免影响其他控件
-        if (isEmpty && emptyPlaceholder == null) {
-            return
-        }
+
 
         val paddingHorizontal = dpToPx(container, 8)
         val paddingVertical = dpToPx(container, 3)

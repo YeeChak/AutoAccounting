@@ -22,7 +22,7 @@
             android:layout_height="wrap_content"
             android:minHeight="?attr/actionBarSize"
             android:tag="back_button"
-            app:navigationIcon="@drawable/abc_ic_ab_back_material"
+            app:navigationIcon="@drawable/aa_back"
             app:navigationContentDescription="@string/abc_action_bar_up_description"
             app:title="@string/setting_title_rules" />
 

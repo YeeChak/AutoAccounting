@@ -21,7 +21,7 @@
             android:minHeight="?attr/actionBarSize"
             android:tag="back_button"
             app:menu="@menu/analysis_menu"
-            app:navigationIcon="@drawable/abc_ic_ab_back_material"
+            app:navigationIcon="@drawable/aa_back"
             app:title="@string/ai_summary_title" />
 
     </com.google.android.material.appbar.AppBarLayout>

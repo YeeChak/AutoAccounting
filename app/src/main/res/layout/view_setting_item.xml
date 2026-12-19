@@ -1,47 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
+    android:background="?attr/selectableItemBackground"
     android:baselineAligned="false"
-    android:clickable="true"
-    android:focusable="true"
     android:gravity="center_vertical"
-    android:minHeight="72dp"
+    android:minHeight="60dp"
     android:orientation="horizontal"
-    android:padding="@dimen/cardPadding2">
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="7dp">
 
     <ImageView
         android:id="@+id/setting_icon"
-        android:layout_width="@dimen/image_size_small"
-        android:layout_height="@dimen/image_size_small"
-        android:contentDescription="@null"
-        app:tint="?attr/colorPrimary" />
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/aa_icon_tile"
+        android:importantForAccessibility="no"
+        android:padding="7dp" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/padding"
+        android:layout_marginStart="13dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
         android:orientation="vertical">
 
-        <com.google.android.material.textview.MaterialTextView
+        <TextView
             android:id="@+id/setting_title"
+            style="@style/AaHeading"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-            android:textColor="?attr/colorOnSurface" />
+            android:layout_height="wrap_content" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <TextView
             android:id="@+id/setting_desc"
+            style="@style/AaCaption"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant" />
+            android:layout_marginTop="2dp" />
     </LinearLayout>
+
+    <ImageView
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/aa_next" />
 </LinearLayout>

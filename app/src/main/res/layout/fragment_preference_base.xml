@@ -31,8 +31,8 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@android:color/transparent"
-            style="@style/Widget.Material3.Toolbar"
-            app:navigationIcon="@drawable/abc_ic_ab_back_material" />
+            style="@style/AaToolbar"
+            app:navigationIcon="@drawable/aa_back" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <!-- PreferenceFragment容器 -->

@@ -1,92 +1,92 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical">
+    android:background="@drawable/aa_panel"
+    android:orientation="vertical"
+    android:paddingBottom="8dp">
 
-    <!-- 头部信息卡片 -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/card_header"
-        style="@style/HomeCard"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_margin="0dp">
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingEnd="8dp">
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/app"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
+            android:layout_weight="1"
+            android:background="?attr/selectableItemBackground"
+            android:baselineAligned="false"
             android:gravity="center_vertical"
-            android:padding="@dimen/cardPadding2">
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingVertical="14dp"
+            android:paddingEnd="4dp">
 
-            <!-- ① 应用 Icon：圆形背景 + 图标 -->
-            <com.google.android.material.imageview.ShapeableImageView
+            <ImageView
                 android:id="@+id/ivAppIcon"
-                android:layout_width="@dimen/image_size"
-                android:layout_height="@dimen/image_size"
-                android:layout_gravity="center"
-                android:src="@mipmap/ic_launcher"
-                android:contentDescription="@string/app_icon_desc"
-                app:shapeAppearanceOverlay="@style/CircleImageView" />
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="@string/home_open_ledger"
+                android:scaleType="centerInside" />
 
-            <!-- ② 应用名：占满剩余空间 -->
             <LinearLayout
-                android:id="@+id/app"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
                 android:layout_weight="1"
-                android:layout_marginStart="@dimen/one_padding"
                 android:orientation="vertical">
 
-                <com.google.android.material.textview.MaterialTextView
+                <TextView
                     android:id="@+id/tvAppName"
-                    android:layout_width="match_parent"
+                    style="@style/AaHeading"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    tools:text="自动记账"
-                    style="@style/TextAppearance.Material3.TitleMedium"
-                    android:textColor="?attr/colorOnSurface"
+                    android:drawableEnd="@drawable/aa_down"
+                    android:drawablePadding="2dp"
+                    android:drawableTint="@color/aa_secondary"
                     android:ellipsize="end"
+                    android:gravity="center_vertical"
                     android:maxLines="1" />
 
-                <com.google.android.material.textview.MaterialTextView
+                <TextView
                     android:id="@+id/tvPackageName"
-                    style="@style/TextAppearance.Material3.BodySmall"
+                    style="@style/AaCaption"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
+                    android:ellipsize="middle"
                     android:maxLines="1"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    tools:text="com.example.app" />
+                    android:textSize="12sp" />
             </LinearLayout>
-
-            <!-- ③ 刷新按钮 -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnRefresh"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                app:icon="@drawable/icon_restart"
-                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal" />
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
 
-    <!-- 功能操作卡片 -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/card_actions"
-        style="@style/HomeCard"
+        <ImageButton
+            android:id="@+id/btnRefresh"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/home_refresh_ledger"
+            android:padding="13dp"
+            android:src="@drawable/aa_refresh"
+            android:tint="@color/aa_accent" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginHorizontal="16dp"
+        android:background="@color/aa_line" />
+
+    <GridLayout
+        android:id="@+id/gridActions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/padding">
-
-        <GridLayout
-            android:id="@+id/gridActions"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:columnCount="4"
-            android:padding="@dimen/cardPadding2">
-
-        </GridLayout>
-    </com.google.android.material.card.MaterialCardView>
-
+        android:layout_marginTop="5dp"
+        android:columnCount="4"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp" />
 </LinearLayout>

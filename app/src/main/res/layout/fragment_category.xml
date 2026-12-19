@@ -19,7 +19,7 @@
             android:minHeight="?attr/actionBarSize"
             android:tag="back_button"
             app:menu="@menu/category_menu"
-            app:navigationIcon="@drawable/abc_ic_ab_back_material"
+            app:navigationIcon="@drawable/aa_back"
             app:title="@string/title_category" />
 
         <com.google.android.material.tabs.TabLayout

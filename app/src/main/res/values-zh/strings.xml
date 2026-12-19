@@ -339,9 +339,9 @@
     <string name="setting_load_success">成功加载自动记账后显示通知</string>
     <string name="setting_title_ai_config">AI 配置</string>
     <string name="setting_ai_config">AI 配置</string>
-    <string name="setting_ai_config_summary">配置 AI 模型和 API 设置</string>
-    <string name="setting_ai_feature_available">启用 AI 功能</string>
-    <string name="setting_ai_feature_available_summary">AI 功能总开关，关闭后将禁用识别与分析</string>
+    <string name="setting_ai_config_summary">平台、接口格式、模型与密钥</string>
+    <string name="setting_ai_feature_available">启用 AI</string>
+    <string name="setting_ai_feature_available_summary">控制下方识别与分析功能</string>
     <string name="ai_test_connection">测试并保存</string>
     <string name="ai_test_success_message">连接成功，配置已保存</string>
     <string name="ai_test_failed_message">AI 连接失败：%s</string>
@@ -788,17 +788,17 @@
     <string name="setting_send_error_report">错误报告</string>
     <string name="setting_send_error_report_summary">自动发送崩溃报告</string>
     <string name="setting_landscape_dnd_summary">当设备处于横屏状态时不会弹窗干扰</string><!-- AI Features -->
-    <string name="setting_ai_bill_recognition">使用AI识别账单</string>
+    <string name="setting_ai_bill_recognition">账单识别</string>
     <string name="setting_ai_bill_recognition_summary">从原始数据自动提取账单信息</string>
-    <string name="setting_ai_vision_recognition">直接将图片发给大模型识别</string>
-    <string name="setting_ai_vision_recognition_summary">优先将截图发给支持视觉的大模型。请求失败时，自动用同一张截图在本机识别并匹配规则。</string>
+    <string name="setting_ai_vision_recognition">优先用图像识别</string>
+    <string name="setting_ai_vision_recognition_summary">先将截图发给视觉模型。请求失败且尚未入账时，改用本机识别和规则。</string>
     <string name="setting_rule_match_include_disabled">允许禁用规则参与匹配</string>
     <string name="setting_rule_match_include_disabled_summary">命中禁用规则时直接丢弃，避免调用AI</string>
-    <string name="setting_ai_category_recognition">使用AI进行分类识别</string>
+    <string name="setting_ai_category_recognition">自动分类</string>
     <string name="setting_ai_category_recognition_summary">自动为账单分配适当的分类</string>
-    <string name="setting_ai_asset_mapping">使用AI进行资产映射</string>
+    <string name="setting_ai_asset_mapping">自动匹配账户</string>
     <string name="setting_ai_asset_mapping_summary">自动将账单映射到相应的资产账户</string>
-    <string name="setting_ai_monthly_summary">AI分析</string>
+    <string name="setting_ai_monthly_summary">月度分析</string>
     <string name="setting_ai_monthly_summary_summary">生成财务分析和摘要报告</string>
 
     <!-- AI Advanced Settings -->
@@ -1020,24 +1020,24 @@
     <!-- 新的7大分类 -->
     <string name="setting_title_recording">记账设置</string>
     <string name="setting_title_rules">规则管理</string>
-    <string name="setting_desc_rules">数据规则 · 分类规则</string>
-    <string name="setting_desc_recording">记账应用 · 记录方式 · 账单识别 · 分类管理 · 资产管理 · 账本配置</string>
+    <string name="setting_desc_rules">数据规则与分类规则</string>
+    <string name="setting_desc_recording">账本、账户与分类</string>
 
     <string name="setting_title_interaction">交互设置</string>
-    <string name="setting_desc_interaction">提醒设置 · OCR识别 · 弹窗风格 · 记账面板</string>
+    <string name="setting_desc_interaction">提醒、截图识别与记账弹窗</string>
 
-    <string name="setting_title_ai_assistant">AI助理</string>
-    <string name="setting_desc_ai_assistant">AI配置 · 提示词管理 · AI功能</string>
+    <string name="setting_title_ai_assistant">AI 助手</string>
+    <string name="setting_desc_ai_assistant">模型、图像识别与提示词</string>
 
 
     <string name="setting_title_data_management">数据管理</string>
-    <string name="setting_desc_data_management">自动备份 · 本地备份 · WebDAV备份</string>
+    <string name="setting_desc_data_management">备份、恢复与 WebDAV</string>
 
     <string name="setting_title_system">系统设置</string>
-    <string name="setting_desc_system">外观设置 · 更新设置 · 高级功能</string>
+    <string name="setting_desc_system">外观、更新与高级选项</string>
 
     <string name="setting_title_about">关于应用</string>
-    <string name="setting_desc_about">应用信息 · 交流社区 · 作者信息</string>
+    <string name="setting_desc_about">版本信息、社区与作者</string>
 
     <!-- Pro激活相关 -->
     <string name="pro_rule_update_plan">规则更新计划</string>
@@ -1172,4 +1172,14 @@
     <string name="bill_remember_account">记住账户</string>
     <string name="bill_transfer_from">转出</string>
     <string name="bill_transfer_to">转入</string>
+    <string name="preferences_capture">记账与识别</string>
+    <string name="preferences_application">数据与应用</string>
+    <string name="ai_provider_group">模型服务</string>
+    <string name="filter_status_all">全部状态</string>
+    <string name="filter_data_source">类型</string>
+    <string name="filter_app_all">全部应用</string>
+    <string name="filter_source_all">全部类型</string>
+    <string name="filter_match_all">匹配状态</string>
+    <string name="bill_more_actions">关联账单</string>
+    <string name="bill_status_label">同步状态</string>
 </resources>

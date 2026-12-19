@@ -2,7 +2,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- AI配置 -->
-    <PreferenceCategory android:title="@string/setting_ai_config">
+    <PreferenceCategory android:title="@string/ai_provider_group">
         <androidx.preference.Preference
             android:icon="@drawable/ic_ai"
             android:key="aiConfig"

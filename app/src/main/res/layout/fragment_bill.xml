@@ -2,7 +2,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    xmlns:tools="http://schemas.android.com/tools"
     android:fitsSystemWindows="true">
 
     <com.google.android.material.appbar.AppBarLayout
@@ -15,6 +14,7 @@
         app:liftOnScrollTargetViewId="@id/content_view">
 
         <com.google.android.material.appbar.MaterialToolbar
+            style="@style/AaRootToolbar"
             android:id="@+id/topAppBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -25,76 +25,38 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <!-- 主内容区域 - 使用 LinearLayout 包装 ChipGroup 和 SwipeRefreshLayout -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        <!-- 筛选区域：月份 + 同步状态（输入框样式） -->
         <LinearLayout
             android:id="@+id/filterContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginHorizontal="@dimen/padding">
+            android:layout_marginHorizontal="@dimen/screen_horizontal_margin"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="10dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialSplitButton
-                android:id="@+id/input_month_split_button"
-                android:layout_width="wrap_content"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/input_month_button"
+                style="@style/AaFilter"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:gravity="center_horizontal"
-                android:contentDescription="@string/date">
+                android:layout_weight="1"
+                android:text="@string/filter_time_month" />
 
-                <com.google.android.material.button.MaterialButton
-                    style="?attr/materialSplitButtonLeadingFilledTonalStyle"
-                    android:id="@+id/input_month_button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/date"
-                    tools:text="2025 - 09"
-                    app:icon="@drawable/ic_date_range" />
-
-                <com.google.android.material.button.MaterialButton
-                    style="?attr/materialSplitButtonLeadingFilledTonalStyle"
-                    android:id="@+id/input_month_chevron"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/date"
-                    app:iconSize="18dp"
-                    app:icon="@drawable/m3_split_button_chevron_avd" />
-            </com.google.android.material.button.MaterialSplitButton>
-
-            <Space
-                android:layout_width="8dp"
-                android:layout_height="wrap_content" />
-
-            <com.google.android.material.button.MaterialSplitButton
-                android:gravity="center_horizontal"
-                android:id="@+id/input_status_split_button"
-                android:layout_width="wrap_content"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/input_status_button"
+                style="@style/AaFilter"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/filter_type_all">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/input_status_button"
-                    style="?attr/materialSplitButtonLeadingFilledTonalStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/filter_type_all"
-                    app:icon="@drawable/data_filter" />
-
-                <com.google.android.material.button.MaterialButton
-                    style="?attr/materialSplitButtonLeadingFilledTonalStyle"
-                    android:id="@+id/input_status_chevron"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:contentDescription="@string/filter_type_all"
-                    app:iconSize="18dp"
-                    app:icon="@drawable/m3_split_button_chevron_avd" />
-            </com.google.android.material.button.MaterialSplitButton>
-
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/filter_status_all" />
         </LinearLayout>
 
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout

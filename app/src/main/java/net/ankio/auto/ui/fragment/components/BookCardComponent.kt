@@ -20,7 +20,6 @@ import android.view.ViewGroup
 import android.widget.GridLayout
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import com.google.android.material.elevation.SurfaceColors
 import com.google.gson.Gson
 import net.ankio.auto.R
 import net.ankio.auto.adapter.AppAdapterManager
@@ -32,9 +31,8 @@ import net.ankio.auto.ui.components.IconTileView
 import net.ankio.auto.ui.dialog.AppDialog
 import net.ankio.auto.ui.dialog.BookSelectorDialog
 import net.ankio.auto.ui.fragment.CategoryFragment
-import net.ankio.auto.ui.theme.DynamicColors
 import net.ankio.auto.ui.utils.AppUtils
-import net.ankio.auto.ui.utils.PaletteManager
+import net.ankio.auto.ui.theme.TileTone
 import net.ankio.auto.ui.utils.ToastUtils
 import net.ankio.auto.ui.utils.load
 import net.ankio.auto.utils.PrefManager
@@ -77,9 +75,7 @@ class BookCardComponent(binding: CardBookBinding) :
             }
         }
 
-        binding.cardHeader.setCardBackgroundColor(DynamicColors.SurfaceColor1)
-        binding.cardActions.setCardBackgroundColor(DynamicColors.SurfaceColor1)
-        //  binding.root.setCardBackgroundColor(DynamicColors.SurfaceColor1)
+        binding.root.clipToOutline = true
     }
 
     override fun onComponentResume() {
@@ -117,7 +113,7 @@ class BookCardComponent(binding: CardBookBinding) :
         if (PrefManager.bookApp == EzBookkeepingAdapter.PKG) {
             list.add(
                 ActionTile(
-                    icon = R.drawable.ic_ezbookkeeping,
+                    icon = R.drawable.aa_server,
                     label = R.string.ezb_open_settings,
                     onClick = { onRedirect?.invoke(R.id.recordingPreferenceFragment, null) }
                 )
@@ -128,7 +124,7 @@ class BookCardComponent(binding: CardBookBinding) :
         if (PrefManager.featureMultiBook) {
             list.add(
                 ActionTile(
-                    icon = R.drawable.ic_book,
+                    icon = R.drawable.aa_book,
                     label = R.string.title_books,
                     onClick = { openBookManager() }
                 )
@@ -138,7 +134,7 @@ class BookCardComponent(binding: CardBookBinding) :
         // ——— 分类管理 ———
         list.add(
             ActionTile(
-                icon = R.drawable.ic_category,
+                icon = R.drawable.aa_category,
                 label = R.string.title_category,
                 onClick = { openCategoryManager() }
             )
@@ -147,7 +143,7 @@ class BookCardComponent(binding: CardBookBinding) :
         // ——— 分类映射 ———
         list.add(
             ActionTile(
-                icon = R.drawable.ic_swap_horiz,
+                icon = R.drawable.aa_transfer,
                 label = R.string.title_category_mapping,
                 onClick = { openCategoryMapping() }
             )
@@ -158,7 +154,7 @@ class BookCardComponent(binding: CardBookBinding) :
             // 资产管理（普通资产、债务）
             list.add(
                 ActionTile(
-                    icon = R.drawable.ic_account_balance_wallet,
+                    icon = R.drawable.aa_wallet,
                     label = R.string.title_assets,
                     onClick = { openAssetManager() }
                 )
@@ -167,7 +163,7 @@ class BookCardComponent(binding: CardBookBinding) :
             // 资产映射
             list.add(
                 ActionTile(
-                    icon = R.drawable.ic_compare_arrows,
+                    icon = R.drawable.aa_map,
                     label = R.string.title_assets_map,
                     onClick = { openAssetMapping() }
                 )
@@ -178,7 +174,7 @@ class BookCardComponent(binding: CardBookBinding) :
         if (PrefManager.featureTag) {
             list.add(
                 ActionTile(
-                    icon = R.drawable.ic_label,
+                    icon = R.drawable.aa_tag,
                     label = R.string.title_tag,
                     onClick = { openTagManager() }
                 )
@@ -188,7 +184,7 @@ class BookCardComponent(binding: CardBookBinding) :
         // 应用监控白名单
         list.add(
             ActionTile(
-                icon = R.drawable.home_app_book,
+                icon = R.drawable.aa_grid,
                 label = R.string.title_app_whitelist,
                 onClick = { openAppWhitelist() }
             )
@@ -197,7 +193,7 @@ class BookCardComponent(binding: CardBookBinding) :
         // 账单数据过滤关键词
         list.add(
             ActionTile(
-                icon = R.drawable.data_filter,
+                icon = R.drawable.aa_sliders,
                 label = R.string.title_data_filter,
                 onClick = { openDataFilter() }
             )
@@ -269,24 +265,25 @@ class BookCardComponent(binding: CardBookBinding) :
     }
 
 
-    private var renderedActions: List<Triple<Int, String, PaletteManager.Duo>>? = null
+    private var renderedActions: List<Pair<Int, String>>? = null
 
     private fun initActionGrid(actions: List<ActionTile>) {
-        val presentation = actions.map {
-            val label = context.getString(it.label)
-            Triple(it.icon, label, PaletteManager.getColorsByLabel(context, label))
-        }
+        val presentation = actions.map { it.icon to context.getString(it.label) }
         if (renderedActions == presentation && binding.gridActions.childCount == actions.size) return
         renderedActions = presentation
-        val grid = binding.gridActions                    // ← XML 里的 id
+        val grid = binding.gridActions
         grid.removeAllViews()
 
         actions.forEachIndexed { index, tile ->
-            val (_, labelText, colors) = presentation[index]
+            val tone = when (tile.icon) {
+                R.drawable.aa_wallet, R.drawable.aa_map -> TileTone.Green
+                R.drawable.aa_category, R.drawable.aa_transfer -> TileTone.Violet
+                R.drawable.aa_tag, R.drawable.aa_sliders -> TileTone.Amber
+                else -> TileTone.Blue
+            }
             val view = IconTileView(context).apply {
-                setIcon(tile.icon)
-                setLabel(labelText)
-                setColors(colors)  // 直接使用双色方案
+                setIcon(tile.icon, tone)
+                text = presentation[index].second
                 setOnClickListener { tile.onClick() }
             }
 

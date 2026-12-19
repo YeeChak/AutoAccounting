@@ -33,7 +33,7 @@
             android:layout_height="?attr/actionBarSize"
             android:background="@android:color/transparent"
             android:tag="back_button"
-            app:navigationIcon="@drawable/abc_ic_ab_back_material"
+            app:navigationIcon="@drawable/aa_back"
             app:menu="@menu/menu_rule_js_edit"
             app:title="@string/title_rule_edit" />
 

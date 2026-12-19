@@ -17,12 +17,12 @@
     <item
         android:id="@+id/action_search"
         android:actionViewClass="net.ankio.auto.ui.components.MaterialSearchView"
-        android:icon="@drawable/menu_icon_search"
+        android:icon="@drawable/aa_lens"
         android:showAsAction="ifRoom|collapseActionView"
         android:title="@string/item_search" />
     <item
         android:id="@+id/item_clear"
-        android:icon="@drawable/menu_icon_clear"
+        android:icon="@drawable/aa_trash"
         android:showAsAction="ifRoom"
         android:title="@string/item_clear" />
 

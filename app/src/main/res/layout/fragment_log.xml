@@ -22,7 +22,7 @@
 
             android:tag="back_button"
             app:menu="@menu/log_menu"
-            app:navigationIcon="@drawable/abc_ic_ab_back_material"
+            app:navigationIcon="@drawable/aa_back"
             app:title="@string/title_log" />
 
     </com.google.android.material.appbar.AppBarLayout>

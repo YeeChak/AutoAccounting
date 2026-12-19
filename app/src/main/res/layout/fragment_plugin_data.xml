@@ -33,7 +33,7 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             android:background="@android:color/transparent"
-            style="@style/Widget.Material3.Toolbar"
+            style="@style/AaRootToolbar"
             app:menu="@menu/data_menu"
             app:title="@string/title_data" />
     </com.google.android.material.appbar.AppBarLayout>
@@ -49,7 +49,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="4dp"
             android:baselineAligned="false"
             android:orientation="horizontal"
             app:layout_constraintEnd_toEndOf="parent"
@@ -58,50 +58,32 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/app_button"
-                style="?attr/materialButtonTonalStyle"
+                style="@style/AaFilter"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@string/filter_app"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingHorizontal="8dp"
-                android:text="@string/filter_type_all"
-                app:icon="@drawable/ic_apps"
-                app:iconGravity="textStart"
-                app:iconPadding="6dp" />
+                android:text="@string/filter_app_all" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/type_button"
-                style="?attr/materialButtonTonalStyle"
+                style="@style/AaFilter"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
-                android:contentDescription="@string/filter_rule_type"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingHorizontal="8dp"
-                android:text="@string/filter_type_all"
-                app:icon="@drawable/data_filter"
-                app:iconGravity="textStart"
-                app:iconPadding="6dp" />
+                android:contentDescription="@string/filter_data_source"
+                android:text="@string/filter_source_all" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/match_button"
-                style="?attr/materialButtonTonalStyle"
+                style="@style/AaFilter"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:contentDescription="@string/filter_match"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingHorizontal="8dp"
-                android:text="@string/filter_type_all"
-                app:icon="@drawable/home_rule"
-                app:iconGravity="textStart"
-                app:iconPadding="6dp" />
+                android:text="@string/filter_match_all" />
         </LinearLayout>
 
             <androidx.swiperefreshlayout.widget.SwipeRefreshLayout

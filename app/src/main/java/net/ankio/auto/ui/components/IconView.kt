@@ -21,16 +21,17 @@ import android.graphics.PorterDuff
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.widget.ImageView
-import androidx.constraintlayout.widget.ConstraintLayout
+import android.widget.LinearLayout
 import androidx.core.view.updateLayoutParams
 import net.ankio.auto.R
 import net.ankio.auto.databinding.IconViewLayoutBinding
 import androidx.core.content.res.use
 
-class IconView : ConstraintLayout {
-    private val binding = IconViewLayoutBinding.inflate(LayoutInflater.from(context), this, true)
+class IconView : LinearLayout {
+    private val binding = IconViewLayoutBinding.inflate(LayoutInflater.from(context), this)
     private var color = Color.BLACK
     private var tintEnabled = true
     private var baseSpacing = 0f     // 基础间距（dp）
@@ -42,6 +43,9 @@ class IconView : ConstraintLayout {
         attrs,
         defStyleAttr
     ) {
+        orientation = HORIZONTAL
+        isBaselineAligned = false
+        gravity = Gravity.CENTER_VERTICAL
         attrs?.let(::initAttributes)
     }
 
@@ -156,7 +160,7 @@ class IconView : ConstraintLayout {
 
         // 更新间距
         val scaledSpacingPx = (baseSpacing * resources.displayMetrics.density).toInt()
-        binding.iconViewText.updateLayoutParams<ConstraintLayout.LayoutParams> {
+        binding.iconViewText.updateLayoutParams<LinearLayout.LayoutParams> {
             marginStart = scaledSpacingPx
         }
     }

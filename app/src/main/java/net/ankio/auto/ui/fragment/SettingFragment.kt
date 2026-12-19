@@ -16,7 +16,6 @@
 
 package net.ankio.auto.ui.fragment
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import androidx.lifecycle.lifecycleScope
@@ -37,7 +36,7 @@ import net.ankio.auto.utils.PrefManager
 import androidx.core.net.toUri
 import androidx.navigation.fragment.findNavController
 import net.ankio.auto.ui.api.BaseSheetDialog
-import net.ankio.auto.ui.theme.DynamicColors
+import net.ankio.auto.ui.theme.TileTone
 
 
 class SettingFragment : BaseFragment<FragmentSettingBinding>() {
@@ -46,7 +45,9 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.proGradientBackground.playOnce = true
+        binding.captureOptions.clipToOutline = true
+        binding.applicationOptions.clipToOutline = true
+        binding.proCard.clipToOutline = true
 
         binding.topAppBar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
@@ -196,8 +197,8 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
      * 应用激活状态到 UI - 极简且直接
      */
     private fun applyActivationState(isActivated: Boolean, displayText: String) {
-        binding.proGradientBackground.animateGradient = isActivated
-        binding.proCardContent.setBackgroundColor(if (isActivated) Color.TRANSPARENT else DynamicColors.PrimaryContainer)
+        val tone = if (isActivated) TileTone.Green else TileTone.Quiet
+        tone.applyTo(binding.proIcon)
         binding.proActivateInfo.text = displayText
     }
 

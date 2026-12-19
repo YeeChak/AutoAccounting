@@ -15,14 +15,11 @@
 
 package net.ankio.auto.ui.fragment.components
 
-import androidx.annotation.ColorInt
-import androidx.annotation.DrawableRes
+import android.content.res.ColorStateList
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import net.ankio.auto.R
 import net.ankio.auto.databinding.CardStatusBinding
 import net.ankio.auto.ui.api.BaseComponent
-import net.ankio.auto.ui.theme.DynamicColors
-import net.ankio.auto.ui.utils.toDrawable
 import net.ankio.auto.ui.vm.HomeActivityVm
 import net.ankio.auto.ui.vm.StatusData
 import net.ankio.auto.utils.PrefManager
@@ -45,8 +42,7 @@ class StatusCardComponent(binding: CardStatusBinding) :
 
     override fun onComponentCreate() {
         super.onComponentCreate()
-        binding.cardContentRule.setBackgroundColor(DynamicColors.SurfaceColor3)
-        binding.cardContentApp.setBackgroundColor(DynamicColors.SurfaceColor3)
+        binding.root.clipToOutline = true
 
         // 点击：检查更新（走 VM）
         binding.cardContentRule.setOnClickListener {
@@ -92,21 +88,15 @@ class StatusCardComponent(binding: CardStatusBinding) :
         binding.debugTag.visibility =
             if (data.debugMode) android.view.View.VISIBLE else android.view.View.GONE
 
-        if (data.isActive) {
-            setActive(
-                backgroundColor = DynamicColors.SecondaryContainer,
-                textColor = DynamicColors.OnPrimaryContainer,
-                drawable = R.drawable.home_active_success
-            )
-        } else {
-            setActive(
-                backgroundColor = DynamicColors.SurfaceColor3,
-                textColor = DynamicColors.Primary,
-                drawable = R.drawable.home_active_error
-            )
-        }
-        binding.subtitleText.text = context.getString(R.string.version_format, data.versionName)
-        binding.ruleVersionText.text = data.ruleVersion
+        val color = context.getColor(if (data.isActive) R.color.aa_good else R.color.aa_rose)
+        binding.statusBgIcon.setImageResource(
+            if (data.isActive) R.drawable.home_active_success else R.drawable.home_active_error
+        )
+        binding.statusBgIcon.imageTintList = ColorStateList.valueOf(color)
+        binding.titleText.setTextColor(color)
+        val version = context.getString(R.string.version_format, data.versionName)
+        binding.subtitleText.text = context.getString(R.string.home_app_build, version)
+        binding.ruleVersionText.text = context.getString(R.string.home_rule_build, data.ruleVersion)
         binding.ruleUpdateText.text = data.ruleUpdate
 
         val values = context.resources.getStringArray(R.array.update_channel_values)
@@ -115,24 +105,5 @@ class StatusCardComponent(binding: CardStatusBinding) :
         binding.channelText.text =
             texts.getOrElse(channelIndex) { texts.firstOrNull() ?: data.channelValue }
     }
-
-    private fun setActive(
-        @ColorInt backgroundColor: Int,
-        @ColorInt textColor: Int,
-        @DrawableRes drawable: Int,
-    ) {
-        binding.cardContentStatus.setBackgroundColor(backgroundColor)
-        //   binding.iconView.setImageDrawable(drawable.toDrawable())
-        //   binding.iconView.setColorFilter(textColor)
-        binding.titleText.setTextColor(textColor)
-        binding.modeText.setTextColor(DynamicColors.OnPrimary)
-        binding.subtitleText.setTextColor(textColor)
-        binding.ruleVersionText.setTextColor(textColor)
-        binding.ruleUpdateText.setTextColor(textColor)
-        // 同步更新右下角装饰图标（保持 XML 中的 alpha/tint，仅更新图形）
-        binding.statusBgIcon.setImageDrawable(drawable.toDrawable())
-
-    }
-
 }
 

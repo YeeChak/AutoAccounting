@@ -356,9 +356,9 @@
     <string name="setting_load_success">Show notification after successfully loading auto accounting</string><!-- 旧的分类（保留用于兼容） -->
     <string name="setting_title_ai_config">AI Configuration</string>
     <string name="setting_ai_config">AI Configuration</string>
-    <string name="setting_ai_config_summary">Configure AI model and API settings</string>
-    <string name="setting_ai_feature_available">Enable AI Features</string>
-    <string name="setting_ai_feature_available_summary">Master switch for AI recognition and analysis</string>
+    <string name="setting_ai_config_summary">Provider, protocol, model and API key</string>
+    <string name="setting_ai_feature_available">Enable AI</string>
+    <string name="setting_ai_feature_available_summary">Use AI for the features selected below</string>
     <string name="ai_test_connection">Test and save</string>
     <string name="ai_test_success_message">Connected and saved</string>
     <string name="ai_test_failed_message">AI connection failed: %s</string>
@@ -912,17 +912,17 @@
     <string name="setting_send_error_report">Error Reporting</string>
     <string name="setting_send_error_report_summary">Automatically send crash reports</string>
     <string name="setting_landscape_dnd_summary">Disable auto recording in landscape mode</string><!-- AI Features -->
-    <string name="setting_ai_bill_recognition">Automatically use AI for bill recognition</string>
+    <string name="setting_ai_bill_recognition">Bill recognition</string>
     <string name="setting_ai_bill_recognition_summary">Automatically extract bill information from raw data</string>
-    <string name="setting_ai_vision_recognition">Send image directly to AI for recognition</string>
-    <string name="setting_ai_vision_recognition_summary">Send the screenshot to a vision model first. If the request fails, use local OCR and rules on the same screenshot.</string>
+    <string name="setting_ai_vision_recognition">Use image recognition first</string>
+    <string name="setting_ai_vision_recognition_summary">Send screenshots to the vision model first. If the request fails before saving, use local OCR and rules.</string>
     <string name="setting_rule_match_include_disabled">Allow matching with disabled rules</string>
     <string name="setting_rule_match_include_disabled_summary">If a disabled rule matches, skip AI and discard the bill</string>
-    <string name="setting_ai_category_recognition">AI Category Recognition</string>
+    <string name="setting_ai_category_recognition">Categorization</string>
     <string name="setting_ai_category_recognition_summary">Automatically assign appropriate categories to bills</string>
-    <string name="setting_ai_asset_mapping">AI Asset Mapping</string>
+    <string name="setting_ai_asset_mapping">Account matching</string>
     <string name="setting_ai_asset_mapping_summary">Automatically map bills to corresponding asset accounts</string>
-    <string name="setting_ai_monthly_summary">AI Analysis</string>
+    <string name="setting_ai_monthly_summary">Monthly analysis</string>
     <string name="setting_ai_monthly_summary_summary">Generate financial analysis and summary reports</string>
 
     <!-- AI Advanced Settings -->
@@ -1039,24 +1039,24 @@
     <!-- New 7 Main Categories -->
     <string name="setting_title_recording">Recording Settings</string>
     <string name="setting_title_rules">Manage Rules</string>
-    <string name="setting_desc_rules">Data rules · Category rules</string>
-    <string name="setting_desc_recording">Book App · Recording Mode · Bill Recognition · Category Management · Asset Management · Book Configuration</string>
+    <string name="setting_desc_rules">Data and categorization rules</string>
+    <string name="setting_desc_recording">Books, accounts and categories</string>
 
     <string name="setting_title_interaction">Interaction Settings</string>
-    <string name="setting_desc_interaction">Notification Settings · OCR Recognition · Popup Style · Recording Panel</string>
+    <string name="setting_desc_interaction">Alerts, OCR and pop-ups</string>
 
     <string name="setting_title_ai_assistant">AI Assistant</string>
-    <string name="setting_desc_ai_assistant">AI Configuration · Prompt Management · AI Features</string>
+    <string name="setting_desc_ai_assistant">Models, vision and prompts</string>
 
 
     <string name="setting_title_data_management">Data Management</string>
-    <string name="setting_desc_data_management">Auto Backup · Local Backup · WebDAV Backup</string>
+    <string name="setting_desc_data_management">Backups, restore and WebDAV</string>
 
     <string name="setting_title_system">System Settings</string>
-    <string name="setting_desc_system">Appearance · Update Settings · Advanced Features</string>
+    <string name="setting_desc_system">Appearance, updates and advanced options</string>
 
     <string name="setting_title_about">About App</string>
-    <string name="setting_desc_about">App Info · Community · Author Info</string>
+    <string name="setting_desc_about">Version, community and credits</string>
 
     <!-- Pro Activation Related -->
     <string name="pro_rule_update_plan">Rule Update Plan</string>
@@ -1208,4 +1208,14 @@
     <string name="bill_remember_account">Remember account</string>
     <string name="bill_transfer_from">From</string>
     <string name="bill_transfer_to">To</string>
+    <string name="preferences_capture">Recording and recognition</string>
+    <string name="preferences_application">Data and app</string>
+    <string name="ai_provider_group">Model service</string>
+    <string name="filter_status_all">All statuses</string>
+    <string name="filter_data_source">Source</string>
+    <string name="filter_app_all">All apps</string>
+    <string name="filter_source_all">All types</string>
+    <string name="filter_match_all">Match</string>
+    <string name="bill_more_actions">Related bills</string>
+    <string name="bill_status_label">Sync status</string>
 </resources>
