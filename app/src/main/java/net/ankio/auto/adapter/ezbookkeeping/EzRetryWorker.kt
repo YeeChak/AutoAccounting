@@ -35,6 +35,7 @@ internal fun Throwable.isTemporaryUploadFailure(): Boolean = when (this) {
 
 // Keep only scoped references, never the token or a second copy of the bill.
 internal object EzRetryQueue {
+    private val signals = RetrySignals()
     private const val NAME = "ezbookkeeping-pending"
     private val store by lazy {
         MMKV.mmkvWithID(NAME, MMKV.SINGLE_PROCESS_MODE, autoApp.noBackupFilesDir.absolutePath)
@@ -65,8 +66,13 @@ internal object EzRetryQueue {
     }
 
     @Synchronized fun serverReached() {
-        if (store.count() > 0) schedule(ExistingWorkPolicy.REPLACE, delayMinutes = 0)
+        if (store.count() > 0 && signals.shouldExpedite(android.os.SystemClock.elapsedRealtime())) {
+            schedule(ExistingWorkPolicy.REPLACE, delayMinutes = 0)
+        }
     }
+
+    @Synchronized fun workerStarted() = signals.started()
+    @Synchronized fun workerFinished() = signals.finished()
 
     @Synchronized fun remove(id: Long) = store.removeValueForKey(id.toString())
     @Synchronized fun clear() = store.clearAll()
@@ -92,13 +98,34 @@ internal suspend fun drainUploads(
     return true
 }
 
+/** A foreground success must never cancel an active upload to start another worker. */
+internal class RetrySignals {
+    private var active = 0
+    private var lastRequest: Long? = null
+    fun started() { active++ }
+    fun finished() {
+        active--
+        if (active == 0) lastRequest = null
+    }
+    fun shouldExpedite(now: Long): Boolean {
+        if (active > 0 || lastRequest?.let { now - it in 0L until 5_000L } == true) return false
+        lastRequest = now
+        return true
+    }
+}
+
 class EzRetryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val completed = drainUploads(EzRetryQueue.pending()) { item ->
-            EzBookkeepingSyncManager.retry(item).exceptionOrNull()?.also {
-                Logger.d("ezBookkeeping retry: ${it.javaClass.simpleName}")
+        EzRetryQueue.workerStarted()
+        try {
+            val completed = drainUploads(EzRetryQueue.pending()) { item ->
+                EzBookkeepingSyncManager.retry(item).exceptionOrNull()?.also {
+                    Logger.d("ezBookkeeping retry: ${it.javaClass.simpleName}")
+                }
             }
+            if (completed && EzRetryQueue.pending().isEmpty()) Result.success() else Result.retry()
+        } finally {
+            EzRetryQueue.workerFinished()
         }
-        if (completed && EzRetryQueue.pending().isEmpty()) Result.success() else Result.retry()
     }
 }

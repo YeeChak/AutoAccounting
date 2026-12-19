@@ -29,6 +29,28 @@ class EzBookkeepingMapperTest {
         (1..12).map { EzCachedTag(it.toString(), "Tag $it") },
     )
 
+    @Test fun metadataReplacementRefreshesIndexesEvenWithSameLabels() {
+        val bill = BillInfoModel(id = 12, time = 1700000000000, type = BillType.Expend, money = 5.0,
+            accountNameFrom = "Wallet", cateName = "Food - Lunch")
+        val replacement = snapshot.copy(accounts = listOf(snapshot.accounts.first().copy(id = "55")),
+            categories = listOf(snapshot.categories.first().copy(id = "66")))
+        val old = mapper.buildTransactionRequest(bill, snapshot, config)
+        val new = mapper.buildTransactionRequest(bill, replacement, config)
+        assertEquals("55", new.sourceAccountId)
+        assertEquals("66", new.categoryId)
+        assertEquals(old, mapper.buildTransactionRequest(bill, snapshot, config))
+    }
+
+    @Test fun foregroundRecoveryCoalescesWithoutReplacingActiveWorker() {
+        val signals = RetrySignals()
+        assertTrue(signals.shouldExpedite(10))
+        assertFalse(signals.shouldExpedite(100))
+        signals.started()
+        assertFalse(signals.shouldExpedite(6000))
+        signals.finished()
+        assertTrue(signals.shouldExpedite(6001))
+    }
+
     @Test fun unambiguousCardOnOlderBillSavesWithoutPromptBeforeDefault() {
         val accounts = snapshot.accounts + EzCachedAccount("99", "工商银行 1234", null, "工商银行 1234", "CNY", 1, 3)
         val bill = BillInfoModel(type = BillType.Expend, money = 5.0, accountNameFrom = "工行（1234）")

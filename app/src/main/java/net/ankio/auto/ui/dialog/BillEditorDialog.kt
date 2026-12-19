@@ -267,8 +267,8 @@ class BillEditorDialog internal constructor(
             dismiss()
             onCancelClick?.invoke(billInfo)
         }
-        actionButtonsComponent.setOnConfirmClickListener {
-            saveBill()
+        actionButtonsComponent.setOnConfirmClickListener { remember ->
+            saveBill(remember)
         }
     }
 
@@ -276,9 +276,9 @@ class BillEditorDialog internal constructor(
     /**
      * 保存账单 - 简化的保存逻辑
      */
-    private fun saveBill() {
+    private fun saveBill(remember: () -> Unit) {
         val billInfo = billInfoModel ?: return
-        BillTool.saveBill(billInfo)
+        BillTool.saveBill(billInfo, onSaved = remember)
         onConfirmClick?.invoke(billInfo)
         dismiss()
     }

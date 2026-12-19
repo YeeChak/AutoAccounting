@@ -40,17 +40,21 @@ fun Route.jsRoutes(context: Context, service: BillService) {
  */
 private suspend fun ApplicationCall.toAnalysisParams(): AnalysisParams {
     val body = receiveText()
-    val isImage = body.isBase64Image()
-    val (data, image) = if (isImage) "" to body else body to ""
-    return AnalysisParams(
+    return analysisParams(
         app = request.queryParameters["app"].orEmpty(),
         type = request.queryParameters["type"].orEmpty(),
         fromAppData = request.queryParameters["fromAppData"].toBoolean(),
-        data = data,
-        image = image,
+        body = body,
         manual = request.queryParameters["manual"].toBoolean(),
-        localOnly = !isImage && request.queryParameters["localOnly"].toBoolean()
+        localOnly = request.queryParameters["localOnly"].toBoolean()
     )
+}
+
+fun analysisParams(app: String, type: String, fromAppData: Boolean, body: String,
+                   manual: Boolean, localOnly: Boolean): AnalysisParams {
+    val image = body.isBase64Image()
+    return AnalysisParams(app, type, fromAppData, if (image) "" else body,
+        if (image) body else "", manual, !image && localOnly)
 }
 
 /**

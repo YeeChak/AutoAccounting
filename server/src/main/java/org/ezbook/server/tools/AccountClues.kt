@@ -48,6 +48,17 @@ object AccountClues {
 
     fun hasNumber(raw: String) = numbers.containsMatchIn(compact(raw))
 
+    internal fun sameFundingSource(left: String, right: String): Boolean {
+        val a = compact(left)
+        val b = compact(right)
+        wallet(a)?.let { return it == wallet(b) }
+        val issuer = bank(a)?.takeIf { it.isNotEmpty() } ?: return false
+        if (issuer != bank(b)) return false
+        if (("信用卡" in a && "储蓄卡" in b) || ("储蓄卡" in a && "信用卡" in b)) return false
+        val number = numbers.findAll(a).singleOrNull()?.value ?: return false
+        return number == numbers.findAll(b).singleOrNull()?.value
+    }
+
     fun candidates(raw: String, names: List<String>): List<String> {
         val text = compact(raw)
         if (text.isBlank() || text.endsWith("支付") || text in setOf("微信", "支付宝", "银行卡", "储蓄卡", "信用卡") ||

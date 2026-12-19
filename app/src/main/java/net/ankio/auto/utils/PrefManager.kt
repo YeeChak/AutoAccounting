@@ -22,6 +22,11 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.ezbook.server.db.Db
+import org.ezbook.server.db.dao.changedSettings
+import org.ezbook.server.tools.runCatchingExceptCancel
 import kotlinx.coroutines.withContext
 import net.ankio.auto.App
 import net.ankio.auto.BuildConfig
@@ -53,7 +58,7 @@ object PrefManager {
     private fun putBoolean(key: String, value: Boolean) {
         pref.edit { putBoolean(key, value) }
         // 异步同步到服务端
-        App.launch { SettingAPI.set(key, value.toString()) }
+        syncLatest(key) { getBoolean(key, value).toString() }
     }
 
     private fun getInt(key: String, defaultValue: Int): Int =
@@ -62,7 +67,7 @@ object PrefManager {
     private fun putInt(key: String, value: Int) {
         pref.edit { putInt(key, value) }
         // 异步同步到服务端
-        App.launch { SettingAPI.set(key, value.toString()) }
+        syncLatest(key) { getInt(key, value).toString() }
     }
 
     private fun getLong(key: String, defaultValue: Long): Long =
@@ -71,7 +76,7 @@ object PrefManager {
     private fun putLong(key: String, value: Long) {
         pref.edit { putLong(key, value) }
         // 异步同步到服务端
-        App.launch { SettingAPI.set(key, value.toString()) }
+        syncLatest(key) { getLong(key, value).toString() }
     }
 
     private fun getString(key: String, defaultValue: String): String =
@@ -80,7 +85,21 @@ object PrefManager {
     private fun putString(key: String, value: String) {
         pref.edit { putString(key, value) }
         // 异步同步到服务端
-        App.launch { SettingAPI.set(key, value) }
+        syncLatest(key) { getString(key, value) }
+    }
+
+    private val syncMutex = Mutex()
+
+    private fun syncLatest(key: String, read: () -> String) {
+        App.launchIO {
+            syncMutex.withLock {
+                runCatchingExceptCancel {
+                    val value = read()
+                    if (WorkMode.isOcrOrLSPatch()) Db.syncSettings(autoApp, mapOf(key to value))
+                    else SettingAPI.set(key, value)
+                }.onFailure { Logger.e("Setting sync failed: $key") }
+            }
+        }
     }
 
     /** 配置存储实例 - 由 MMKV 提供底层存储 */
@@ -136,10 +155,17 @@ object PrefManager {
      * 调用方需自行节流（如使用 [Throttle]）。
      */
     suspend fun syncAllToBackend() = withContext(Dispatchers.IO) {
-        SyncablePref.entries.forEach { entry ->
-            runCatching {
-                SettingAPI.set(entry.key, entry.getValue(this@PrefManager))
-            }.onFailure { Logger.e("syncAllToBackend set error: ${entry.key}", it) }
+        syncMutex.withLock {
+            val values = buildMap {
+                SyncablePref.entries.forEach { entry ->
+                    runCatching { put(entry.key, entry.getValue(this@PrefManager)) }
+                        .onFailure { Logger.e("Cannot read setting: ${entry.key}") }
+                }
+            }
+            runCatchingExceptCancel {
+                if (WorkMode.isOcrOrLSPatch()) Db.syncSettings(autoApp, values)
+                else changedSettings(SettingAPI.list(), values).forEach { SettingAPI.set(it.key, it.value) }
+            }.onFailure { Logger.e("Settings sync failed: ${it.javaClass.simpleName}") }
         }
     }
 

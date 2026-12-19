@@ -93,6 +93,7 @@
     <string name="sure_update">Update</string>
     <string name="share_file">Share log</string>
     <string name="auto_success">Auto accounting success, amount is %s</string>
+    <string name="bill_saved_locally">Saved locally · %s</string>
     <string name="btn_save">Save</string>
     <string name="float_remark">Remark</string>
     <string name="float_income">Income</string>

@@ -63,4 +63,9 @@ interface CategoryDao {
 
     @Query("SELECT * FROM CategoryModel")
     suspend fun all(): List<CategoryModel>
+
+    @Query("SELECT type, name FROM CategoryModel WHERE name IS NOT NULL ORDER BY id ASC")
+    suspend fun promptNames(): List<PromptCategory>
 }
+
+data class PromptCategory(val type: org.ezbook.server.constant.BillType, val name: String)

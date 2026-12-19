@@ -31,7 +31,6 @@ import org.ezbook.server.models.ResultModel
 import org.ezbook.server.log.ServerLog
 import org.ezbook.server.tools.StatisticsService
 import org.ezbook.server.tools.BillExportSignal
-import org.ezbook.server.tools.roundAmount
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -52,60 +51,11 @@ fun Route.billRoutes() {
          * @return ResultModel 包含按日期分组的账单数据
          */
         get("/list-grouped") {
-            val defaultStates = listOf(
-                BillState.Edited.name,
-                BillState.Synced.name,
-                BillState.Wait2Edit.name
+            val query = call.request.queryParameters
+            val groupedBills = groupedBills(
+                Db.get().billInfoDao(), query["type"], query["year"]?.toIntOrNull(),
+                query["month"]?.toIntOrNull(), query["keyword"].orEmpty()
             )
-            val type = parseBillListStates(call.request.queryParameters["type"], defaultStates)
-
-            val year = call.request.queryParameters["year"]?.toIntOrNull()
-            val month = call.request.queryParameters["month"]?.toIntOrNull()
-            val keyword = call.request.queryParameters["keyword"] ?: ""
-
-            // 计算时间范围：
-            // - 传 year+month：按月过滤
-            // - 不传：返回全部时间
-            val calendar = java.util.Calendar.getInstance()
-            val startTime = if (year != null && month != null) {
-                calendar.apply {
-                    set(year, month - 1, 1, 0, 0, 0)
-                    set(java.util.Calendar.MILLISECOND, 0)
-                }
-                calendar.timeInMillis
-            } else {
-                0L
-            }
-            val endTime = if (year != null && month != null) {
-                calendar.add(java.util.Calendar.MONTH, 1)
-                calendar.timeInMillis
-            } else {
-                Long.MAX_VALUE
-            }
-
-            ServerLog.d("获取分组账单列表：year=$year, month=$month, type=$type, hasKeyword=${keyword.isNotEmpty()}")
-
-            // 获取整月数据（不分页）
-            val bills = Db.get().billInfoDao().getBillsByTimeRange(startTime, endTime)
-                .filter { it.groupId == -1L && type.contains(it.state.name) }
-                .filter {
-                    keyword.isEmpty() ||
-                            it.shopName.contains(keyword, ignoreCase = true) ||
-                            it.shopItem.contains(keyword, ignoreCase = true) ||
-                            it.remark.contains(keyword, ignoreCase = true) ||
-                            it.cateName.contains(keyword, ignoreCase = true) ||
-                            it.tags.contains(keyword, ignoreCase = true) ||
-                            it.accountNameFrom.contains(keyword, ignoreCase = true) ||
-                            it.accountNameTo.contains(keyword, ignoreCase = true)
-                }
-                .sortedByDescending { it.time }
-
-            // 服务端按日期分组
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-            val groupedBills = bills
-                .groupBy { dateFormat.format(it.time) }
-                .map { (date, billList) -> OrderGroupDto(date, billList) }
-
             call.respond(ResultModel.ok(groupedBills))
         }
 
@@ -145,17 +95,7 @@ fun Route.billRoutes() {
          */
         post("/put") {
             val bill = call.receive(BillInfoModel::class)
-            // 保存前统一金额为 2 位小数
-            bill.money = bill.money.roundAmount()
-            bill.fee = bill.fee.roundAmount()
-            val existingBill = Db.get().billInfoDao().queryId(bill.id)
-
-            val id = if (existingBill != null) {
-                Db.get().billInfoDao().update(bill)
-                bill.id
-            } else {
-                Db.get().billInfoDao().insert(bill)
-            }
+            val id = Db.get().billInfoDao().saveEdited(bill)
             BillExportSignal.notifyCommitted()
             call.respond(ResultModel.ok(id))
         }
@@ -358,6 +298,33 @@ fun Route.billRoutes() {
             call.respond(ResultModel.ok("OK"))
         }
     }
+}
+
+fun monthBounds(year: Int?, month: Int?): Pair<Long, Long> {
+    if (year == null || month == null) return 0L to Long.MAX_VALUE
+    val calendar = java.util.Calendar.getInstance().apply {
+        clear()
+        set(year, month - 1, 1, 0, 0, 0)
+    }
+    val start = calendar.timeInMillis
+    calendar.add(java.util.Calendar.MONTH, 1)
+    return start to calendar.timeInMillis
+}
+
+suspend fun groupedBills(
+    dao: org.ezbook.server.db.dao.BillInfoDao, type: String?, year: Int?, month: Int?, keyword: String,
+): List<OrderGroupDto> {
+    val states = parseBillListStates(type, listOf(BillState.Edited.name, BillState.Synced.name, BillState.Wait2Edit.name))
+    val (start, end) = monthBounds(year, month)
+    // SQLite already orders by time DESC, id ASC. Keep equal timestamps stable.
+    val bills = dao.loadPageByTimeRange(-1, 0, states, start, end)
+    val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    return bills.asSequence().filter {
+        keyword.isEmpty() || it.shopName.contains(keyword, true) || it.shopItem.contains(keyword, true) ||
+            it.remark.contains(keyword, true) || it.cateName.contains(keyword, true) ||
+            it.tags.contains(keyword, true) || it.accountNameFrom.contains(keyword, true) ||
+            it.accountNameTo.contains(keyword, true)
+    }.groupBy { dateFormat.format(it.time) }.map { (date, group) -> OrderGroupDto(date, group) }
 }
 
 internal fun parseBillListStates(typeParam: String?, defaultStates: List<String>): List<String> {

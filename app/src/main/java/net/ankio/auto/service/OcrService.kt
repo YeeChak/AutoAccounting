@@ -419,9 +419,11 @@ class OcrService : ICoreService() {
      * @return Base64 字符串
      */
     private fun bitmapToBase64(bitmap: Bitmap): String {
-        val stream = java.io.ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 60, stream)
-        return Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
+        val stream = object : java.io.ByteArrayOutputStream(64 * 1024) {
+            fun encoded() = Base64.encodeToString(buf, 0, count, Base64.NO_WRAP)
+        }
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG, 60, stream))
+        return stream.encoded()
     }
 
     /**
@@ -435,7 +437,7 @@ class OcrService : ICoreService() {
         localOnly: Boolean = false
     ): ResultModel<BillResultModel> {
         Logger.d("app=$app, length=${text.length}, manual=$manual, localOnly=$localOnly")
-        if (WorkMode.isOcrOrLSPatch() && !waitForLocalServer()) {
+        if (Server.activeAnalysis == null && WorkMode.isOcrOrLSPatch() && !waitForLocalServer()) {
             return ResultModel(503, coreService.getString(R.string.server_error_connection_message), null)
         }
         val result = JsAPI.analysis(
@@ -448,7 +450,7 @@ class OcrService : ICoreService() {
         )
 
         if (result.data != null) {
-            Logger.i("Bill recognized: ${result.data?.billInfoModel}")
+            Logger.d("Bill recognized")
         } else {
             Logger.w("Analysis failed(${result.code}): ${result.msg}")
         }

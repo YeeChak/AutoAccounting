@@ -20,6 +20,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Transaction
 import org.ezbook.server.db.model.SettingModel
 
 @Dao
@@ -36,6 +37,15 @@ interface SettingDao {
     @Query("SELECT * FROM SettingModel")
     suspend fun load(): List<SettingModel>
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertChanged(values: List<SettingModel>)
+
+    @Transaction
+    suspend fun applyChanges(values: Map<String, String>) {
+        val changes = changedSettings(load(), values)
+        if (changes.isNotEmpty()) insertChanged(changes)
+    }
+
 
     suspend fun set(key: String, value: String) {
         val setting = query(key)
@@ -44,10 +54,22 @@ interface SettingDao {
                 this.key = key
                 this.value = value
             })
-        } else {
+        } else if (setting.value != value) {
             setting.value = value
             update(setting)
         }
     }
 
+}
+
+fun changedSettings(existing: List<SettingModel>, values: Map<String, String>): List<SettingModel> {
+    val current = existing.associateBy { it.key }
+    return values.mapNotNull { (name, text) ->
+        val old = current[name]
+        if (old?.value == text) null else SettingModel().apply {
+            id = old?.id ?: 0
+            key = name
+            value = text
+        }
+    }
 }

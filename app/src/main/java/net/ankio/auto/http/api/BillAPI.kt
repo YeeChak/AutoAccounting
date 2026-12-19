@@ -20,6 +20,11 @@ import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.ankio.auto.http.LocalNetwork
+import net.ankio.auto.autoApp
+import net.ankio.auto.constant.WorkMode
+import org.ezbook.server.db.Db
+import org.ezbook.server.models.ResultModel
+import org.ezbook.server.tools.BillExportSignal
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.models.OrderGroup
 import org.ezbook.server.constant.BillState
@@ -32,6 +37,7 @@ import org.ezbook.server.tools.runCatchingExceptCancel
  * 所有方法都是挂起函数，需要在协程作用域内调用
  */
 object BillAPI {
+    private val gson = Gson()
     /** Strict read-only export call; failures remain distinguishable from an empty result. */
     suspend fun exportList(
         state: BillState,
@@ -39,6 +45,10 @@ object BillAPI {
         endTime: Long
     ): Result<List<BillInfoModel>> = withContext(Dispatchers.IO) {
         runCatchingExceptCancel {
+            require(startTime < endTime)
+            if (WorkMode.isOcrOrLSPatch()) return@runCatchingExceptCancel Db.withLocalBills(autoApp) {
+                it.exportByStateAndTimeRange(state, startTime, endTime)
+            }
             val path = "bill/export/list?state=${state.name}&start=$startTime&end=$endTime"
             LocalNetwork.get<List<BillInfoModel>>(path).getOrThrow().data ?: emptyList()
         }
@@ -52,7 +62,11 @@ object BillAPI {
     suspend fun put(billInfoModel: BillInfoModel) = withContext(Dispatchers.IO) {
 
         runCatchingExceptCancel {
-            LocalNetwork.post<String>("bill/put", Gson().toJson(billInfoModel)).getOrThrow()
+            if (WorkMode.isOcrOrLSPatch()) {
+                val id = Db.withLocalBills(autoApp) { it.saveEdited(billInfoModel) }
+                BillExportSignal.notifyCommitted()
+                ResultModel.ok(id.toString())
+            } else LocalNetwork.post<String>("bill/put", gson.toJson(billInfoModel)).getOrThrow()
         }.getOrElse {
             Logger.e("put error: ${it.message}", it)
 
@@ -82,6 +96,7 @@ object BillAPI {
     suspend fun get(id: Long): BillInfoModel? = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
+            if (WorkMode.isOcrOrLSPatch()) return@runCatchingExceptCancel Db.withLocalBills(autoApp) { it.queryId(id) }
             val resp = LocalNetwork.get<BillInfoModel>("bill/get?id=$id").getOrThrow()
             resp.data
         }.getOrElse {
@@ -107,11 +122,13 @@ object BillAPI {
     ): List<OrderGroup> =
         withContext(Dispatchers.IO) {
             val syncType = type.joinToString(",")
-            val timeQuery = if (year != null && month != null) "&year=$year&month=$month" else ""
-            // 在 URL 中增加 keyword 参数
-            val url = "bill/list-grouped?type=$syncType$timeQuery&keyword=${Uri.encode(keyword)}"
-
             return@withContext runCatchingExceptCancel {
+            if (WorkMode.isOcrOrLSPatch()) return@runCatchingExceptCancel Db.withLocalBills(autoApp) { dao ->
+                org.ezbook.server.server.groupedBills(dao, syncType, year, month, keyword)
+                    .map { OrderGroup(it.date, it.bills) }
+            }
+            val timeQuery = if (year != null && month != null) "&year=$year&month=$month" else ""
+            val url = "bill/list-grouped?type=$syncType$timeQuery&keyword=${Uri.encode(keyword)}"
                 val resp = LocalNetwork.get<List<OrderGroup>>(url).getOrThrow()
                 resp.data ?: emptyList()
             }.getOrElse {
@@ -121,7 +138,10 @@ object BillAPI {
         }
 
     suspend fun pendingCountOrNull(): Int? = withContext(Dispatchers.IO) {
-        runCatchingExceptCancel { LocalNetwork.get<Int>("bill/sync/count").getOrThrow().data }
+        runCatchingExceptCancel {
+            if (WorkMode.isOcrOrLSPatch()) Db.withLocalBills(autoApp) { it.countNoSync() }
+            else LocalNetwork.get<Int>("bill/sync/count").getOrThrow().data
+        }
             .getOrNull()
     }
 
@@ -135,6 +155,7 @@ object BillAPI {
     suspend fun sync(): List<BillInfoModel> = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
+            if (WorkMode.isOcrOrLSPatch()) return@runCatchingExceptCancel Db.withLocalBills(autoApp) { it.queryNoSync() }
             val resp = LocalNetwork.get<List<BillInfoModel>>("bill/sync/list").getOrThrow()
             resp.data ?: emptyList()
         }.getOrElse {
@@ -170,6 +191,7 @@ object BillAPI {
     suspend fun getBillByGroup(id: Long): List<BillInfoModel> = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
+            if (WorkMode.isOcrOrLSPatch()) return@runCatchingExceptCancel Db.withLocalBills(autoApp) { it.queryGroup(id) }
             val resp = LocalNetwork.get<List<BillInfoModel>>("bill/group?id=$id").getOrThrow()
             resp.data ?: emptyList()
         }.getOrElse {
@@ -199,6 +221,7 @@ object BillAPI {
     suspend fun edit(): List<BillInfoModel> = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
+            if (WorkMode.isOcrOrLSPatch()) return@runCatchingExceptCancel Db.withLocalBills(autoApp) { it.loadWaitEdit() }
             val resp = LocalNetwork.get<List<BillInfoModel>>("bill/edit").getOrThrow()
             resp.data ?: emptyList()
         }.getOrElse {

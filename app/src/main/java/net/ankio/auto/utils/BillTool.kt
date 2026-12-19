@@ -267,7 +267,7 @@ object BillTool {
         return ok
     }
 
-    fun saveBill(bill: BillInfoModel, onComplete: (() -> Unit)? = null) {
+    fun saveBill(bill: BillInfoModel, onSaved: (() -> Unit)? = null, onComplete: (() -> Unit)? = null) {
         Logger.d("保存账单: ${bill.id}")
 
         // 更新状态
@@ -275,19 +275,31 @@ object BillTool {
 
         // 异步保存
         App.launchIO {
+            var released = false
             try {
                 val response = BillAPI.put(bill)
-                if (!AppAdapterManager.adapter().isLocalApp()) {
-                    val result = response as? ResultModel<*>
-                    val savedId = result?.takeIf { it.code == 200 }?.data?.toString()?.toLongOrNull()
-                    if (savedId == null || savedId <= 0 || (bill.id > 0 && bill.id != savedId)) {
-                        App.launch {
-                            ToastUtils.error(R.string.save_failed)
-                            onComplete?.invoke()
-                        }
-                        return@launchIO
+                val adapter = AppAdapterManager.adapter()
+                val result = response as? ResultModel<*>
+                val savedId = result?.takeIf { it.code == 200 }?.data?.toString()?.toLongOrNull()
+                if (savedId == null || savedId <= 0 || (bill.id > 0 && bill.id != savedId)) {
+                    App.launch {
+                        ToastUtils.error(R.string.save_failed)
+                        onComplete?.invoke()
                     }
-                    bill.id = savedId
+                    return@launchIO
+                }
+                if (!adapter.isLocalApp()) bill.id = savedId
+                // The remote adapter serializes uploads. Let the overlay handle the next bill immediately.
+                released = adapter is net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
+                val early = released
+                if (early || onSaved != null) App.launch {
+                    runCatching { onSaved?.invoke() }.onFailure { Logger.e("Remembering bill choices failed", it) }
+                    if (early) {
+                        if (PrefManager.showSuccessPopup) {
+                            ToastUtils.info(autoApp.getString(R.string.bill_saved_locally, bill.money.toString()))
+                        }
+                        onComplete?.invoke()
+                    }
                 }
                 var syncSucceeded = true
                 // 若未开启手动同步，则根据延迟同步阈值决定同步策略
@@ -312,7 +324,7 @@ object BillTool {
                 Logger.d("账单保存成功: ${bill.id}")
 
                 // 在UI线程执行回调
-                App.launch {
+                if (!early) App.launch {
                     // 显示成功提示
                     if (syncSucceeded && PrefManager.showSuccessPopup) {
                         val message = autoApp.getString(
@@ -327,8 +339,9 @@ object BillTool {
                 }
             } catch (e: Exception) {
                 Logger.e("账单保存失败: ${e.message}")
-                App.launch {
-                    onComplete?.invoke() // 即使失败也要执行回调
+                if (!released) App.launch {
+                    ToastUtils.error(R.string.save_failed)
+                    onComplete?.invoke()
                 }
             }
         }

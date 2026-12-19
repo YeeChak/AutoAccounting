@@ -48,10 +48,7 @@ object DuplicateDetector {
         ServerLog.d("去重：候选数量=${potentialDuplicates.size}")
 
         // 查找并处理重复账单
-        return potentialDuplicates
-            .find { bill ->
-                bill.id != billInfoModel.id && isDuplicate(billInfoModel, bill)
-            }
+        return selectParent(billInfoModel, potentialDuplicates)
             ?.also { parentBill ->
                 ServerLog.d("去重：命中父账单 parentId=${parentBill.id}, currentId=${billInfoModel.id}")
                 process(parentBill, billInfoModel)
@@ -73,18 +70,34 @@ object DuplicateDetector {
         return Db.get().billInfoDao().query(bill.money, startTime, endTime, bill.type)
     }
 
+    fun selectParent(current: BillInfoModel, candidates: List<BillInfoModel>): BillInfoModel? {
+        val matching = candidates.filter { it.id != current.id && isDuplicate(current, it) }
+        // Multiple purchases at the same shop: an exact, unique timestamp beats an arbitrary first row.
+        return matching.singleOrNull() ?: matching.singleOrNull { it.time == current.time && it.time > 0 }
+    }
+
+    private val spaces = Regex("\\s+")
+    private fun String.label() = trim().replace(spaces, " ")
+
     /** DAO already restricts the time window. Never group on amount and time alone. */
     fun isDuplicate(a: BillInfoModel, b: BillInfoModel): Boolean {
         fun conflict(left: String, right: String) =
             left.isNotBlank() && right.isNotBlank() && left.trim() != right.trim()
+        val source = a.accountNameFrom.trim()
+        val other = b.accountNameFrom.trim()
+        val noticeAndOcr = (a.channel == "NOTICE" && b.channel == "OCR") ||
+            (a.channel == "OCR" && b.channel == "NOTICE")
+        val sameAccount = source.isNotEmpty() && (source == other ||
+            (noticeAndOcr && other.isNotEmpty() && AccountClues.sameFundingSource(source, other)))
+        val shop = a.shopName.label()
+        val otherShop = b.shopName.label()
         if (a.money != b.money || a.type != b.type || a.currencyCode() != b.currencyCode() ||
-            conflict(a.bookName, b.bookName) || conflict(a.accountNameFrom, b.accountNameFrom) ||
-            conflict(a.accountNameTo, b.accountNameTo) || conflict(a.shopName, b.shopName) ||
+            conflict(a.bookName, b.bookName) || (!sameAccount && conflict(source, other)) ||
+            conflict(a.accountNameTo, b.accountNameTo) || conflict(shop, otherShop) ||
             (a.fee != 0.0 && b.fee != 0.0 && a.fee != b.fee)
         ) return false
-        val sameShop = a.shopName.isNotBlank() && a.shopName.trim() == b.shopName.trim()
+        val sameShop = shop.isNotBlank() && shop == otherShop
         val sameItem = a.shopItem.isNotBlank() && a.shopItem.trim() == b.shopItem.trim()
-        val sameAccount = a.accountNameFrom.isNotBlank() && a.accountNameFrom == b.accountNameFrom
         if (!sameShop && !(sameItem && sameAccount)) return false
         if (a.time == b.time && a.time > 0) {
             return !conflict(a.shopItem, b.shopItem) &&
@@ -95,7 +108,7 @@ object DuplicateDetector {
         ) return false
         if (conflict(a.shopItem, b.shopItem)) return false
         if (a.generateByAi() && b.generateByAi()) {
-            return sameShop && sameAccount && sameItem && setOf(a.channel, b.channel) == setOf("NOTICE", "OCR")
+            return sameShop && sameAccount && sameItem && noticeAndOcr
         }
         return sameShop && (sameAccount || sameItem)
     }
@@ -123,7 +136,7 @@ object DuplicateDetector {
 
 
 
-        ServerLog.d("去重：合并完成，父账单 $parentBill , 子账单 $currentBill")
+        ServerLog.d("去重：合并完成，parentId=${parentBill.id}, childId=${currentBill.id}")
     }
 }
 

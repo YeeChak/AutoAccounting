@@ -15,7 +15,15 @@ internal object EzBookkeepingMetadataStore {
     fun identity(config: EzBookkeepingConfig): String =
         MessageDigest.getInstance("SHA-256").digest(
             (config.serverUrl + "\u0000" + config.apiToken).toByteArray(Charsets.UTF_8)
-        ).joinToString("") { "%02x".format(it) }
+        ).let { bytes ->
+            val digits = "0123456789abcdef"
+            buildString(bytes.size * 2) {
+                for (byte in bytes) {
+                    append(digits[(byte.toInt() ushr 4) and 15])
+                    append(digits[byte.toInt() and 15])
+                }
+            }
+        }
 
     @Synchronized
     fun load(config: EzBookkeepingConfig): EzMetadataSnapshot? {

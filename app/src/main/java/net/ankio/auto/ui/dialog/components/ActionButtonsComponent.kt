@@ -54,7 +54,7 @@ class ActionButtonsComponent(
 ) : BaseComponent<ComponentActionButtonsBinding>(binding) {
 
     private var onCancelClickListener: (() -> Unit)? = null
-    private var onConfirmClickListener: (() -> Unit)? = null
+    private var onConfirmClickListener: ((() -> Unit) -> Unit)? = null
     internal var beforeConfirm: () -> Boolean = { true }
 
     internal fun showDeferLabel() {
@@ -79,11 +79,9 @@ class ActionButtonsComponent(
     fun setBillInfo(billInfoModel: BillInfoModel) {
         if (!::billInfoModel.isInitialized || this.billInfoModel.id != billInfoModel.id) {
             originalAccounts = billInfoModel.accountNameFrom to billInfoModel.accountNameTo
+            initialCateName = billInfoModel.cateName
         }
         this.billInfoModel = billInfoModel
-        if (this.initialCateName.isEmpty()) {
-            this.initialCateName = billInfoModel.cateName
-        }
         refresh()
     }
 
@@ -125,7 +123,7 @@ class ActionButtonsComponent(
      *
      * @param listener 确认点击回调
      */
-    fun setOnConfirmClickListener(listener: () -> Unit) {
+    fun setOnConfirmClickListener(listener: (() -> Unit) -> Unit) {
         onConfirmClickListener = listener
     }
 
@@ -144,13 +142,15 @@ class ActionButtonsComponent(
     // 只有点过保存后弹出的账户选择器才会继续这次保存。
     internal fun confirm() {
         if (!beforeConfirm()) return
-        if (binding.checkboxRememberCategory.isChecked &&
-            initialCateName != billInfoModel.cateName && !billInfoModel.needReCategory()
-        ) {
-            rememberCategoryAuto()
+        val bill = billInfoModel.copy()
+        val category = binding.checkboxRememberCategory.isChecked &&
+            initialCateName != bill.cateName && !bill.needReCategory()
+        val assets = binding.checkboxRememberAsset.isChecked
+        val original = originalAccounts
+        onConfirmClickListener?.invoke {
+            if (assets) rememberAssetMap(bill, original)
+            if (category) rememberCategoryAuto(bill)
         }
-        if (binding.checkboxRememberAsset.isChecked) rememberAssetMap()
-        onConfirmClickListener?.invoke()
     }
 
     /**
@@ -160,8 +160,7 @@ class ActionButtonsComponent(
      * 与当前 accountNameFrom/To 比较：不同则说明发生了映射或用户修改，
      * 尝试更新映射表；mapName 已一致时自动跳过，不会重复写入。
      */
-    private fun rememberAssetMap() {
-        if (!::billInfoModel.isInitialized) return
+    private fun rememberAssetMap(billInfoModel: BillInfoModel, originalAccounts: Pair<String, String>?) {
 
         // 构建 (原始名, 当前资产名) 对，raw == current 说明无需映射，直接过滤
         val pairs: List<Pair<String, String>> = when (billInfoModel.type) {
@@ -215,9 +214,11 @@ class ActionButtonsComponent(
      * - 两者都为空则不保存
      * - 去重逻辑在服务端执行：同键规则将被替换
      */
-    private fun rememberCategoryAuto() {
-        val shopItem = sanitizeForRule(billInfoModel.shopItem.trim())
-        val shopName = sanitizeForRule(billInfoModel.shopName.trim())
+    private fun rememberCategoryAuto(billInfoModel: BillInfoModel) {
+        // Saving may complete after the editor has released its binding.
+        val app = net.ankio.auto.autoApp
+        val shopItem = org.ezbook.server.tools.categoryMemoryKey(billInfoModel.shopItem)
+        val shopName = org.ezbook.server.tools.categoryMemoryKey(billInfoModel.shopName)
         if (shopItem.isEmpty() && shopName.isEmpty()) return
 
         // 构建待保存的规则模型（自动生成）
@@ -229,6 +230,15 @@ class ActionButtonsComponent(
 
         // 生成 element 列表（与编辑组件保持同一结构）
         val elements = mutableListOf<MutableMap<String, Any>>()
+        val typeCondition = "type === '${billInfoModel.type.name}'"
+        val label = when (billInfoModel.type) {
+            BillType.Expend -> app.getString(net.ankio.auto.R.string.type_for_pay)
+            BillType.Income -> app.getString(net.ankio.auto.R.string.type_for_income)
+            BillType.Transfer -> app.getString(net.ankio.auto.R.string.float_transfer)
+            else -> billInfoModel.type.name
+        }
+        elements.add(mutableMapOf("type" to "type", "js" to typeCondition,
+            "text" to app.getString(net.ankio.auto.R.string.type_pay, label)))
         if (shopName.isNotEmpty()) {
             elements.add(
                 mutableMapOf(
@@ -272,17 +282,18 @@ class ActionButtonsComponent(
                 append("shopItem.indexOf(\"${escapeForJs(shopItem)}\")!==-1")
             }
         }
-        model.js =
-            "if(${cond}){ return { book:'${billInfoModel.bookName}',category:'${billInfoModel.cateName}'} }"
+        val gson = Gson()
+        val result = gson.toJson(mapOf("book" to billInfoModel.bookName, "category" to billInfoModel.cateName))
+        model.js = "if($typeCondition && $cond){ return $result }"
 
         // 直接保存，由服务端去重
         App.launchIO {
             try {
-                CategoryRuleAPI.put(model)
+                if (CategoryRuleAPI.put(model) <= 0L) return@launchIO
                 Logger.i("已自动记住分类: ${billInfoModel.cateName}")
                 // 成功提示
                 ToastUtils.info(
-                    context.getString(
+                    app.getString(
                         net.ankio.auto.R.string.remember_category_success,
                         billInfoModel.cateName
                     )
@@ -293,29 +304,6 @@ class ActionButtonsComponent(
         }
     }
 
-    /**
-     * 清洗用于分类规则的名称，剔除所有数字、金额和变化标识，
-     * 只保留稳定的文本特征用于分类匹配。
-     */
-    private fun sanitizeForRule(inputRaw: String): String {
-        if (inputRaw.isEmpty()) return inputRaw
-        return inputRaw
-            // 清理金额格式（含货币符号和单位）：¥100.00元、$5.5、100元 等
-            .replace(Regex("[¥$€£￥]?\\d+\\.?\\d*\\s?[元円]?"), "")
-            // 清理所有剩余数字
-            .replace(Regex("\\d+"), "")
-            // 清理纯字母长串（订单号残余）
-            .replace(Regex("[A-Za-z]{6,}"), "")
-            // 清理多余空白和标点残留
-            .replace(Regex("[\\s\\-_/]+"), " ")
-            .trim()
-    }
-
-    /**
-     * 转义 JS 字符串中的特殊字符
-     */
-    private fun escapeForJs(input: String): String {
-        return input.replace("\\", "\\\\").replace("\"", "\\\"")
-    }
+    private fun escapeForJs(input: String): String = Gson().toJson(input).drop(1).dropLast(1)
 
 }

@@ -91,14 +91,19 @@ class BookCardComponent(binding: CardBookBinding) :
         } else {
             View.GONE
         }
-        binding.tvAppName.text = adapter.name
-        binding.tvPackageName.text = if (!adapter.isLocalApp() && adapter is EzBookkeepingAdapter) {
+        val name = adapter.name
+        if (binding.tvAppName.text.toString() != name) binding.tvAppName.text = name
+        val subtitle = if (!adapter.isLocalApp() && adapter is EzBookkeepingAdapter) {
             PrefManager.ezBookkeepingUrl.ifBlank { binding.root.context.getString(R.string.ezb_no_server) }
         } else adapter.pkg
+        if (binding.tvPackageName.text.toString() != subtitle) binding.tvPackageName.text = subtitle
+        val res = adapter.iconRes()
+        if (!adapter.isLocalApp() && res != 0 && binding.ivAppIcon.tag == res) return
+        binding.ivAppIcon.tag = if (adapter.isLocalApp()) null else res
         val appIcon = if (adapter.isLocalApp()) AppUtils.get(adapter.pkg)?.icon else null
         when {
             appIcon != null -> binding.ivAppIcon.setImageDrawable(appIcon)
-            adapter.iconRes() != 0 -> binding.ivAppIcon.setImageResource(adapter.iconRes())
+            res != 0 -> binding.ivAppIcon.setImageResource(res)
             else -> binding.ivAppIcon.setImageResource(R.mipmap.ic_launcher)
         }
     }

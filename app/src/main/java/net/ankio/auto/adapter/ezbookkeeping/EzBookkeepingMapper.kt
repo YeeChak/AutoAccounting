@@ -25,6 +25,30 @@ object EzBookkeepingMapper {
     private fun String.key() = trim().lowercase(Locale.ROOT)
     private val otherNames = setOf("其他", "其它", "other")
 
+    // Metadata sync replaces these lists. Retain only the latest index and keep ambiguous names ambiguous.
+    private class Accounts(val source: List<EzCachedAccount>) {
+        val names = source.map { it.displayName }
+        val display = source.groupBy { it.displayName.key() }
+        val aliases = source.flatMap { account ->
+            listOfNotNull(account.rawName.key(), account.parentName?.let { "$it - ${account.rawName}".key() })
+                .distinct().map { it to account }
+        }.groupBy({ it.first }, { it.second })
+    }
+
+    private class Categories(val source: EzMetadataSnapshot) {
+        val types = source.categories.groupBy { it.type }
+        val labels = source.categories.groupBy { it.type to "${it.parentName} - ${it.name}".key() }
+        val parents = source.categories.groupBy { it.type to it.parentName.key() }
+        val tags = source.tags.groupBy { it.name.key() }
+    }
+
+    @Volatile private var accountIndex: Accounts? = null
+    @Volatile private var categoryIndex: Categories? = null
+    private fun index(accounts: List<EzCachedAccount>) =
+        accountIndex?.takeIf { it.source === accounts } ?: Accounts(accounts).also { accountIndex = it }
+    private fun index(snapshot: EzMetadataSnapshot) =
+        categoryIndex?.takeIf { it.source === snapshot } ?: Categories(snapshot).also { categoryIndex = it }
+
     fun flattenAccounts(accounts: List<EzAccount>): List<EzCachedAccount> {
         fun EzAccount.cached(parent: String?) =
             EzCachedAccount(id, name.trim(), parent, name.trim(), currency, category, displayOrder)
@@ -185,7 +209,7 @@ object EzBookkeepingMapper {
         }
         val timeMillis = bill.time.takeIf { it > 0 } ?: System.currentTimeMillis()
         val seconds = (timeMillis / 1_000).coerceAtLeast(1)
-        val tags = snapshot.tags.groupBy { it.name.key() }
+        val tags = index(snapshot).tags
         return EzTransactionCreateRequest(
             type = transactionType,
             categoryId = category.id,
@@ -209,7 +233,7 @@ object EzBookkeepingMapper {
         if (!bill.fee.isFinite() || bill.id <= 0) {
             throw EzBookkeepingException.MappingError("请先保存账单并检查转账手续费。")
         }
-        val expenses = snapshot.categories.filter { it.type == CAT_TYPE_EXPENSE }
+        val expenses = index(snapshot).types[CAT_TYPE_EXPENSE].orEmpty()
         val withdrawal = "提现" in bill.shopItem || "提现" in bill.shopName || "提现" in bill.remark
         val names = if (withdrawal) listOf("提现手续费", "withdrawal fee") else emptyList()
         val category = (names + listOf("手续费", "转账手续费", "银行手续费", "手续费及佣金", "transfer fee", "bank fees", "fees", "fee"))
@@ -266,7 +290,7 @@ object EzBookkeepingMapper {
     private fun resolveBillAccount(name: String, accounts: List<EzCachedAccount>): EzCachedAccount? {
         if (name.isBlank()) return null
         resolveAccount(name, accounts)?.let { return it }
-        val matched = org.ezbook.server.tools.AccountClues.match(name, accounts.map { it.displayName })
+        val matched = org.ezbook.server.tools.AccountClues.match(name, index(accounts).names)
             ?: return null
         return accounts.singleOrNull { it.displayName == matched }
     }
@@ -274,19 +298,18 @@ object EzBookkeepingMapper {
     private fun resolveAccount(name: String, accounts: List<EzCachedAccount>): EzCachedAccount? {
         if (name.isBlank()) return null
         val key = name.key()
-        return accounts.singleOrNull { it.displayName.key() == key }
-            ?: accounts.singleOrNull { it.rawName.key() == key || it.parentName?.let { parent ->
-                "$parent - ${it.rawName}".key() == key
-            } == true }
+        val lookup = index(accounts)
+        return lookup.display[key]?.singleOrNull() ?: lookup.aliases[key]?.singleOrNull()
     }
 
     private fun resolveCategory(
         bill: BillInfoModel, snapshot: EzMetadataSnapshot, type: Int, config: EzBookkeepingConfig,
     ): Pair<EzCachedCategory, Boolean> {
-        val options = snapshot.categories.filter { it.type == type }
+        val lookup = index(snapshot)
+        val options = lookup.types[type].orEmpty()
         val (parent, child) = bill.categoryPair()
-        val primary = options.filter { it.parentName.key() == parent.key() }
-        val exact = options.singleOrNull { "${it.parentName} - ${it.name}".key() == bill.cateName.key() }
+        val primary = lookup.parents[type to parent.key()].orEmpty()
+        val exact = lookup.labels[type to bill.cateName.key()]?.singleOrNull()
             ?: primary.singleOrNull { it.name.key() == child.key() }
         if (exact != null) return exact to false
         if (child.isBlank()) options.singleOrNull { it.name.key() == parent.key() }?.let { return it to false }

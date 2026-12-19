@@ -33,6 +33,7 @@ import java.net.ServerSocket
 
 
 class Server(private val context: Application) {
+    private lateinit var analysis: org.ezbook.server.tools.BillService
 
     private val port = PORT
 
@@ -47,11 +48,13 @@ class Server(private val context: Application) {
      * 启动服务
      */
     fun startServer() {
+        analysis = org.ezbook.server.tools.BillService()
         server = embeddedServer(Netty, port = port) {
-            module(context)
+            module(context, analysis)
         }
         server.start()
         application = context
+        activeAnalysis = analysis
     }
 
     fun restartServer() {
@@ -60,6 +63,7 @@ class Server(private val context: Application) {
     }
 
     fun stopServer() {
+        if (activeAnalysis === analysis) activeAnalysis = null
         server.stop(0, 0)
     }
 
@@ -69,6 +73,11 @@ class Server(private val context: Application) {
          * 固定服务端口，供外部引用，保持单一来源。
          */
         const val PORT: Int = 52045
+
+        // Shared by the route and in-process callers, including its duplicate guards.
+        @Volatile
+        var activeAnalysis: org.ezbook.server.tools.BillService? = null
+            private set
 
         var versionName = "1.0.0"
         var versionCode = 1

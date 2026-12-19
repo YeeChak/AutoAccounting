@@ -25,8 +25,7 @@ import io.ktor.routing.route
 import org.ezbook.server.db.Db
 import org.ezbook.server.db.model.CategoryRuleModel
 import org.ezbook.server.models.ResultModel
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.google.gson.JsonParser
 
 /**
  * 分类规则管理路由配置
@@ -67,14 +66,14 @@ fun Route.categoryRuleRoutes() {
             // 3) 两者都为空则不保存
             // 4) 若存在相同键的自动规则，则覆盖更新（使用其 id）
             if (model.creator == "system") {
-                val (shopItemKey, shopNameKey) = extractShopKeys(model.element)
-                if (shopItemKey.isEmpty() && shopNameKey.isEmpty()) {
+                val key = categoryRuleKey(model.element)
+                if (key == null) {
                     call.respond(ResultModel.ok(0L))
                     return@post
                 }
                 val autoRules = Db.get().categoryRuleDao().loadByCreator(model.creator)
                 val existed =
-                    autoRules.firstOrNull { sameShopKeys(it.element, shopItemKey, shopNameKey) }
+                    autoRules.firstOrNull { categoryRuleKey(it.element) == key }
                 if (existed != null) {
                     model.id = existed.id
                 }
@@ -106,35 +105,19 @@ fun Route.categoryRuleRoutes() {
     }
 }
 
-/**
- * 从 element JSON 提取 shopItem/shopName 的 content 值
- */
-private fun extractShopKeys(elementJson: String): Pair<String, String> {
-    return try {
-        val listType = object : TypeToken<MutableList<HashMap<String, Any>>>() {}.type
-        val list: MutableList<HashMap<String, Any>> =
-            Gson().fromJson(elementJson, listType) ?: mutableListOf()
-        if (list.isNotEmpty()) list.removeAt(list.lastIndex)
-        var item = ""
-        var name = ""
-        for (m in list) {
-            val type = m["type"]?.toString() ?: continue
-            val content = m["content"]?.toString() ?: ""
-            if (type == "shopItem") item = content
-            if (type == "shopName") name = content
+/** Partial matches must not overwrite a more specific merchant or a different transaction type. */
+fun categoryRuleKey(elementJson: String): Triple<String, String, String>? = runCatching {
+    val elements = JsonParser.parseString(elementJson).asJsonArray
+    var shop = ""
+    var item = ""
+    var type = ""
+    for (element in elements) {
+        val obj = element.asJsonObject
+        when (obj.get("type")?.asString) {
+            "shopName" -> shop = obj.get("content").asString
+            "shopItem" -> item = obj.get("content").asString
+            "type" -> type = obj.get("js").asString
         }
-        item to name
-    } catch (e: Exception) {
-        "" to ""
     }
-}
-
-/**
- * 判断 element 是否与指定 shopItem/shopName 键相同
- */
-private fun sameShopKeys(elementJson: String, shopItem: String, shopName: String): Boolean {
-    val (item, name) = extractShopKeys(elementJson)
-    val itemOk = if (shopItem.isEmpty()) true else (item == shopItem)
-    val nameOk = if (shopName.isEmpty()) true else (name == shopName)
-    return itemOk && nameOk
-} 
+    if (shop.isBlank() && item.isBlank()) null else Triple(shop, item, type)
+}.getOrNull()

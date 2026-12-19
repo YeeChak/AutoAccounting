@@ -191,6 +191,7 @@ object EzBookkeepingSyncManager {
                     val config = config()
                     ensureActiveConfig(config)
                     val items = client.listTransactions(config).take(50)
+                EzRetryQueue.serverReached()
                     val categories = EzBookkeepingMetadataStore.load(config)?.categories.orEmpty()
                     val bills = EzBookkeepingMapper.toBookBills(items, categories)
                     ensureActiveConfig(config)

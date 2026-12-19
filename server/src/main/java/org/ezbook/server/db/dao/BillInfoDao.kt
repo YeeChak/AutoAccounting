@@ -19,6 +19,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Transaction
+import org.ezbook.server.tools.roundAmount
 import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BillInfoModel
@@ -35,6 +37,16 @@ import org.ezbook.server.db.model.stat.HeatmapStatsModel
 interface BillInfoDao {
     @Insert
     suspend fun insert(billInfo: BillInfoModel): Long
+
+    @Update
+    suspend fun updateExisting(bill: BillInfoModel): Int
+
+    @Transaction
+    suspend fun saveEdited(input: BillInfoModel): Long {
+        val bill = input.copy(money = input.money.roundAmount(), fee = input.fee.roundAmount())
+        if (bill.id > 0 && updateExisting(bill) == 1) return bill.id
+        return insert(bill)
+    }
 
     @Query("SELECT * FROM BillInfoModel WHERE money = :money AND time >= :startTime AND time <= :endTime AND groupId = -1 AND type=:type ORDER BY time ASC")
     suspend fun query(

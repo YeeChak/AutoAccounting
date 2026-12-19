@@ -69,6 +69,9 @@ object AssetsAPI {
     suspend fun getByName(name: String): AssetsModel? = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
+            if (net.ankio.auto.constant.WorkMode.isOcrOrLSPatch()) {
+                return@runCatchingExceptCancel org.ezbook.server.db.Db.localAsset(net.ankio.auto.autoApp, name)
+            }
             val resp =
                 LocalNetwork.get<AssetsModel>("assets/get?name=${Uri.encode(name)}").getOrThrow()
             resp.data

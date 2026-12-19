@@ -32,6 +32,8 @@ import org.ezbook.server.tools.runCatchingExceptCancel
 
 class BillTool {
 
+    private companion object { val gson = Gson() }
+
     /**
      * 获取账单识别提示词
      * 优先使用用户自定义的提示词，如果为空则使用默认值
@@ -55,13 +57,9 @@ class BillTool {
     ): Result<BillInfoModel?> {
         val prompt = withTransferFeeConvention(getPrompt()) +
             "\n账户仅提取本次交易明确可见的实际资金来源和去向，保留银行名称和卡尾号。微信支付、支付宝支付仅表示渠道，不能据此推断零钱、余额或某张卡。看不到扣款账户时留空。"
-        val categories = Db.get().categoryDao().all()
-        val expendCategoryNames = categories
-            .filter { it.type.name.startsWith(BillType.Expend.name) }
-            .joinToString(",") { it.name.toString() }
-        val incomeCategoryNames = categories
-            .filter { it.type.name.startsWith(BillType.Income.name) }
-            .joinToString(",") { it.name.toString() }
+        val categories = Db.get().categoryDao().promptNames()
+        val expendCategoryNames = promptLabels(categories, BillType.Expend)
+        val incomeCategoryNames = promptLabels(categories, BillType.Income)
         val rawDataBlock = if (image.isNotBlank()) {
             if (data.isNotBlank()) "OCR 辅助文本：\n  ```\n  $data\n  ```"
             else "见下方图片，请直接识别图片中的账单信息。"
@@ -99,7 +97,7 @@ $rawDataBlock
                 if (timeText.isNotBlank()) kotlin.runCatching { DateUtils.toEpochMillis(timeText) }
                     .getOrElse { now } else now
 
-            val billInfoModel = Gson().fromJson(bill, BillInfoModel::class.java)
+            val billInfoModel = gson.fromJson(json, BillInfoModel::class.java)
             if (ts > 0) billInfoModel.time = ts
             if (billInfoModel.money < 0) billInfoModel.money = -billInfoModel.money
             if (billInfoModel.money == 0.0) return@runCatchingExceptCancel null
@@ -109,3 +107,7 @@ $rawDataBlock
         }
     }
 }
+
+fun promptLabels(categories: List<org.ezbook.server.db.dao.PromptCategory>, type: BillType): String =
+    categories.asSequence().filter { it.type.name.startsWith(type.name) }
+        .map { it.name.trim() }.filter { it.isNotEmpty() }.distinct().joinToString(",")

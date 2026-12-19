@@ -32,7 +32,7 @@ import org.ezbook.server.log.ServerLog
 import org.ezbook.server.tools.SettingUtils
 import kotlin.coroutines.cancellation.CancellationException
 
-fun Application.module(context: Context) {
+fun Application.module(context: Context, analysis: BillService = BillService()) {
     install(StatusPages) {
         exception<Throwable> { cause ->
             // CancellationException 是协程正常的取消信号（如客户端断开连接），
@@ -50,7 +50,6 @@ fun Application.module(context: Context) {
     }
 
     intercept(ApplicationCallPipeline.Setup) {
-        if (SettingUtils.debugMode()) return@intercept
         val remoteIp = call.request.local.remoteHost  // 客户端 IP
         val allowedIps = listOf(
             // IPv4 本地地址
@@ -61,7 +60,7 @@ fun Application.module(context: Context) {
             "0:0:0:0:0:0:0:1" // IPv6 localhost 完整格式
         )
 
-        if (remoteIp !in allowedIps) {
+        if (remoteIp !in allowedIps && !SettingUtils.debugMode()) {
             call.respond(
                 HttpStatusCode.Forbidden,
                 ResultModel.error(403, "Access denied from $remoteIp")
@@ -87,7 +86,7 @@ fun Application.module(context: Context) {
         settingRoutes()
 
         // JavaScript 路由
-        jsRoutes(context, BillService())
+        jsRoutes(context, analysis)
 
         // 数据路由
         dataRoutes()

@@ -71,6 +71,12 @@ object CategoryAPI {
     ): CategoryModel? = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
+            if (name.isEmpty()) return@runCatchingExceptCancel null
+            if (net.ankio.auto.constant.WorkMode.isOcrOrLSPatch()) {
+                return@runCatchingExceptCancel org.ezbook.server.db.Db.localCategory(
+                    net.ankio.auto.autoApp, name, bookID, type
+                )
+            }
             val resp =
                 LocalNetwork.get<CategoryModel>("category/get?name=${Uri.encode(name)}&book=$bookID&type=$type")
                     .getOrThrow()

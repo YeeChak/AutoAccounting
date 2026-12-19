@@ -235,7 +235,7 @@ class BillService(
                     )
                 }
             }
-            ServerLog.d("Parsed bill: type=${billInfo.type}, money=${billInfo.money}, shop=${billInfo.shopName}")
+            ServerLog.d("Parsed bill: type=${billInfo.type}")
             if (billInfo.type == BillType.Transfer && billInfo.fee > 0) {
                 billInfo.fee = normalizeWithdrawalFee(analysisParams.data, billInfo.fee)
             }
@@ -401,7 +401,6 @@ class BillService(
         data: String,
         dataType: DataType
     ): RuleMatchResult {
-        ServerLog.d("Rule analysis: data=${data.take(100)}...")
         //为了避免部分用户的错误规则影响自动记账整体规则的可用性，拆分成2部分处理
         // 优先使用用户规则，随后使用系统规则兜底
         for (creator in arrayOf("user", "system")) {
@@ -487,9 +486,8 @@ class BillService(
         app: String,
         dataType: DataType
     ): BillInfoModel? {
-        ServerLog.d("Parse result: ${result.take(80)}...")
         val json =
-            runCatchingExceptCancel { Gson().fromJson(result, JsonObject::class.java) }.getOrNull()
+            runCatchingExceptCancel { gson.fromJson(result, JsonObject::class.java) }.getOrNull()
                 ?: run {
                     ServerLog.d("JSON parse failed, return null")
                     return null
@@ -588,7 +586,7 @@ class BillService(
 
         val js = ruleGenerator.category()
         val categoryJson = runCatchingExceptCancel {
-            Gson().fromJson(
+            gson.fromJson(
                 executeJs(js, win.toString()),
                 JsonObject::class.java
             )
@@ -632,28 +630,6 @@ class BillService(
     }
 
     /**
-     * 清洗用于“自定义分类规则匹配”的商户元数据。
-     *
-     * 设计目标：
-     * 1) 移除金额噪声（货币符号、金额单位）以提高规则稳定性
-     * 2) 保留业务数字特征（如 12306、iPhone15），避免过度清洗导致误伤
-     * 3) 与客户端自动记住分类的清洗逻辑保持一致
-     */
-    private fun sanitizeCategoryMetaForRule(inputRaw: String): String {
-        if (inputRaw.isEmpty()) return inputRaw
-        return inputRaw
-            // 清理金额格式：¥100.00 / $5.5
-            .replace(Regex("[¥$€£￥]\\s*\\d+(?:\\.\\d+)?"), "")
-            // 清理带金额单位的片段：100元 / 88.8块 / 30円
-            .replace(Regex("\\d+(?:\\.\\d+)?\\s*[元円块]"), "")
-            // 清理纯字母长串（订单号残余）
-            .replace(Regex("[A-Za-z]{6,}"), "")
-            // 清理多余空白和标点残留
-            .replace(Regex("[\\s\\-_/]+"), " ")
-            .trim()
-    }
-
-    /**
      * 格式化规则名称 - 添加数据类型前缀
      * @param rawRuleName 原始规则名称
      * @param dataType 数据类型
@@ -689,6 +665,7 @@ class BillService(
     // endregion
 
     companion object {
+        private val gson = Gson()
         private val hash = MD5HashTable(300_000)
         private val recentOcr = MD5HashTable(10_000) { System.nanoTime() / 1_000_000L }
 

@@ -55,11 +55,28 @@ object Db {
         if (!this::db.isInitialized) init(context)
     }
 
-    suspend fun <T> withLocalBills(context: Context, block: suspend (org.ezbook.server.db.dao.BillInfoDao) -> T): T =
+    suspend fun syncSettings(context: Context, values: Map<String, String>) = dbMutex.withLock {
+        ensureInitialized(context)
+        if (values.size == 1) {
+            val item = values.entries.first()
+            db.settingDao().set(item.key, item.value)
+        } else if (values.isNotEmpty()) db.settingDao().applyChanges(values)
+    }
+
+    private suspend fun <T> withLocalDatabase(context: Context, block: suspend (AppDatabase) -> T): T =
         dbMutex.withLock {
             ensureInitialized(context)
-            block(db.billInfoDao())
+            block(db)
         }
+
+    suspend fun <T> withLocalBills(context: Context, block: suspend (org.ezbook.server.db.dao.BillInfoDao) -> T): T =
+        withLocalDatabase(context) { block(it.billInfoDao()) }
+
+    suspend fun localAsset(context: Context, name: String) =
+        withLocalDatabase(context) { it.assetsDao().query(name) }
+
+    suspend fun localCategory(context: Context, name: String, book: String, type: String) =
+        withLocalDatabase(context) { it.categoryDao().getByName(book.ifEmpty { null }, type.ifEmpty { null }, name) }
 
     /**
      * 初始化数据库

@@ -18,6 +18,10 @@ package net.ankio.auto.http.api
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.ankio.auto.http.LocalNetwork
+import net.ankio.auto.autoApp
+import net.ankio.auto.constant.WorkMode
+import org.ezbook.server.Server
+import org.ezbook.server.server.analysisParams
 import net.ankio.auto.storage.Logger
 import org.ezbook.server.constant.DataType
 import org.ezbook.server.models.BillResultModel
@@ -41,6 +45,13 @@ object JsAPI {
     ): ResultModel<BillResultModel> = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
+            // Choose once, before any write. A failed call must never be resubmitted over HTTP.
+            val local = Server.activeAnalysis
+            if (local != null && WorkMode.isOcrOrLSPatch() && !fromAppData) {
+                return@runCatchingExceptCancel local.analyze(
+                    analysisParams(appPackage, type.name, false, data, manual, localOnly), autoApp
+                )
+            }
             LocalNetwork.post<BillResultModel>(
                 "js/analysis?type=${type.name}&app=$appPackage&fromAppData=$fromAppData&manual=$manual&localOnly=$localOnly",
                 data
