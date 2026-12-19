@@ -17,6 +17,9 @@ package net.ankio.auto.ui.fragment
 
 import android.os.Bundle
 import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.viewpager2.adapter.FragmentStateAdapter
@@ -46,6 +49,12 @@ class RuleManageFragment : BaseFragment<FragmentRuleManageBinding>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.topAppBar.setNavigationOnClickListener { findNavController().popBackStack() }
+        ViewCompat.setOnApplyWindowInsetsListener(binding.viewPager) { pager, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
+            pager.updatePadding(left = safe.left, right = safe.right, bottom = safe.bottom)
+            insets
+        }
         initializeRuleTabs()
     }
 

@@ -31,13 +31,21 @@ import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
 import net.ankio.auto.ui.utils.ToastUtils
 import org.ezbook.server.db.model.RuleModel
 
+internal fun RuleModel.sameRuleAs(other: RuleModel): Boolean =
+    id == other.id && updateAt == other.updateAt && enabled == other.enabled &&
+        autoRecord == other.autoRecord && app == other.app && type == other.type &&
+        name == other.name && systemRuleName == other.systemRuleName &&
+        creator == other.creator && struct == other.struct && js == other.js
+
 /**
  * 数据规则适配器
  * @param fragment 宿主Fragment，用于显示对话框和导航
  */
 class DataRuleAdapter(
     private val fragment: Fragment
-) : BaseAdapter<AdapterDataRuleBinding, RuleModel>(R.layout.adapter_data_rule) {
+) : BaseAdapter<AdapterDataRuleBinding, RuleModel>(
+    R.layout.adapter_data_rule, RuleModel::sameRuleAs
+) {
     override fun onInitViewHolder(holder: BaseViewHolder<AdapterDataRuleBinding, RuleModel>) {
         val binding = holder.binding
 

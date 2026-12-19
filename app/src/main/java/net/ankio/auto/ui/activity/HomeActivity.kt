@@ -22,17 +22,16 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import androidx.core.view.children
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
-import androidx.navigation.fragment.FragmentNavigator
 import androidx.recyclerview.widget.RecyclerView
 import androidx.activity.viewModels
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.NavHostFragment
-import androidx.navigation.ui.setupWithNavController
 import kotlinx.coroutines.launch
 import net.ankio.auto.App
 import net.ankio.auto.R
@@ -40,6 +39,8 @@ import net.ankio.auto.databinding.ActivityMainBinding
 import net.ankio.auto.storage.backup.BackupManager
 import net.ankio.auto.ui.api.BaseActivity
 import net.ankio.auto.ui.api.BaseSheetDialog
+import net.ankio.auto.ui.components.dock.DockHost
+import net.ankio.auto.ui.components.dock.DockNavigation
 import net.ankio.auto.ui.dialog.UpdateDialog
 import net.ankio.auto.ui.vm.HomeActivityVm
 import net.ankio.auto.update.AppUpdateHelper
@@ -50,7 +51,6 @@ class HomeActivity : BaseActivity() {
     private val vm: HomeActivityVm by viewModels()
     internal val rowPool = RecyclerView.RecycledViewPool()
     private var showBar = true
-    private var tabs = emptySet<String>()
 
     private val binding: ActivityMainBinding by lazy {
         ActivityMainBinding.inflate(layoutInflater)
@@ -90,55 +90,58 @@ class HomeActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
         setupUpdateListeners()
-        val navHostFragment = supportFragmentManager
-            .findFragmentById(R.id.nav_host_fragment) as NavHostFragment?
-            ?: throw IllegalStateException("NavHostFragment not found")
-        val navController = navHostFragment.navController
         val bar = binding.bottomNavigation
-        val pages = navHostFragment.childFragmentManager
-        tabs = bar.menu.children.map { item ->
-            (navController.graph.findNode(item.itemId) as FragmentNavigator.Destination).className
-        }.toSet()
+        val tray = binding.dockTray
+        val bottomGap = tray.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(tray) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
+            view.updatePadding(left = safe.left, right = safe.right, bottom = bottomGap + safe.bottom)
+            insets
+        }
 
-        // Only top-level pages reserve space for the bar. Detail pages lay out at their
-        // final height immediately, even while the previous page is still fading out.
+        // Scroll behind the glass, but let the last row stop above it.
         fun insetTab(fragment: Fragment, view: View) {
-            if (fragment.javaClass.name !in tabs) return
-            val params = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-            if (params.bottomMargin != bar.height) {
-                view.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = bar.height }
+            if ((fragment.parentFragment as? DockHost)?.isRoot(fragment) != true) return
+            val content = view.findViewById<ViewGroup>(R.id.content_view)
+            if (content != null) {
+                content.clipToPadding = false
+                if (content.paddingBottom != tray.height) content.updatePadding(bottom = tray.height)
+            } else if ((view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin != tray.height) {
+                view.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = tray.height }
             }
         }
-        bar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+        tray.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            bar.alignBackdrop(binding.dockScene, tray)
             if (bottom - top != oldBottom - oldTop) {
-                pages.fragments.forEach { page -> page.view?.let { insetTab(page, it) } }
+                supportFragmentManager.fragments.filterIsInstance<DockHost>().forEach { host ->
+                    host.childFragmentManager.fragments.forEach { page -> page.view?.let { insetTab(page, it) } }
+                }
             }
         }
-        pages.registerFragmentLifecycleCallbacks(object : FragmentManager.FragmentLifecycleCallbacks() {
+        bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            bar.alignBackdrop(binding.dockScene, tray)
+        }
+        supportFragmentManager.registerFragmentLifecycleCallbacks(object : FragmentManager.FragmentLifecycleCallbacks() {
             override fun onFragmentViewCreated(
                 fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?
             ) {
                 insetTab(f, v)
             }
-        }, false)
-
-        bar.setupWithNavController(navController)
-        bar.setOnItemReselectedListener { /* Keep scroll position and any active search. */ }
-        navController.addOnDestinationChangedListener { _, destination, _ ->
-            setBarVisible(bar.menu.findItem(destination.id) != null)
-        }
+        }, true)
+        DockNavigation(this, bar, ::setBarVisible)
     }
 
     // FragmentManager owns this animator, including cancellation during a fast pop.
     // Only move the page root. Inner pagers and dialog animations remain independent.
     internal fun pageAnimator(fragment: Fragment, enter: Boolean): Animator? {
-        if (fragment.parentFragment !is NavHostFragment || !binding.bottomNavigation.isLaidOut) {
-            return null
-        }
+        if (!binding.bottomNavigation.isLaidOut) return null
+        val host = fragment.parentFragment as? DockHost
+        if (fragment !is DockHost && host == null) return null
+        if (host != null && host.view?.isLaidOut != true && host.isRoot(fragment)) return null
         val page = fragment.view ?: return null
         val alpha = if (enter) PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f)
             else PropertyValuesHolder.ofFloat(View.ALPHA, page.alpha, 0f)
-        val isTab = fragment.javaClass.name in tabs
+        val isTab = fragment is DockHost || host?.isRoot(fragment) == true
         val motion = if (isTab) {
             ObjectAnimator.ofPropertyValuesHolder(page, alpha)
         } else {
@@ -160,7 +163,7 @@ class HomeActivity : BaseActivity() {
     private fun setBarVisible(visible: Boolean) {
         if (visible == showBar) return
         showBar = visible
-        val bar = binding.bottomNavigation
+        val bar = binding.dockTray
         bar.animate().cancel()
         if (!bar.isLaidOut) {
             bar.visibility = if (visible) View.VISIBLE else View.INVISIBLE
@@ -188,7 +191,7 @@ class HomeActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        binding.bottomNavigation.animate().cancel()
+        binding.dockTray.animate().cancel()
         super.onDestroy()
         rowPool.clear()
     }

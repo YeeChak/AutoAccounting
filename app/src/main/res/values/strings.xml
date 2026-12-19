@@ -1030,6 +1030,8 @@
 
     <!-- New 7 Main Categories -->
     <string name="setting_title_recording">Recording Settings</string>
+    <string name="setting_title_rules">Manage Rules</string>
+    <string name="setting_desc_rules">Data rules · Category rules</string>
     <string name="setting_desc_recording">Book App · Recording Mode · Bill Recognition · Category Management · Asset Management · Book Configuration</string>
 
     <string name="setting_title_interaction">Interaction Settings</string>

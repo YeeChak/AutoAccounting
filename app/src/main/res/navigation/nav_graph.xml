@@ -80,7 +80,7 @@
     <fragment
         android:id="@+id/ruleFragment"
         android:name="net.ankio.auto.ui.fragment.RuleManageFragment"
-        android:label="@string/title_rule"
+        android:label="@string/setting_title_rules"
         tools:layout="@layout/fragment_rule_manage">
 
         <action
@@ -127,6 +127,9 @@
         <action
             android:id="@+id/action_settingFragment_to_recordingPreferenceFragment"
             app:destination="@id/recordingPreferenceFragment" />
+        <action
+            android:id="@+id/action_settingFragment_to_ruleFragment"
+            app:destination="@id/ruleFragment" />
         <action
             android:id="@+id/action_settingFragment_to_interactionPreferenceFragment"
             app:destination="@id/interactionPreferenceFragment" />

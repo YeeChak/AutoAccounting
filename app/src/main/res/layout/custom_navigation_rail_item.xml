@@ -16,8 +16,8 @@
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/iconView"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="@dimen/rule_app_icon_size"
+        android:layout_height="@dimen/rule_app_icon_size"
         android:contentDescription="@null"
         tools:src="@mipmap/ic_launcher" />
 

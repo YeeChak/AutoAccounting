@@ -17,6 +17,8 @@ package net.ankio.auto.ui.fragment
 
 import android.os.Bundle
 import android.view.View
+import androidx.core.view.doOnLayout
+import androidx.core.view.updatePadding
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -84,6 +86,7 @@ class CategoryRulePageFragment :
      * @return 配置好的CategoryRuleAdapter实例
      */
     override fun onCreateAdapter(): RecyclerView.Adapter<*> {
+        binding.statusPage.fillViewport()
         val recyclerView = binding.statusPage.contentView!!
         recyclerView.layoutManager = WrapContentLinearLayoutManager(requireContext())
 
@@ -225,6 +228,28 @@ class CategoryRulePageFragment :
         setupAddButton()
         setupBatchDeleteButton()
         setupBatchToolbar()
+        positionActions()
+    }
+
+    /** Leave enough scroll range for the last edit button and the first checkbox. */
+    private fun positionActions() {
+        val list = binding.statusPage.contentView!!
+        val batch = isBatchDeleteMode
+        binding.batchToolbar.visibility = if (batch) View.VISIBLE else View.GONE
+        binding.bottomButtonGroup.visibility = if (batch) View.GONE else View.VISIBLE
+        val actions = if (batch) binding.batchToolbar else binding.bottomButtonGroup
+        actions.doOnLayout {
+            if (it.visibility != View.VISIBLE) return@doOnLayout
+            list.clipToPadding = false
+            list.updatePadding(
+                top = if (batch) it.bottom else 0,
+                bottom = if (batch) 0 else (it.parent as View).height - it.top
+            )
+        }
+    }
+
+    override fun onReturnToView() {
+        if (!isBatchDeleteMode) reloadSilently()
     }
 
     /**
@@ -279,9 +304,7 @@ class CategoryRulePageFragment :
         isBatchDeleteMode = true
         categoryRuleAdapter.isSelectionMode = true
 
-        // 显示批量操作工具栏，隐藏底部按钮
-        binding.batchToolbar.visibility = View.VISIBLE
-        binding.bottomButtonGroup.visibility = View.GONE
+        positionActions()
 
         // 禁用拖拽排序
         itemTouchHelper.attachToRecyclerView(null)
@@ -296,9 +319,7 @@ class CategoryRulePageFragment :
         isBatchDeleteMode = false
         categoryRuleAdapter.isSelectionMode = false
 
-        // 隐藏批量操作工具栏，显示底部按钮
-        binding.batchToolbar.visibility = View.GONE
-        binding.bottomButtonGroup.visibility = View.VISIBLE
+        positionActions()
 
         // 恢复拖拽排序
         val recyclerView = binding.statusPage.contentView!!

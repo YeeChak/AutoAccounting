@@ -48,10 +48,14 @@
             android:layout_margin="@dimen/padding"
             android:orientation="vertical">
 
-        <!-- 使用 CategoryComponent 的布局结构 -->
-        <include
-            android:id="@+id/categoryComponent"
-            layout="@layout/component_category_edit" />
+            <TextView
+                android:id="@+id/rulePreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="@dimen/padding"
+                android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+                android:lineSpacingExtra="3dp"
+                android:textColor="?attr/colorOnSurface" />
 
         <LinearLayout
             android:id="@+id/status_bar"
@@ -83,7 +87,8 @@
                 style="?attr/materialIconButtonFilledTonalStyle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:icon="@drawable/icon_edit"
+                    android:contentDescription="@string/edit"
+                    app:icon="@drawable/icon_edit"
 
                 tools:ignore="RelativeOverlap" />
 
@@ -94,7 +99,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
 
-                app:icon="@drawable/icon_delete" />
+                    android:contentDescription="@string/delete"
+                    app:icon="@drawable/icon_delete" />
         </LinearLayout>
 
         </LinearLayout>

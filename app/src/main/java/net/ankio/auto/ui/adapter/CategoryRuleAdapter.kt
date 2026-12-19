@@ -17,10 +17,9 @@
 package net.ankio.auto.ui.adapter
 
 import android.view.View
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
 import androidx.fragment.app.FragmentActivity
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.elevation.SurfaceColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.ankio.auto.R
@@ -30,37 +29,15 @@ import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.api.BaseViewHolder
-import net.ankio.auto.ui.api.bindAs
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
-import net.ankio.auto.ui.fragment.components.CategoryRuleEditComponent
 import net.ankio.auto.ui.theme.DynamicColors
 import org.ezbook.server.db.model.CategoryRuleModel
 
-/**
- * 分类规则适配器 - 优化版本，使用 CategoryRuleEditComponent 处理复杂的规则展示逻辑
- *
- * 设计原则（遵循Linus好品味）：
- * 1. 单一职责：适配器只负责列表管理，规则展示委托给 CategoryRuleEditComponent
- * 2. 消除重复：移除所有与 CategoryRuleEditComponent 重复的逻辑
- * 3. 类型安全：正确的生命周期管理
- * 4. 简洁实现：3层嵌套以内，逻辑清晰
- *
- * 重构要点：
- * - 移除了重复的规则展示代码，使用 CategoryRuleEditComponent 替代
- * - 使用 include 标签集成 CategoryRuleEditComponent 布局
- * - 委托规则展示逻辑给专门的组件
- * - 保持原有功能：编辑和删除操作完全兼容
- * - 遵循"Never break userspace"原则：所有原有功能都保留
- *
- * 批量删除功能：
- * - 支持批量选择模式切换
- * - 使用 Set<Long> 维护选中项，避免污染数据模型
- * - 批量模式下禁用编辑和单个删除功能
- */
+/** Keep a private row pool because the listeners belong to this adapter. */
 class CategoryRuleAdapter(
     val activity: FragmentActivity,
     val onClickEdit: (CategoryRuleModel, Int) -> Unit = { _, _ -> }
-) : BaseAdapter<AdapterRuleBinding, CategoryRuleModel>() {
+) : BaseAdapter<AdapterRuleBinding, CategoryRuleModel>(prepareFirstRows = true) {
 
     /**
      * 批量选择模式标志
@@ -166,29 +143,32 @@ class CategoryRuleAdapter(
             binding.groupCard.alpha = 1.0f
         }
 
-        // 使用 CategoryRuleEditComponent 处理规则展示
-        setupCategoryRuleEditComponent(holder, data)
-    }
-
-    /**
-     * 设置 CategoryRuleEditComponent 来展示分类规则
-     *
-     * 功能说明：
-     * 1. 创建 CategoryRuleEditComponent 实例
-     * 2. 设置为只读模式，仅展示规则内容
-     * 3. 委托所有复杂的规则展示逻辑给 CategoryRuleEditComponent
-     */
-    private fun setupCategoryRuleEditComponent(
-        holder: BaseViewHolder<AdapterRuleBinding, CategoryRuleModel>,
-        data: CategoryRuleModel
-    ) {
-        val binding = holder.binding
-        // 获取 CategoryRuleEditComponent 的绑定
-        val categoryRuleEditComponent =
-            binding.categoryComponent.bindAs<CategoryRuleEditComponent>()
-        // 设置规则模型，只读模式展示
-        categoryRuleEditComponent.setRuleModel(data, readOnly = true)
-
+        // The editor builds a view for each character. A read-only row needs one text layout.
+        with(binding.rulePreview) {
+            if (tag == data.element) return
+            val preview = CategoryRulePreview.parse(data.element)
+            val highlight = DynamicColors.Primary
+            text = if (preview == null) context.getString(R.string.unknown) else buildSpannedString {
+                append(context.getString(R.string.if_condition_true))
+                for (condition in preview.conditions) {
+                    when (condition.join) {
+                        CategoryRulePreview.Join.AND -> append(context.getString(R.string.and))
+                        CategoryRulePreview.Join.OR -> append(context.getString(R.string.or))
+                        null -> Unit
+                    }
+                    color(highlight) { append(" ").append(condition.text).append(" ") }
+                }
+                append(context.getString(R.string.condition_result_book))
+                color(highlight) { append(" ").append(preview.book) }
+                append(context.getString(R.string.condition_result_category))
+                color(highlight) { append(" ").append(preview.category) }
+                append(context.getString(R.string.condition_result_remark))
+                color(highlight) {
+                    append(" ").append(preview.remark.ifEmpty { context.getString(R.string.remark_empty) })
+                }
+            }
+            tag = data.element
+        }
     }
 
     override fun areItemsSame(oldItem: CategoryRuleModel, newItem: CategoryRuleModel): Boolean {

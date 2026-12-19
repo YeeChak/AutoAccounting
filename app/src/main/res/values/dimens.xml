@@ -34,6 +34,7 @@
     <dimen name="radius">24dp</dimen>
     <dimen name="radius_small">10dp</dimen>
     <dimen name="icon_size">30dp</dimen>
+    <dimen name="rule_app_icon_size">32dp</dimen>
     <dimen name="float_icon_size">25dp</dimen>
     <dimen name="font_size_normal">12sp</dimen>
     <dimen name="icon_text_spacing">8dp</dimen>

@@ -46,6 +46,7 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        binding.proGradientBackground.playOnce = true
 
         binding.topAppBar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
@@ -75,8 +76,8 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
      */
     private fun setupNavigationClickListeners() {
         val navigationMap = mapOf(
-            // 新的6大分类（外观设置已合并到系统设置）
             binding.settingRecording to R.id.action_settingFragment_to_recordingPreferenceFragment,
+            binding.settingRules to R.id.action_settingFragment_to_ruleFragment,
             binding.settingInteraction to R.id.action_settingFragment_to_interactionPreferenceFragment,
             binding.settingAiAssistant to R.id.action_settingFragment_to_aiAssistantPreferenceFragment,
             binding.settingDataManagement to R.id.action_settingFragment_to_dataManagementPreferenceFragment,

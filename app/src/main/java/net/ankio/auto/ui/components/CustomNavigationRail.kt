@@ -14,7 +14,6 @@ import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.view.setPadding
 import net.ankio.auto.R
 import net.ankio.auto.ui.models.RailMenuItem
-import androidx.core.view.isEmpty
 import net.ankio.auto.ui.theme.DynamicColors
 
 class CustomNavigationRail @JvmOverloads constructor(
@@ -23,7 +22,6 @@ class CustomNavigationRail @JvmOverloads constructor(
 
     private val scrollView = ScrollView(context)
     private val internalLayout = LinearLayout(context)
-    private val menuItems = mutableListOf<RailMenuItem>()
     private var onItemSelectedListener: ((RailMenuItem) -> Unit)? = null
     private var selectedView: View? = null
 
@@ -38,7 +36,6 @@ class CustomNavigationRail @JvmOverloads constructor(
     }
 
     fun clear() {
-        menuItems.clear()                 // 清空数据
         internalLayout.removeAllViews()    // 清空所有 item 视图
         selectedView = null                // 清空选中项
     }
@@ -87,7 +84,6 @@ class CustomNavigationRail @JvmOverloads constructor(
             onItemSelectedListener?.invoke(item)
         }
 
-        menuItems.add(item)
         internalLayout.addView(view)
     }
 
@@ -96,11 +92,8 @@ class CustomNavigationRail @JvmOverloads constructor(
     }
 
 
-    fun performFirstItem(): Boolean {
-        if (menuItems.isEmpty() || internalLayout.isEmpty()) return false
-        internalLayout.getChildAt(0)?.performClick()
-        return true
-    }
+    fun selectItem(index: Int): Boolean =
+        internalLayout.getChildAt(index)?.callOnClick() == true
 
     private fun dp(px: Int): Int = (px * resources.displayMetrics.density).toInt()
 }

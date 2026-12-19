@@ -77,6 +77,7 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
     }
 
     override fun onCreateAdapter(): RecyclerView.Adapter<*> {
+        binding.statusPage.fillViewport()
         val recyclerView = binding.statusPage.contentView!!
         recyclerView.layoutManager = WrapContentLinearLayoutManager(requireContext())
         recyclerView.itemAnimator = null

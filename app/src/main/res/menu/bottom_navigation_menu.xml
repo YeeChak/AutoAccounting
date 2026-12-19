@@ -25,11 +25,6 @@
         android:icon="@drawable/bottom_data_selector"
         android:title="@string/title_data" />
     <item
-        android:id="@+id/ruleFragment"
-         android:enabled="true"
-        android:icon="@drawable/bottom_rule_selector"
-         android:title="@string/title_rule" />
-    <item
         android:id="@+id/orderFragment"
         android:enabled="true"
         android:icon="@drawable/bottom_order_selector"

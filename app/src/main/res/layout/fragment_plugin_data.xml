@@ -15,7 +15,6 @@
 
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
@@ -45,109 +44,65 @@
         android:layout_height="match_parent"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-            <!-- 过滤器和搜索框切换容器 -->
-            <ViewFlipper
-                android:id="@+id/filterSearchContainer"
+        <LinearLayout
+            android:id="@+id/filterSearchContainer"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="8dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/app_button"
+                style="?attr/materialButtonTonalStyle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginEnd="16dp"
-                android:inAnimation="@android:anim/slide_in_left"
-                android:outAnimation="@android:anim/slide_out_right"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent">
+                android:layout_weight="1"
+                android:contentDescription="@string/filter_app"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/filter_type_all"
+                app:icon="@drawable/ic_apps"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp" />
 
-                <!-- 过滤器容器 - 与规则页一致使用 MaterialSplitButton -->
-                <!-- ViewFlipper requires one concrete child container for this filter page. -->
-                <LinearLayout
-                    android:id="@+id/filterContainer"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:baselineAligned="false"
-                    android:gravity="start|center_vertical"
-                    android:orientation="horizontal"
-                    tools:ignore="UselessParent">
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/type_button"
+                style="?attr/materialButtonTonalStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/filter_rule_type"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/filter_type_all"
+                app:icon="@drawable/data_filter"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp" />
 
-                    <!-- 左侧过滤器组 -->
-                    <!-- The weighted child keeps the filter controls grouped at the start. -->
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:gravity="start|center_vertical"
-                        android:orientation="horizontal"
-                        tools:ignore="UselessParent">
-
-                        <!-- 应用筛选 -->
-                        <com.google.android.material.button.MaterialSplitButton
-                            android:id="@+id/app_split_button"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:contentDescription="@string/filter_app"
-                            android:gravity="center_horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/app_button"
-                                style="?attr/materialSplitButtonLeadingFilledTonalStyle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/filter_type_all"
-                                app:icon="@drawable/ic_apps" />
-
-                        </com.google.android.material.button.MaterialSplitButton>
-
-                        <Space
-                            android:layout_width="4dp"
-                            android:layout_height="wrap_content" />
-
-                        <!-- 数据类型筛选 -->
-                        <com.google.android.material.button.MaterialSplitButton
-                            android:id="@+id/type_split_button"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:contentDescription="@string/filter_rule_type"
-                            android:gravity="center_horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/type_button"
-                                style="?attr/materialSplitButtonLeadingFilledTonalStyle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/filter_type_all"
-                                app:icon="@drawable/data_filter" />
-
-                        </com.google.android.material.button.MaterialSplitButton>
-
-                        <Space
-                            android:layout_width="4dp"
-                            android:layout_height="wrap_content" />
-
-                        <!-- 匹配状态筛选 -->
-                        <com.google.android.material.button.MaterialSplitButton
-                            android:id="@+id/match_split_button"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:contentDescription="@string/filter_match"
-                            android:gravity="center_horizontal">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/match_button"
-                                style="?attr/materialSplitButtonLeadingFilledTonalStyle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/filter_type_all"
-                                app:icon="@drawable/home_rule" />
-
-                        </com.google.android.material.button.MaterialSplitButton>
-
-                    </LinearLayout>
-
-
-                </LinearLayout>
-
-            </ViewFlipper>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/match_button"
+                style="?attr/materialButtonTonalStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/filter_match"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/filter_type_all"
+                app:icon="@drawable/home_rule"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp" />
+        </LinearLayout>
 
             <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
                 android:id="@+id/swipe_refresh_layout"

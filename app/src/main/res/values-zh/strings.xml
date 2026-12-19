@@ -1011,6 +1011,8 @@
 
     <!-- 新的7大分类 -->
     <string name="setting_title_recording">记账设置</string>
+    <string name="setting_title_rules">规则管理</string>
+    <string name="setting_desc_rules">数据规则 · 分类规则</string>
     <string name="setting_desc_recording">记账应用 · 记录方式 · 账单识别 · 分类管理 · 资产管理 · 账本配置</string>
 
     <string name="setting_title_interaction">交互设置</string>

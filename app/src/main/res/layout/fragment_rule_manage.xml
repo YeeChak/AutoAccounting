@@ -16,14 +16,15 @@
         app:liftOnScrollTargetViewId="@id/view_pager"
         android:fitsSystemWindows="true">
 
-        <!--<com.google.android.material.appbar.MaterialToolbar
+        <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/topAppBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="?attr/actionBarSize"
             android:tag="back_button"
             app:navigationIcon="@drawable/abc_ic_ab_back_material"
-            app:title="@string/title_rule_manage" />-->
+            app:navigationContentDescription="@string/abc_action_bar_up_description"
+            app:title="@string/setting_title_rules" />
 
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tab_layout"

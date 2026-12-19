@@ -35,7 +35,14 @@ import net.ankio.auto.utils.getAppInfoFromPackageName
 import org.ezbook.server.constant.DataType
 import org.ezbook.server.db.model.AppDataModel
 
-class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>(R.layout.adapter_data) {
+internal fun AppDataModel.sameRecordAs(other: AppDataModel): Boolean =
+    id == other.id && time == other.time && type == other.type && app == other.app &&
+        match == other.match && rule == other.rule && issue == other.issue &&
+        version == other.version && data == other.data && image == other.image
+
+class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>(
+    R.layout.adapter_data, AppDataModel::sameRecordAs
+) {
     private val packages = LruCache<String, Deferred<InstalledAppInfo?>>(32)
 
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {

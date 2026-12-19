@@ -19,6 +19,8 @@ import android.os.Bundle
 import android.view.View
 import android.text.Editable
 import android.text.TextWatcher
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.CancellationException
@@ -33,7 +35,7 @@ import net.ankio.auto.ui.adapter.DataRuleAdapter
 import net.ankio.auto.ui.api.BasePageFragment
 import net.ankio.auto.ui.components.WrapContentLinearLayoutManager
 import net.ankio.auto.ui.models.RailMenuItem
-import net.ankio.auto.utils.getAppInfoFromPackageName
+import net.ankio.auto.utils.PackageManagerCompat
 import org.ezbook.server.db.model.RuleModel
 
 /**
@@ -70,11 +72,12 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
     data class AppInfo(
         val packageName: String,
         val name: String,
+        val lastUpdate: Long,
         val icon: android.graphics.drawable.Drawable
     )
 
     /** 应用列表 - 单一数据源，消除索引转换的特殊情况 */
-    private val appList = mutableListOf<AppInfo>()
+    private var appList = emptyList<AppInfo>()
 
     /**
      * 加载数据的主要方法
@@ -92,6 +95,7 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
      * @return 配置好的DataRuleAdapter实例
      */
     override fun onCreateAdapter(): RecyclerView.Adapter<*> {
+        binding.statusPage.fillViewport()
         val recyclerView = binding.statusPage.contentView!!
         recyclerView.layoutManager = WrapContentLinearLayoutManager(requireContext())
         return DataRuleAdapter(this)
@@ -136,19 +140,36 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
     private fun refreshLeftData() {
         railJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
+                val pm = requireContext().packageManager
+                val res = resources
+                val size = res.getDimensionPixelSize(R.dimen.rule_app_icon_size)
+                val previous = appList.associateBy { it.packageName }
                 val apps = withIO {
                     RuleManageAPI.apps().keySet().mapNotNull { name ->
-                        val info = getAppInfoFromPackageName(name) ?: return@mapNotNull null
-                        AppInfo(name, info.name, info.icon ?: return@mapNotNull null)
+                        val pkg = PackageManagerCompat.getPackageInfo(pm, name) ?: return@mapNotNull null
+                        val cached = previous[name]
+                        if (cached != null && cached.lastUpdate == pkg.lastUpdateTime) return@mapNotNull cached
+                        val info = pkg.applicationInfo ?: return@mapNotNull null
+                        val icon = runCatching { pm.getApplicationIcon(info) }.getOrNull() ?: return@mapNotNull null
+                        // Rasterize adaptive launcher icons at the actual display size, outside the draw pass.
+                        val thumbnail = runCatching { icon.toBitmap(size, size).toDrawable(res) }.getOrDefault(icon)
+                        AppInfo(name, pm.getApplicationLabel(info).toString(), pkg.lastUpdateTime, thumbnail)
                     }
                 }
+                // Returning to the tab should keep the selected app and avoid rebuilding
+                // the rail or clearing the visible rules while checking for changes.
+                if (apps.isNotEmpty() && apps == appList) {
+                    reloadSilently()
+                    return@launch
+                }
+                val selected = apps.indexOfFirst { it.packageName == app }.coerceAtLeast(0)
                 binding.leftList.clear()
-                appList.clear()
-                appList.addAll(apps)
+                appList = apps
                 apps.forEachIndexed { index, info ->
                     binding.leftList.addMenuItem(RailMenuItem(index + 1, info.icon, info.name))
                 }
-                if (!binding.leftList.performFirstItem()) {
+                if (!binding.leftList.selectItem(selected)) {
+                    app = ""
                     statusPage.showEmpty()
                 }
             } catch (e: CancellationException) {
@@ -158,6 +179,11 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
                 statusPage.showError()
             }
         }
+    }
+
+    override fun onDestroyView() {
+        appList = emptyList()
+        super.onDestroyView()
     }
 
     /**

@@ -19,6 +19,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import android.widget.TextView
+import androidx.core.view.ViewCompat
 import androidx.appcompat.widget.Toolbar
 import androidx.core.net.toUri
 import androidx.navigation.fragment.findNavController
@@ -82,6 +84,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
     var searchData = ""
 
     private var appLabels: Map<String, String> = emptyMap()
+    private var selectedAppLabel = ""
     private var filterJob: Job? = null
 
     companion object {
@@ -105,6 +108,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
      * @return 配置好的AppDataAdapter实例
      */
     override fun onCreateAdapter(): RecyclerView.Adapter<*> {
+        binding.statusPage.fillViewport()
         val recyclerView = binding.statusPage.contentView!!
         recyclerView.layoutManager = WrapContentLinearLayoutManager(requireContext())
 
@@ -268,6 +272,8 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
         appLabels = emptyMap()
     }
 
+    override fun onReturnToView() = reloadSilently()
+
     private suspend fun filterApps(): Map<String, String> {
         if (appLabels.isNotEmpty()) return appLabels
         val pm = requireContext().applicationContext.packageManager
@@ -298,6 +304,11 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
         setupMatchButton()
     }
 
+    private fun TextView.showFilter(label: String) {
+        text = label
+        ViewCompat.setStateDescription(this, label)
+    }
+
     /**
      * 配置"应用"筛选按钮：全部/具体应用
      * Linus式简化：点击时动态加载应用列表，确保数据最新
@@ -305,7 +316,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
      */
     private fun setupAppButton() {
         val allLabel = resources.getStringArray(R.array.rule_type_options)[0]
-        binding.appButton.text = allLabel
+        binding.appButton.showFilter(if (app.isEmpty()) allLabel else selectedAppLabel.ifEmpty { app })
 
         binding.appButton.setOnClickListener { anchorView ->
             if (filterJob?.isActive == true) return@setOnClickListener
@@ -327,7 +338,8 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
                     .setList(items)
                     .setOnItemClick { _, key, value ->
                         app = value  // 使用包名筛选
-                        binding.appButton.text = key  // 显示应用名
+                        selectedAppLabel = key
+                        binding.appButton.showFilter(key)
                         Logger.d("App filter updated: app='$app' (display: $key)")
                         reload()
                     }
@@ -341,7 +353,6 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
      */
     private fun setupTypeButton() {
         val labels = resources.getStringArray(R.array.rule_type_options)
-        binding.typeButton.text = labels[0]
 
         val items = linkedMapOf(
             labels[0] to "",
@@ -349,6 +360,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
             labels[2] to DataType.DATA.name,
             labels[3] to DataType.OCR.name
         )
+        binding.typeButton.showFilter(items.entries.firstOrNull { it.value == type }?.key ?: labels[0])
 
         // 统一风格：点击主按钮弹出菜单
         binding.typeButton.setOnClickListener { anchorView ->
@@ -357,7 +369,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
                 .setList(items)
                 .setOnItemClick { _, key, value ->
                     type = value
-                    binding.typeButton.text = key
+                    binding.typeButton.showFilter(key)
                     Logger.d("Data type filter updated: type='$type'")
                     reload()
                 }
@@ -370,13 +382,13 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
      */
     private fun setupMatchButton() {
         val labels = resources.getStringArray(R.array.match_options)
-        binding.matchButton.text = labels[0]
 
         val items = linkedMapOf<String, Boolean?>(
             labels[0] to null,
             labels[1] to true,
             labels[2] to false
         )
+        binding.matchButton.showFilter(items.entries.first { it.value == match }.key)
 
         // 统一风格：点击主按钮弹出菜单
         binding.matchButton.setOnClickListener { anchorView ->
@@ -385,7 +397,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
                 .setList(items)
                 .setOnItemClick { _, key, value ->
                     match = value
-                    binding.matchButton.text = key
+                    binding.matchButton.showFilter(key)
                     Logger.d("Match filter updated: match=$match")
                     reload()
                 }

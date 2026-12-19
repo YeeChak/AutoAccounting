@@ -78,6 +78,14 @@ class StatusPage @JvmOverloads constructor(
         showContent()
     }
 
+    /** Only full-screen lists have a viewport independent of their current row count. */
+    internal fun fillViewport() {
+        binding.root.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
+        groupContent.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
+        binding.contentView.layoutParams.height = ViewGroup.LayoutParams.MATCH_PARENT
+        binding.contentView.setHasFixedSize(true)
+    }
+
     /**
      * 显示加载状态。
      * 当通过 [useSwipeLayout] 设置为使用 Swipe 刷新动画时，将触发顶部刷新动画并显示内容分组；

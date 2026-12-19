@@ -49,6 +49,12 @@ class BreathingGradientView @JvmOverloads constructor(
 
     // Store a reference to the animator to be able to cancel it later
     private var animator: ValueAnimator? = null
+    var playOnce = false
+        set(value) {
+            field = value
+            animator?.repeatCount = if (value) 0 else ValueAnimator.INFINITE
+        }
+
     var animateGradient = true
         set(value) {
             if (field == value) return
@@ -66,7 +72,7 @@ class BreathingGradientView @JvmOverloads constructor(
         animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = cycleDuration
             interpolator = LinearInterpolator()
-            repeatCount = ValueAnimator.INFINITE
+            repeatCount = if (playOnce) 0 else ValueAnimator.INFINITE
             repeatMode = ValueAnimator.RESTART
             addUpdateListener {
                 progress = it.animatedValue as Float

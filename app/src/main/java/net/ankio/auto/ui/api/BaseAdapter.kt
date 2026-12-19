@@ -24,7 +24,9 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 abstract class BaseAdapter<T : ViewBinding, E>(
     // Only opt in when recycled listeners cannot retain the previous adapter or Fragment.
-    @androidx.annotation.LayoutRes internal val sharedRowLayout: Int = 0
+    @param:androidx.annotation.LayoutRes internal val sharedRowLayout: Int = 0,
+    private val unchangedRow: ((E, E) -> Boolean)? = null,
+    internal val prepareFirstRows: Boolean = sharedRowLayout != 0
 ) : RecyclerView.Adapter<BaseViewHolder<T, E>>() {
 
     override fun getItemViewType(position: Int) = sharedRowLayout
@@ -73,6 +75,11 @@ abstract class BaseAdapter<T : ViewBinding, E>(
             notifyItemRangeRemoved(0, count)
             return
         }
+        // For mutable rows, keep the instances also held by the click listeners only
+        // when the entire response is unchanged. A partial change still runs the normal diff.
+        if (unchangedRow != null && items.size == newList.size &&
+            items.indices.all { unchangedRow(items[it], newList[it]) }
+        ) return
         val diffResult = DiffUtil.calculateDiff(AdapterDiffCallback(items, newList))
 
         items.clear()

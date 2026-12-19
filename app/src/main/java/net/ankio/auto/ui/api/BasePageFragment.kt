@@ -60,6 +60,7 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
     protected var loadJob: Job? = null
     private var indicatorJob: Job? = null
     private var searchJob: Job? = null
+    private var firstLoad = true
 
     /** Rule lists first need a selected application. */
     protected open val loadOnCreate = true
@@ -94,6 +95,7 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        firstLoad = true
 
         // 初始化核心UI组件
         initializeComponents(view)
@@ -160,16 +162,20 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
         val list = recyclerView ?: return
         val rows = baseAdapter ?: return
         val type = rows.sharedRowLayout
-        if (type == 0 || isResumed || rows.itemCount > 0 || !ValueAnimator.areAnimatorsEnabled()) return
+        // With an independent host a new tab can already be RESUMED before its
+        // first response arrives. Limit this to its first load, never a refresh.
+        if (!rows.prepareFirstRows || rows.itemCount > 0 || !ValueAnimator.areAnimatorsEnabled()) return
         val pool = list.recycledViewPool
         val missing = minOf(count, 4) - pool.getRecycledViewCount(type)
         if (missing <= 0) return
         val start = SystemClock.uptimeMillis()
         repeat(missing) {
             awaitFrame()
-            if (isResumed || !list.isAttachedToWindow || SystemClock.uptimeMillis() - start > 60) return
+            if (!isVisible || !list.isAttachedToWindow || SystemClock.uptimeMillis() - start > 60) return
             pool.putRecycledView(rows.createViewHolder(list, type))
         }
+        // Let the last inflation finish before binding the whole viewport.
+        if (SystemClock.uptimeMillis() - start < 60) awaitFrame()
     }
 
     /**
@@ -270,13 +276,18 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
         isLoading = true
         Logger.d("开始加载数据：第${page}页")
 
+        val prepareFirstPage = firstLoad && page == 1
+        firstLoad = false
         loadJob = viewLifecycleOwner.lifecycleScope.launch {
             val currentJob = coroutineContext[kotlinx.coroutines.Job]
 
             try {
                 // 在IO线程中执行数据加载，避免阻塞UI
                 val resultData = withIO { loadData() }
-                if (page == 1 && resultData.isNotEmpty()) prepareRows(resultData.size)
+                if (prepareFirstPage && resultData.isNotEmpty()) {
+                    indicatorJob?.cancel()
+                    prepareRows(resultData.size)
+                }
 
                 // 根据加载结果更新UI状态
                 if (resultData.isEmpty()) {

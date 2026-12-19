@@ -158,6 +158,15 @@
                 app:settingIcon="@drawable/ic_receipt_long"
                 app:settingTitle="@string/setting_title_recording" />
 
+            <net.ankio.auto.ui.components.SettingItemView
+                android:id="@+id/setting_rules"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                app:settingDesc="@string/setting_desc_rules"
+                app:settingIcon="@drawable/ic_rule_management"
+                app:settingTitle="@string/setting_title_rules" />
+
             <!-- 交互设置 -->
             <net.ankio.auto.ui.components.SettingItemView
                 android:id="@+id/setting_interaction"

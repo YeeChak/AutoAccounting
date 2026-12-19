@@ -82,7 +82,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="@dimen/padding"
-            android:importantForAccessibility="no"
             android:contentDescription="@string/batch_delete"
             app:srcCompat="@drawable/icon_delete"
             app:fabSize="normal" />
@@ -91,7 +90,6 @@
             android:id="@+id/addButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:importantForAccessibility="no"
             android:contentDescription="@string/add"
             app:srcCompat="@drawable/float_add" />
 
