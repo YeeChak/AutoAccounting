@@ -13,6 +13,14 @@ uv run --offline --no-project python tools/perf/run.py --serial <serial> --outpu
 
 默认每项预热 3 次，测 30 次。输入与 APK 摘要、设备、系统、网络条件、原始毫秒值以及统计结果写入指定 JSON。每次使用独立临时目录，退出时清理。未通过断言、中断或缺少样本时本轮失败，不将部分样本计入成功结果。测试没有常驻进程或应用运行时依赖。
 
+## 磁贴等待策略
+
+```bat
+uv run --offline --no-project python tools/perf/run.py --serial <serial> --tile-wait --output app/build/tile-wait.json
+```
+
+使用本机构建 Release 的 Gradle 依赖缓存。每轮同时运行五组协程，用实际系统时钟和 APK 内的等待逻辑，分别模拟进入等待前已耗时 0、150、350、850 毫秒，以及已耗时 350 毫秒但两次窗口信号不同的场景。统计值仅含进入等待后的耗时。此模式不拉下通知栏、不截图、不访问账本，也不测量 RSS。窗口信号为模拟值，不能据此判断具体系统上提前路径的命中率。
+
 ## 比较两版
 
 保留旧版 APK 在 `app/build/bench-original.apk`，再构建新版。两版需要兼容的类签名和相同的 Room 表结构。保持设备电量、温度和负载接近，交替测试，避免把预热差异当成优化。

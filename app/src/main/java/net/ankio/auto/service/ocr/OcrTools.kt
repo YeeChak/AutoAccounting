@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Display
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService
@@ -159,7 +160,7 @@ object OcrTools {
         })
     }
 
-    suspend fun collapseStatusBar() {
+    internal suspend fun collapseStatusBar(clickedAt: Long): SelectToSpeakService.TileTarget? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SelectToSpeakService.instance?.performGlobalAction(
                 AccessibilityService.GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE
@@ -175,7 +176,10 @@ object OcrTools {
                 }
             }
         }
-        delay(500)
+        return awaitTileTarget(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) clickedAt else 0L,
+            SystemClock::uptimeMillis,
+        ) { SelectToSpeakService.instance?.tileTarget() }
     }
 }
 

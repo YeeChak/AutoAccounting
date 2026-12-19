@@ -20,6 +20,10 @@ package com.google.android.accessibility.selecttospeak
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
+import android.graphics.Rect
+import android.os.Build
+import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -71,6 +75,45 @@ class SelectToSpeakService : AccessibilityService() {
     }
 
     private fun filterPkg(pkg: String?) = OcrWindow.accepts(pkg, packageName)
+
+    internal data class TileTarget(
+        val service: SelectToSpeakService, val id: Int, val pkg: String, val bounds: Rect,
+        val revision: Long,
+    )
+
+    private var windowRevision = 0L
+
+    // Read live windows only. The last accessibility event can predate the shade.
+    internal fun tileTarget(): TileTarget? = runCatching {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val metrics = getSystemService(WindowManager::class.java).currentWindowMetrics
+        val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+        val content = Rect(metrics.bounds).apply { inset(bars.left, bars.top, bars.right, bars.bottom) }
+        val snapshot = windows.orEmpty()
+        try {
+            val app = snapshot.singleOrNull {
+                it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive && it.isFocused
+            } ?: return null
+            val bounds = Rect().also(app::getBoundsInScreen)
+            if (content.isEmpty || !bounds.contains(content) || app.id < 0) return null
+            val overlay = Rect()
+            for (window in snapshot) {
+                if (window.layer <= app.layer) continue
+                window.getBoundsInScreen(overlay)
+                if (overlay.isEmpty || Rect.intersects(content, overlay)) return null
+            }
+            val root = rootInActiveWindow ?: return null
+            try {
+                val pkg = root.packageName?.toString()?.takeIf(::filterPkg) ?: return null
+                if (root.windowId != app.id || !root.isVisibleToUser) return null
+                TileTarget(this, app.id, pkg, bounds, windowRevision)
+            } finally {
+                root.recycle()
+            }
+        } finally {
+            snapshot.forEach { it.recycle() }
+        }
+    }.getOrNull()
 
     suspend fun getTopPackage(): String? = withTimeoutOrNull(4_000L) {
         var pkg = topPackage?.takeIf(String::isNotEmpty)
@@ -127,6 +170,7 @@ class SelectToSpeakService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) windowRevision++
         val pkg = event.packageName?.toString() ?: return
         if (!filterPkg(pkg)) return
 
@@ -198,9 +242,10 @@ class SelectToSpeakService : AccessibilityService() {
      * - id: viewIdResourceName 最后一段（如 btn_submit）
      * - name: contentDescription 归一化后（数字替换为 #，截断 30 字符）
      */
-    fun capturePage(): PageSignature? {
+    fun capturePage(expectedWindowId: Int? = null): PageSignature? {
         val root = rootInActiveWindow ?: return null
         try {
+            if (expectedWindowId != null && root.windowId != expectedWindowId) return null
             val pkg = root.packageName?.toString() ?: return null
             if (!filterPkg(pkg)) return null
             val window = OcrWindow.update(page, pkg, null)

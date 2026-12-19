@@ -5,12 +5,14 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Base64
 import androidx.lifecycle.lifecycleScope
 import com.google.android.accessibility.selecttospeak.SelectToSpeakService
+import com.google.android.accessibility.selecttospeak.SelectToSpeakService.TileTarget
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -51,8 +53,12 @@ internal enum class OcrPulse(val durationMs: Long, val amplitude: Int) {
     STANDARD(300L, VibrationEffect.DEFAULT_AMPLITUDE),
 }
 
-internal class OcrTrigger(val rememberedPackage: String?, manualRequest: Boolean, private val fromTile: Boolean) {
+internal class OcrTrigger(
+    val rememberedPackage: String?, manualRequest: Boolean, private val fromTile: Boolean,
+    clickedAt: Long = 0L,
+) {
     val manual = rememberedPackage == null && manualRequest
+    val tileTime = if (manual && fromTile) clickedAt else 0L
 
     fun pulse(tileVibration: Boolean): OcrPulse? = when {
         !fromTile -> OcrPulse.STANDARD
@@ -103,6 +109,7 @@ class OcrService : ICoreService() {
                     rememberedPackage = intent.getStringExtra(EXTRA_REMEMBERED_PAGE),
                     manualRequest = intent.getBooleanExtra("manual", false),
                     fromTile = intent.getBooleanExtra(EXTRA_FROM_TILE, false),
+                    clickedAt = intent.getLongExtra(EXTRA_TILE_TIME, 0L),
                 )
                 triggerOcr(trigger)
             }
@@ -195,8 +202,8 @@ class OcrService : ICoreService() {
                 return
             }
 
-            OcrTools.collapseStatusBar()
-            val topPackage = OcrTools.getTopApp() ?: run {
+            val target = OcrTools.collapseStatusBar(trigger.tileTime)
+            val topPackage = target?.pkg ?: OcrTools.getTopApp() ?: run {
                 Logger.d("[TapBack→OCR] skip: no foreground package manual=$manual")
                 if (manual) {
                     val message = if (OcrTools.isServiceConnected()) R.string.ocr_error_no_foreground_app
@@ -207,7 +214,12 @@ class OcrService : ICoreService() {
             }
 
             // 在主线程从同一棵窗口树采集，异步识别结束后不再读取前台状态。
-            val page = SelectToSpeakService.instance?.capturePage()
+            if (keyguardManager.isKeyguardLocked) return
+            val page = SelectToSpeakService.instance?.capturePage(target?.id)
+            if (target != null && page?.packageName != target.pkg) {
+                ocrView.showError(coreService, coreService.getString(R.string.ocr_error_no_foreground_app))
+                return
+            }
             val packageName = page?.packageName ?: topPackage
             if (rememberedPackage != null) {
                 // 收起通知栏后页面可能已切换，只有仍匹配的页面可以跳过应用白名单。
@@ -222,7 +234,7 @@ class OcrService : ICoreService() {
             startedCapture = true
             trigger.pulse(PrefManager.ocrTileVibration)?.let(::triggerVibration)
             Logger.i("[TapBack→OCR] proceed: pkg=$packageName manual=$manual")
-            executeOcrFlow(packageName, manual, page)
+            executeOcrFlow(packageName, manual, page, target, trigger.tileTime)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -244,13 +256,15 @@ class OcrService : ICoreService() {
      * 所有错误和结果均通过横幅展示，不使用 Toast。
      * @param manual 是否手动触发，手动且识别成功时弹窗询问是否记住此页面
      */
-    private suspend fun executeOcrFlow(packageName: String, manual: Boolean, page: PageSignature?) {
-        val startTime = System.currentTimeMillis()
+    private suspend fun executeOcrFlow(
+        packageName: String, manual: Boolean, page: PageSignature?, target: TileTarget?, clickedAt: Long,
+    ) {
+        val startTime = SystemClock.uptimeMillis()
         val result = withContext(Dispatchers.IO) {
-            performOcrCapture(packageName, manual)
+            performOcrCapture(packageName, manual, target)
         } ?: return
 
-        val totalTime = System.currentTimeMillis() - startTime
+        val totalTime = SystemClock.uptimeMillis() - startTime
         Logger.d("OCR completed in ${totalTime}ms")
 
         // 4. 在横幅上显示最终结果（展示服务端返回的具体信息）
@@ -266,6 +280,9 @@ class OcrService : ICoreService() {
         } else {
             ocrView.showError(coreService, result.msg)
         }
+        if (clickedAt > 0 && startTime - clickedAt in 0L..15_000L) {
+            Logger.d("OCR tile readyMs=${startTime - clickedAt} totalMs=${SystemClock.uptimeMillis() - clickedAt} overlap=${target != null}")
+        }
     }
 
     /**
@@ -280,7 +297,9 @@ class OcrService : ICoreService() {
     }
 
     /** 截图和预处理在 IO 线程完成，只有视觉识别需要编码图片。 */
-    private suspend fun performOcrCapture(packageName: String, manual: Boolean): ResultModel<BillResultModel>? {
+    private suspend fun performOcrCapture(
+        packageName: String, manual: Boolean, target: TileTarget?,
+    ): ResultModel<BillResultModel>? {
         val useVision = useVisionFirst(
             PrefManager.featureAiAvailable, PrefManager.aiVisionRecognition, manual, PrefManager.aiBillRecognition
         )
@@ -290,8 +309,17 @@ class OcrService : ICoreService() {
             ?: return captureError(R.string.ocr_error_capture_failed)
 
         val bitmap = try {
-            withContext(Dispatchers.Main) {
+            val valid = withContext(Dispatchers.Main) {
+                // Never send an early frame to OCR or vision if the window changed during capture.
+                if (coreService.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked ||
+                    (target != null && target != SelectToSpeakService.instance?.tileTarget())
+                ) return@withContext false
                 ocrView.show(coreService, coreService.getString(R.string.ocr_status_processing_screenshot))
+                true
+            }
+            if (!valid) {
+                source.recycle()
+                return captureError(R.string.ocr_error_capture_failed)
             }
             val frame = ocrFrame(source.width, source.height, DisplayUtils.getStatusBarHeight(coreService))
             val matrix = Matrix().apply {
@@ -410,6 +438,7 @@ class OcrService : ICoreService() {
     companion object : IService {
         const val EXTRA_REMEMBERED_PAGE = "rememberedPagePackage"
         internal const val EXTRA_FROM_TILE = "ocrFromQuickSettingsTile"
+        internal const val EXTRA_TILE_TIME = "ocrTileUptime"
 
         /** 服务启动状态 */
         var serverStarted = false

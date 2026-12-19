@@ -18,6 +18,7 @@ package net.ankio.auto.service
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.os.Build
+import android.os.SystemClock
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import net.ankio.auto.R
@@ -41,6 +42,7 @@ class OcrTileService : TileService() {
         val intent = OCRIntent().toIntent().apply {
             putExtra("manual", true)
             putExtra(OcrService.EXTRA_FROM_TILE, true)
+            putExtra(OcrService.EXTRA_TILE_TIME, SystemClock.uptimeMillis())
         }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -61,6 +63,7 @@ class OcrTileService : TileService() {
             }
         }.onFailure {
             Logger.e("Tile activity launch failed, trying CoreService", it)
+            intent.removeExtra(OcrService.EXTRA_TILE_TIME)
             CoreService.start(this, intent)
         }
     }

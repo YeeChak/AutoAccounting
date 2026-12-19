@@ -10,8 +10,10 @@ from run import stats
 def load(paths, reference=None):
     runs = [json.loads(path.read_text("utf8")) for path in paths]
     first = runs[0] if reference is None else reference
-    keys = ("device", "network", "build", "input_png", "output", "schema_sha256",
+    keys = ("device", "network", "build", "input", "schema_sha256",
             "source_sha256", "rows", "warmups")
+    if first["input"] != "synthetic windows":
+        keys += ("input_png", "output")
     for run in runs:
         if run["verified"] != "true" or any(run[k] != first[k] for k in keys):
             raise ValueError("Incompatible device, conditions or benchmark inputs")
@@ -31,7 +33,8 @@ def main():
     old = load(args.before)
     new = load(args.after, old[0])
     for group in old, new:
-        print(group[0]["apk_sha256"], "peak RSS KiB", max(int(run["peak_rss_kb"]) for run in group))
+        print(group[0]["apk_sha256"], "peak RSS KiB",
+              max((int(run["peak_rss_kb"]) for run in group if "peak_rss_kb" in run), default="n/a"))
     print("metric                n   before median/p95     n   after median/p95 (ms)")
     for name in old[0]["raw_ms"]:
         columns = []
