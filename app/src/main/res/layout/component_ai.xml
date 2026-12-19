@@ -1,200 +1,380 @@
-<LinearLayout xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    xmlns:android="http://schemas.android.com/apk/res/android"
-
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/containerAiForm"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical">
 
-    android:id="@+id/containerAiForm"
-    android:orientation="vertical"
-    android:paddingBottom="24dp">
-
-    <!-- AI provider dropdown -->
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/tilAiProvider"
-        style="@style/Widget.Material3.TextInputLayout.FilledBox"
-
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/aiScroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:hint="@string/ai_provider_hint"
-        app:endIconMode="dropdown_menu">
-
-        <com.google.android.material.textfield.MaterialAutoCompleteTextView
-            android:id="@+id/actAiProvider"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingTop="24dp"
-            android:paddingBottom="8dp"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:inputType="none"
-            android:importantForAutofill="no" />
-    </com.google.android.material.textfield.TextInputLayout>
-
-
-    <LinearLayout
-        android:layout_marginTop="16dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-        <!-- AI token input -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilAiToken"
-            style="@style/Widget.Material3.TextInputLayout.FilledBox"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-
-            android:hint="@string/ai_token_hint"
-            app:endIconMode="clear_text">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etAiToken"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textPassword"
-                android:importantForAutofill="no" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <!-- Token link button -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnGetToken"
-            style="@style/Widget.Material3.Button.IconButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="@string/ai_get_token"
-            app:icon="@drawable/ic_open_in_new"
-            app:iconGravity="textStart"
-            app:iconPadding="8dp" />
-
-    </LinearLayout>
-
-    <!-- AI base url input -->
-    <LinearLayout
-        android:layout_marginTop="16dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:baselineAligned="false"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilAiBaseUrl"
-            style="@style/Widget.Material3.TextInputLayout.FilledBox"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/setting_bill_one_api_uri"
-            app:endIconMode="clear_text">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/etAiBaseUrl"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textUri"
-                android:importantForAutofill="no" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_marginTop="16dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-        <!-- AI model: 可编辑 + 下拉选择（Exposed Dropdown） -->
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/tilAiModel"
-            style="@style/Widget.Material3.TextInputLayout.FilledBox"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/ai_model_hint"
-            app:endIconMode="dropdown_menu">
-
-            <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                android:id="@+id/actAiModel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="24dp"
-                android:paddingBottom="8dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
-                android:inputType="text|textNoSuggestions"
-                android:completionThreshold="1"
-                tools:text="gpt-4o" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRefreshModels"
-            style="@style/Widget.Material3.Button.IconButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            app:icon="@drawable/ic_autostart" />
-    </LinearLayout>
-
-    <!-- AI 测试功能区域 -->
-    <LinearLayout
-        android:layout_marginTop="24dp"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnTestAi"
-            style="@style/Widget.Material3.Button"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/ai_test_connection"
-            app:icon="@drawable/ic_ai"
-            app:iconGravity="textStart" />
-
-    </LinearLayout>
-
-    <!-- 测试结果显示区域 -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardTestResult"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:visibility="gone"
-        app:cardBackgroundColor="?attr/colorSurfaceContainer"
-        app:cardCornerRadius="@dimen/radius"
-        app:cardElevation="0dp"
-        style="?attr/materialCardViewElevatedStyle">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:overScrollMode="ifContentScrolls"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:orientation="vertical">
 
-            <net.ankio.auto.ui.components.IconView
-                android:id="@+id/tvTestResultTitle"
+            <FrameLayout
+                android:id="@+id/platformCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                app:text="@string/ai_test_result"
-                android:drawablePadding="8dp"
-                app:drawableStartCompat="@drawable/ic_success" />
+                android:minHeight="134dp"
+                android:clipToOutline="true"
+                android:background="@drawable/aa_hero"
+                android:foreground="?attr/selectableItemBackground">
 
-            <TextView
-                android:id="@+id/tvTestResultContent"
+                <ImageView
+                    android:layout_width="145dp"
+                    android:layout_height="138dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/aa_orbit" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:orientation="vertical"
+                    android:paddingStart="21dp"
+                    android:paddingEnd="110dp"
+                    android:paddingVertical="18dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="13sp"
+                        android:textColor="#C8DEFF"
+                        android:labelFor="@+id/actAiProvider"
+                        android:text="@string/ai_provider_hint" />
+
+                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:id="@id/actAiProvider"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="47dp"
+                        android:padding="0dp"
+                        android:inputType="none"
+                        android:gravity="center_vertical"
+                        android:background="@null"
+                        android:drawableEnd="@drawable/aa_down"
+                        android:drawablePadding="6dp"
+                        android:dropDownWidth="260dp"
+                        android:importantForAutofill="no"
+                        android:saveEnabled="false"
+                        android:textStyle="bold"
+                        android:textColor="@android:color/white"
+                        android:textSize="22sp" />
+
+                    <TextView
+                        android:id="@+id/aiModelSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textSize="14sp"
+                        android:textColor="#E0ECFF" />
+                </LinearLayout>
+            </FrameLayout>
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:text="@string/ai_test_success_message"
-                android:textIsSelectable="true" />
+                android:layout_marginTop="23dp"
+                android:layout_marginHorizontal="4dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textAppearance="@style/AaHeading"
+                    android:text="@string/ai_format_title" />
+                <TextView
+                    android:id="@+id/aiProtocolLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/AaCaption" />
+            </LinearLayout>
 
+            <RadioGroup
+                android:id="@+id/aiProtocols"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="10dp"
+                android:padding="4dp"
+                android:background="@drawable/aa_well"
+                android:orientation="horizontal">
+                <RadioButton
+                    android:id="@+id/aiChat"
+                    style="@style/AaSegment"
+                    android:text="@string/ai_protocol_chat" />
+                <RadioButton
+                    android:id="@+id/aiResponses"
+                    style="@style/AaSegment"
+                    android:text="@string/ai_protocol_responses" />
+                <RadioButton
+                    android:id="@+id/aiMessages"
+                    style="@style/AaSegment"
+                    android:text="@string/ai_protocol_messages" />
+            </RadioGroup>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:layout_marginStart="4dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textAppearance="@style/AaHeading"
+                    android:text="@string/ai_connection_title" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnGetToken"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/ai_get_token"
+                    android:textColor="@color/aa_accent"
+                    android:paddingEnd="4dp"
+                    android:paddingStart="10dp"
+                    android:textSize="13sp"
+                    app:icon="@drawable/ic_open_in_new"
+                    app:iconSize="16dp"
+                    app:iconPadding="5dp"
+                    app:iconTint="@color/aa_accent"
+                    app:iconGravity="textEnd" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/aa_panel">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="80dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="15dp"
+                    android:paddingEnd="6dp"
+                    android:paddingVertical="7dp">
+
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="13dp"
+                        android:padding="8dp"
+                        android:background="@drawable/aa_icon_tile"
+                        android:contentDescription="@null"
+                        app:tint="@color/aa_accent"
+                        android:src="@drawable/aa_model" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/AaCaption"
+                            android:labelFor="@+id/actAiModel"
+                            android:text="@string/ai_model_label" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/tilAiModel"
+                            style="@style/AaField"
+                            android:layout_width="match_parent"
+                            android:layout_weight="0"
+                            app:endIconMode="none">
+
+                            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                                android:id="@id/actAiModel"
+                                style="@style/AaFieldText"
+                                android:inputType="text|textNoSuggestions"
+                                android:hint="@string/ai_enter_model"
+                                android:saveEnabled="false"
+                                android:singleLine="true" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+
+                    <ImageButton
+                        android:id="@+id/btnRefreshModels"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:src="@drawable/aa_refresh"
+                        android:contentDescription="@string/ai_refresh_action"
+                        app:tint="@color/aa_accent" />
+                </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="64dp"
+                    android:background="@color/aa_line" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="80dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="15dp"
+                    android:paddingEnd="6dp"
+                    android:paddingVertical="7dp">
+
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="13dp"
+                        android:padding="8dp"
+                        android:background="@drawable/aa_icon_tile"
+                        android:contentDescription="@null"
+                        app:tint="@color/aa_accent"
+                        android:src="@drawable/aa_address" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/AaCaption"
+                            android:labelFor="@+id/etAiBaseUrl"
+                            android:text="@string/setting_bill_one_api_uri" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/tilAiBaseUrl"
+                            style="@style/AaField"
+                            android:layout_width="match_parent"
+                            android:layout_weight="0"
+                            app:endIconMode="clear_text">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@id/etAiBaseUrl"
+                                style="@style/AaFieldText"
+                                android:inputType="textUri|textMultiLine"
+                                android:hint="@string/ai_enter_url"
+                                android:saveEnabled="false"
+                                android:textSize="14sp"
+                                android:maxLines="3"
+                                android:imeOptions="actionNext" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+                </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="64dp"
+                    android:background="@color/aa_line" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="80dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="15dp"
+                    android:paddingEnd="6dp"
+                    android:paddingVertical="7dp">
+
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="13dp"
+                        android:padding="8dp"
+                        android:background="@drawable/aa_icon_tile"
+                        android:contentDescription="@null"
+                        app:tint="@color/aa_accent"
+                        android:src="@drawable/aa_key" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/AaCaption"
+                            android:labelFor="@+id/etAiToken"
+                            android:text="@string/ai_token_hint" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            android:id="@+id/tilAiToken"
+                            style="@style/AaField"
+                            android:layout_width="match_parent"
+                            android:layout_weight="0"
+                            app:endIconMode="password_toggle">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@id/etAiToken"
+                                style="@style/AaFieldText"
+                                android:inputType="textPassword"
+                                android:hint="@string/ai_enter_key"
+                                android:saveEnabled="false"
+                                android:singleLine="true" />
+                        </com.google.android.material.textfield.TextInputLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 
-    </com.google.android.material.card.MaterialCardView>
+    <TextView
+        android:id="@+id/tvTestResultContent"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:paddingVertical="6dp"
+        android:textAppearance="@style/AaCaption"
+        android:accessibilityLiveRegion="polite"
+        android:visibility="gone" />
 
-
+    <LinearLayout
+        android:id="@+id/aiActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="14dp"
+        android:orientation="horizontal">
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnTestAi"
+            style="@style/AaSecondary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="10dp"
+            android:text="@string/ai_test_connection"
+            app:icon="@drawable/aa_pulse"
+            app:iconSize="19dp"
+            app:iconPadding="6dp"
+            app:iconGravity="textStart" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSaveAi"
+            style="@style/AaPrimary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/btn_save" />
+    </LinearLayout>
 </LinearLayout>

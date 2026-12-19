@@ -37,6 +37,9 @@ interface SettingDao {
     @Query("SELECT * FROM SettingModel")
     suspend fun load(): List<SettingModel>
 
+    @Query("SELECT * FROM SettingModel WHERE `key` IN (:keys)")
+    suspend fun loadKeys(keys: List<String>): List<SettingModel>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertChanged(values: List<SettingModel>)
 

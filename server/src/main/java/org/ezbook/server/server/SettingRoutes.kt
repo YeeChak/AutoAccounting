@@ -16,11 +16,13 @@
 package org.ezbook.server.server
 
 import io.ktor.application.call
+import io.ktor.request.receive
 import io.ktor.request.receiveText
 import io.ktor.response.respond
 import io.ktor.routing.Route
 import io.ktor.routing.post
 import io.ktor.routing.route
+import org.ezbook.server.ai.AiConnection
 import org.ezbook.server.db.Db
 import org.ezbook.server.db.model.SettingModel
 import org.ezbook.server.models.ResultModel
@@ -74,6 +76,16 @@ fun Route.settingRoutes() {
          */
         post("/list") {
             call.respond(ResultModel.ok(Db.get().settingDao().load()))
+        }
+
+        post("/ai") {
+            val values = call.receive<Map<String, String>>()
+            if (values.keys != AiConnection.keys.toSet()) {
+                call.respond(ResultModel.error(400, "Incomplete AI settings"))
+                return@post
+            }
+            Db.get().settingDao().applyChanges(values)
+            call.respond(ResultModel.ok("OK"))
         }
     }
 }

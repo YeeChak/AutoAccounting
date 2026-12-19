@@ -44,6 +44,14 @@ flowchart TD
 
 模块清单见 [settings.gradle.kts](../settings.gradle.kts)。`:shell` 提供 Root/Shizuku 支持，`:tap` 处理背部触发，`:dex` 和 `:hook` 提供注入相关能力。修改 Xposed 入口前查阅 [Xposed 模块说明](../app/src/main/java/net/ankio/auto/xposed/README.md)。
 
+## AI 接口与设置
+
+[AiEndpoint](../server/src/main/java/org/ezbook/server/ai/AiEndpoint.kt) 区分协议、预设与旧版名称。新增兼容平台通常只需增加预设。实际请求经 [AiManager](../server/src/main/java/org/ezbook/server/ai/AiManager.kt) 读取一次配置快照，[ProtocolProvider](../server/src/main/java/org/ezbook/server/ai/providers/ProtocolProvider.kt) 负责 HTTP 和事件流，[AiWire](../server/src/main/java/org/ezbook/server/ai/providers/AiWire.kt) 处理各协议的图文格式与最终输出。
+
+模型列表和测试请求使用临时参数。未传密钥时，不能用自定义地址重定向已有密钥。保存时 `PrefManager.saveAi` 在同一同步锁内写入服务侧配置和 MMKV。跨进程模式使用 `POST /setting/ai` 批量保存四个 AI 字段。启动同步仍以 MMKV 为准。
+
+协议测试位于 `app/src/test/java/net/ankio/auto/service/` 下的 `AiEndpointTest`、`AiProtocolTest` 和 `AiTransportTest`，使用回环 HTTP 和合成输入。线上密钥与支付截图不得加入样本。
+
 ## 识别请求的生命周期
 
 1. **触发与就绪**。磁贴通过 `FloatingWindowTriggerActivity` 拉起 `CoreService`。检查忙碌、锁屏、横屏免打扰和无障碍实例。等待通知栏收起及窗口可用，在同一页面采集包名与签名。服务开启状态不能替代实例就绪检查。

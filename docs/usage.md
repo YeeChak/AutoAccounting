@@ -31,6 +31,22 @@ AutoAccounting 在手机上采集和整理账单。选择 ezBookkeeping 后，�
 - 只依靠无障碍时，若第一次可以识别、第二次需要重新授权，请检查服务是否在识别完成后被停用。需要连续使用时可开启无障碍保活。
 - 自动触发依赖已记住的页面。先手动识别目标页面，按提示记住。页面更新后若匹配失效，检查页面签名并重新记录。
 
+### 选择 AI 平台和接口
+
+打开「设置 → AI 助手 → AI 配置」。平台预设用于填写地址和模型。自建服务、其他兼容平台或代理选「自定义」，输入服务商提供的 Base URL。可以直接填写模型 ID，刷新模型列表失败不会清空已填的名称。
+
+| 接口格式 | 适用场景 | 请求路径示例 |
+| --- | --- | --- |
+| OpenAI Chat Completions | 传统 OpenAI 兼容服务 | `/v1/chat/completions` |
+| OpenAI Responses | 支持 Responses 的模型，单次请求设置 `store=false` | `/v1/responses` |
+| Anthropic Messages | Claude 或提供 Messages 的兼容服务 | `/v1/messages` |
+| Google Gemini | 原生 Gemini 接口 | `/v1beta/models/{model}:generateContent` |
+
+- [千问 AI 平台](https://platform.qianwenai.com/docs/api-reference/chat/openai-responses)的 Chat 和 Responses 可以使用同一地域的 OpenAI 兼容地址。切换时保留已有域名，模型需同时支持所选格式和所需的图片输入能力。
+- [阿里云百炼](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope)新建配置建议复制对应业务空间的地址，或替换预设中的 `{WorkspaceId}`。已配置的 DashScope 旧地址可以继续使用。不同平台和地域的密钥不能假定通用。
+- 「保存」直接保存，不发送模型请求。「测试并保存」发送简短的文字请求，成功后保存。仅切换预设、刷新模型列表或测试失败都不会改写日常配置。配置与 AI 总开关分开管理。
+- 旧版配置仍按原接口、模型和服务地址使用。原有 OpenAI 兼容服务可以在当前平台或「自定义」下编辑。切回 Chat 只需选中 Chat 后保存。
+
 ### 为什么视觉识别失败后有时没有自动重试
 
 | 屏幕背后发生的事 | 应用如何处理 | 建议 |

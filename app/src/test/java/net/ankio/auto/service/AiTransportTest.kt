@@ -6,10 +6,6 @@ import org.junit.Test
 
 class AiTransportTest {
     private class Provider : BaseAIProvider() {
-        override val name = "test"
-        override val apiUri = ""
-        override val createKeyUri = ""
-        override var model = "test"
         override suspend fun getAvailableModels() = emptyList<String>()
         override suspend fun request(system: String, user: String, image: String, onChunk: ((String) -> Unit)?) =
             error("no network")

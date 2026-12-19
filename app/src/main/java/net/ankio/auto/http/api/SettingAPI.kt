@@ -23,6 +23,11 @@ import net.ankio.auto.storage.Logger
 import org.ezbook.server.tools.runCatchingExceptCancel
 
 object SettingAPI {
+    suspend fun setAi(values: Map<String, String>) {
+        val result = LocalNetwork.post<String>("setting/ai", com.google.gson.Gson().toJson(values)).getOrThrow()
+        check(result.code == 200) { "Could not sync AI settings" }
+    }
+
     /**
      * 获取设置
      */

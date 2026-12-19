@@ -37,6 +37,7 @@ import net.ankio.auto.storage.Logger
 import net.ankio.auto.xposed.XposedModule
 import org.ezbook.server.constant.DefaultData
 import org.ezbook.server.constant.Setting
+import org.ezbook.server.ai.AiEndpoint
 import java.io.File
 
 
@@ -567,7 +568,22 @@ object PrefManager {
         get() = getBoolean(Setting.FEATURE_AI_AVAILABLE, DefaultData.FEATURE_AI_AVAILABLE)
         set(value) = putBoolean(Setting.FEATURE_AI_AVAILABLE, value)
 
-    /** 旧版 Provider 名称（兼容用） */
+    /** Persist the endpoint, model and token together so recognition cannot mix two accounts. */
+    suspend fun saveAi(endpoint: AiEndpoint, token: String) = withContext(Dispatchers.IO) {
+        val values = mapOf(
+            Setting.API_PROVIDER to endpoint.protocol.id,
+            Setting.API_URI to endpoint.baseUrl,
+            Setting.API_MODEL to endpoint.model,
+            Setting.API_KEY to token
+        )
+        syncMutex.withLock {
+            if (WorkMode.isOcrOrLSPatch()) Db.syncSettings(autoApp, values)
+            else SettingAPI.setAi(values)
+            pref.edit { values.forEach { (key, value) -> putString(key, value) } }
+        }
+    }
+
+    /** Current protocol ID, or the legacy platform name in older installations and backups. */
     var apiProvider: String
         get() = getString(Setting.API_PROVIDER, DefaultData.API_PROVIDER)
         set(value) = putString(Setting.API_PROVIDER, value)

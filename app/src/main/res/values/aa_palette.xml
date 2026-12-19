@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="aa_canvas">#F3F5F9</color>
+    <color name="aa_surface">#FFFFFF</color>
+    <color name="aa_surface_high">#FFFFFF</color>
+    <color name="aa_ink">#141D30</color>
+    <color name="aa_secondary">#576479</color>
+    <color name="aa_muted">#66728A</color>
+    <color name="aa_line">#E6EAF1</color>
+    <color name="aa_accent">#1557CE</color>
+    <color name="aa_tint">#E8F0FF</color>
+    <color name="aa_well">#E6EAF2</color>
+    <color name="aa_edge">#0D182548</color>
+    <color name="aa_accent_ink">#FFFFFF</color>
+    <color name="aa_good">#08785B</color>
+    <color name="aa_good_bg">#DDF6EF</color>
+    <color name="aa_warm">#AB5716</color>
+    <color name="aa_warm_bg">#FFF0DF</color>
+    <color name="aa_rose">#BC374D</color>
+    <color name="aa_rose_bg">#FFE9ED</color>
+    <color name="aa_violet">#6C43B9</color>
+    <color name="aa_violet_bg">#F1EAFF</color>
+    <color name="aa_quiet">#F0F3F8</color>
+</resources>

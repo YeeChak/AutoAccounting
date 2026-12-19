@@ -359,11 +359,10 @@
     <string name="setting_ai_config_summary">Configure AI model and API settings</string>
     <string name="setting_ai_feature_available">Enable AI Features</string>
     <string name="setting_ai_feature_available_summary">Master switch for AI recognition and analysis</string>
-    <string name="ai_test_connection">Test Connection</string>
-    <string name="ai_test_result">Test Result</string>
-    <string name="ai_test_success_message">AI connection successful! The model is working properly.</string>
+    <string name="ai_test_connection">Test and save</string>
+    <string name="ai_test_success_message">Connected and saved</string>
     <string name="ai_test_failed_message">AI connection failed: %s</string>
-    <string name="ai_test_no_config">Please configure provider, model and API key first</string>
+    <string name="ai_test_no_config">Enter an API address, model ID and key</string>
     <string name="setting_backup_to_local">Backup to local</string>
     <string name="setting_backup_to_local_summary">Export data to local file</string>
     <string name="setting_restore_from_local">Restore from local</string>
@@ -603,10 +602,20 @@
     <string name="ai_settings_subtitle">Configure your preferred AI service, model, and API token</string>
 
     <!-- Form hints / labels -->
-    <string name="ai_provider_hint">AI Provider</string>
-    <string name="ai_model_hint">AI Model</string>
-    <string name="ai_token_hint">API Token</string>
-    <string name="ai_get_token">Get Token</string>
+    <string name="ai_provider_hint">Platform preset</string>
+    <string name="ai_preset_custom">Custom</string>
+    <string name="ai_preset_qwen">Qianwen AI</string>
+    <string name="ai_preset_bailian">Alibaba Cloud Model Studio</string>
+    <string name="ai_protocol_chat">Chat</string>
+    <string name="ai_protocol_responses">Responses</string>
+    <string name="ai_protocol_messages">Messages</string>
+    <string name="ai_invalid_url">Enter a valid API address</string>
+    <string name="ai_bailian_workspace">Replace {WorkspaceId} with your workspace ID or paste the URL from Model Studio</string>
+    <string name="ai_saved">AI settings saved</string>
+    <string name="ai_save_failed">Unable to save. Check the local service and try again.</string>
+    <string name="ai_models_manual">Model list unavailable. You can still enter a model ID.</string>
+    <string name="ai_token_hint">API Key</string>
+    <string name="ai_get_token">Get key</string>
 
     <!-- Usage chip section -->
 
@@ -1173,4 +1182,11 @@
     <string name="ezb_status_failed">Sync failed. Check the bill and server settings.</string>
     <string name="ezb_status_unknown">Pending sync. No further status available.</string>
     <string name="ezb_status_review_failed">Could not verify the transaction. Check the remote ID, bill and connection.</string>
+    <string name="ai_format_title">API format</string>
+    <string name="ai_connection_title">Connection</string>
+    <string name="ai_model_label">Model</string>
+    <string name="ai_enter_model">Select or enter a model</string>
+    <string name="ai_enter_url">Base URL</string>
+    <string name="ai_enter_key">Enter your API key</string>
+    <string name="ai_refresh_action">Refresh model list</string>
 </resources>

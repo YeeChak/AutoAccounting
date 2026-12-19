@@ -460,7 +460,7 @@ class BillService(
                     null to null
                 } else {
                     bill.apply {
-                        ruleName = "${SettingUtils.apiProvider()} 生成"
+                        ruleName = "${SettingUtils.aiSourceName()} 生成"
                         state = BillState.Wait2Edit
                         this.app = app
                         ServerLog.d("AI parsed: type=$type, money=$money, shop=$shopName")

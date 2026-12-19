@@ -342,11 +342,10 @@
     <string name="setting_ai_config_summary">配置 AI 模型和 API 设置</string>
     <string name="setting_ai_feature_available">启用 AI 功能</string>
     <string name="setting_ai_feature_available_summary">AI 功能总开关，关闭后将禁用识别与分析</string>
-    <string name="ai_test_connection">测试连接</string>
-    <string name="ai_test_result">测试结果</string>
-    <string name="ai_test_success_message">AI 连接成功！模型工作正常。</string>
+    <string name="ai_test_connection">测试并保存</string>
+    <string name="ai_test_success_message">连接成功，配置已保存</string>
     <string name="ai_test_failed_message">AI 连接失败：%s</string>
-    <string name="ai_test_no_config">请先配置服务商、模型和 API 密钥</string>
+    <string name="ai_test_no_config">请填写 API 地址、模型名称和密钥</string>
     <string name="setting_backup_to_local">备份到本地</string>
     <string name="setting_backup_to_local_summary">导出数据到本地文件</string>
     <string name="setting_restore_from_local">从本地恢复</string>
@@ -565,10 +564,20 @@
     <string name="ai_settings_subtitle">配置您首选的 AI 服务、模型和 API 令牌</string>
 
     <!-- Form hints / labels -->
-    <string name="ai_provider_hint">AI 提供商</string>
-    <string name="ai_model_hint">AI 模型</string>
-    <string name="ai_token_hint">API 令牌</string>
-    <string name="ai_get_token">获取令牌</string>
+    <string name="ai_provider_hint">平台预设</string>
+    <string name="ai_preset_custom">自定义</string>
+    <string name="ai_preset_qwen">千问 AI 平台</string>
+    <string name="ai_preset_bailian">阿里云百炼</string>
+    <string name="ai_protocol_chat">Chat</string>
+    <string name="ai_protocol_responses">Responses</string>
+    <string name="ai_protocol_messages">Messages</string>
+    <string name="ai_invalid_url">请输入有效的 API 地址</string>
+    <string name="ai_bailian_workspace">将 {WorkspaceId} 替换为百炼业务空间 ID，或粘贴控制台提供的完整地址</string>
+    <string name="ai_saved">AI 配置已保存</string>
+    <string name="ai_save_failed">保存失败，请检查本地服务后重试</string>
+    <string name="ai_models_manual">未获取到模型列表，仍可手动填写模型名</string>
+    <string name="ai_token_hint">API Key</string>
+    <string name="ai_get_token">获取密钥</string>
 
     <string name="action_run">运行</string>
     <string name="ai_assist">AI 辅助</string>
@@ -1136,4 +1145,11 @@
     <string name="ezb_status_failed">上次同步失败，请检查账单和服务器配置。</string>
     <string name="ezb_status_unknown">待同步，暂无更多状态信息。</string>
     <string name="ezb_status_review_failed">未能确认交易，请检查远端 ID、账单和连接后再核对。</string>
+    <string name="ai_format_title">接口格式</string>
+    <string name="ai_connection_title">连接信息</string>
+    <string name="ai_model_label">模型</string>
+    <string name="ai_enter_model">选择或输入模型名称</string>
+    <string name="ai_enter_url">填写服务地址</string>
+    <string name="ai_enter_key">填写密钥</string>
+    <string name="ai_refresh_action">刷新模型列表</string>
 </resources>

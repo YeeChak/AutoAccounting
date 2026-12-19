@@ -30,6 +30,37 @@ import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 object LocalNetwork {
+    private val streamClient by lazy {
+        OkHttpClient.Builder()
+            .readTimeout(5, TimeUnit.MINUTES)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .proxy(Proxy.NO_PROXY)
+            .build()
+    }
+
+    internal fun readAiEvents(source: okio.BufferedSource, onEvent: (String, String) -> Unit) {
+        var event = "message"
+        val lines = mutableListOf<String>()
+        while (true) {
+            val line = source.readUtf8Line() ?: error("AI stream interrupted")
+            when {
+                line.startsWith("event:") -> event = line.substringAfter(':').trim()
+                line.startsWith("data:") -> lines.add(line.substringAfter(':').removePrefix(" "))
+                line.isEmpty() && lines.isNotEmpty() -> {
+                    val data = lines.joinToString("\n")
+                    when {
+                        event == "error" -> return onEvent("error", data)
+                        data == "[DONE]" -> return onEvent("done", "")
+                        data != "[START]" -> onEvent(event, data)
+                    }
+                    lines.clear()
+                    event = "message"
+                }
+            }
+        }
+    }
+
     // 1. 复用同一个 OkHttpClient，按需配置超时 & 禁用代理
     val client by lazy {
         RequestsUtils()
@@ -101,15 +132,6 @@ object LocalNetwork {
         onEvent: (String, String) -> Unit
     ) = withContext(Dispatchers.IO) {
         val url = "${baseUrl}/${path.trimStart('/')}"
-
-        // 创建专用的OkHttpClient用于流式请求
-        val streamClient = OkHttpClient.Builder()
-            .readTimeout(5, TimeUnit.MINUTES)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .proxy(Proxy.NO_PROXY)
-            .build()
-
         val request = Request.Builder()
             .url(url)
             .addHeader("Content-Type", "application/json")
@@ -125,67 +147,11 @@ object LocalNetwork {
                     return@withContext
                 }
 
-
-                Logger.d("流式请求成功，开始读取数据流")
-                val source = response.body?.source()
-                if (source == null) {
-                    Logger.e("响应体为空")
-                    onEvent("error", "Empty response body")
-                    return@withContext
-                }
-
-                runCatchingExceptCancel {
-                    var lineCount = 0
-                    while (!source.exhausted()) {
-                        val line = source.readUtf8Line() ?: break
-                        lineCount++
-
-                        if (line.trim().isEmpty()) {
-                            continue // 跳过空行
-                        }
-
-                        Logger.d("读取第${lineCount}行: $line")
-
-                        // 处理SSE格式的数据
-                        when {
-                            line.startsWith("data: ") -> {
-                                val data = line.substring(6) // 移除"data: "前缀
-                                Logger.d("处理数据: ${data.take(100)}...")
-
-                                if (data == "[DONE]") {
-                                    Logger.d("收到完成信号")
-                                    break
-                                } else if (data == "[START]") {
-                                    Logger.d("SSE连接已建立")
-                                } else {
-                                    onEvent("message", data)
-                                }
-                            }
-
-                            line.startsWith("event: ") -> {
-                                val eventType = line.substring(7) // 移除"event: "前缀
-                                Logger.d("事件类型: $eventType")
-                            }
-
-                            line.startsWith("id: ") -> {
-                                val id = line.substring(4) // 移除"id: "前缀
-                                Logger.d("事件ID: $id")
-                            }
-
-                            else -> {
-                                Logger.d("未知SSE行: $line")
-                            }
-                        }
-                    }
-                    Logger.d("流式响应处理完成，共读取${lineCount}行")
-                }.onFailure {
-                    Logger.e("读取流式响应失败: ${it.message}", it)
-                    onEvent("error", it.message ?: "Unknown error")
-                }
+                val source = response.body?.source() ?: error("Empty AI stream")
+                readAiEvents(source, onEvent)
             }
         }.onFailure {
-            Logger.e("创建流式请求失败: ${it.message}", it)
-            onEvent("error", it.message ?: "Unknown error")
+            onEvent("error", "AI stream interrupted")
         }
     }
 }

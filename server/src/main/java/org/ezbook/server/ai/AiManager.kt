@@ -15,108 +15,84 @@
 
 package org.ezbook.server.ai
 
-import android.util.Log
-import org.ezbook.server.ai.providers.BaseAIProvider
-import org.ezbook.server.ai.providers.BigModelProvider
-import org.ezbook.server.ai.providers.ChatGPTProvider
-import org.ezbook.server.ai.providers.DeepSeekProvider
-import org.ezbook.server.ai.providers.GeminiProvider
-import org.ezbook.server.ai.providers.KimiProvider
-import org.ezbook.server.ai.providers.MiMoProvider
-import org.ezbook.server.ai.providers.OpenRouterProvider
-import org.ezbook.server.ai.providers.QWenProvider
-import org.ezbook.server.ai.providers.SiliconFlowProvider
-import org.ezbook.server.tools.SettingUtils
+import org.ezbook.server.ai.providers.ProtocolProvider
+import org.ezbook.server.constant.Setting
+import org.ezbook.server.db.Db
+import org.ezbook.server.tools.runCatchingExceptCancel
 
-/**
- * AI 管理器
- * 管理AI提供者，支持设置选择的AI提供者的url、模型、key
- */
-class AiManager {
+/** A model refresh or connection test never writes to the live recognition settings. */
+class AiManager private constructor() {
+    fun getProviderNames() = AiProtocol.entries.map { it.id }
 
-
-
-    // 所有可用的AI提供者列表
-    private val providers = mapOf(
-        "ChatGPT" to ChatGPTProvider(),
-        "DeepSeek" to DeepSeekProvider(),
-        "Gemini" to GeminiProvider(),
-        "Kimi" to KimiProvider(),
-        "智谱清言" to BigModelProvider(),
-        "OpenRouter" to OpenRouterProvider(),
-        "通义千问" to QWenProvider(),
-        "硅基流动" to SiliconFlowProvider(),
-        "小米MiMo" to MiMoProvider()
-    )
-
-    /**
-     * 获取所有可用的AI提供者名称
-     * @return 所有AI提供者名称列表
-     */
-    fun getProviderNames(): List<String> = providers.keys.toList()
-
-    /**
-     * 获取当前选择的AI提供者
-     * @return 当前选择的AI提供者实例
-     */
-    private suspend fun getCurrentProvider(): BaseAIProvider {
-        val providerName = SettingUtils.apiProvider()
-        return getProvider(providerName)
-    }
-
-    fun getProvider(providerName: String): BaseAIProvider {
-        return providers[providerName] ?: providers["DeepSeek"]!!
-    }
-
-    suspend fun getAvailableModels(providerName: String): List<String> =
-        getProvider(providerName).getAvailableModels()
-
-    suspend fun getProviderInfo(providerName: String): HashMap<String, String> {
-        val provider = getProvider(providerName)
-        return hashMapOf(
-            "apiUri" to provider.apiUri,
-            "apiModel" to provider.model,
-            "createKeyUri" to provider.createKeyUri
+    fun getProviderInfo(name: String): Map<String, String> {
+        val preset = when (AiProtocol.find(name)) {
+            AiProtocol.CHAT, AiProtocol.RESPONSES -> AiPreset.OPENAI
+            AiProtocol.MESSAGES -> AiPreset.ANTHROPIC
+            AiProtocol.GEMINI -> AiPreset.GEMINI
+            null -> null
+        }
+        val legacy = if (preset == null) runCatching { AiEndpoint.resolve(name, "", "") }.getOrNull() else null
+        return mapOf(
+            "apiUri" to (legacy?.baseUrl ?: preset?.base.orEmpty()),
+            "apiModel" to (legacy?.model ?: preset?.model.orEmpty()),
+            "createKeyUri" to (legacy?.preset ?: preset)?.keyPage.orEmpty()
         )
     }
-    /**
-     * 发送请求到当前AI服务
-     * @param image 可选，图片 Base64 或 data:image/xxx;base64,xxx，非空时以视觉模式调用
-     */
+
+    private suspend fun provider(params: Map<String, String>): ProtocolProvider {
+        if (params.containsKey("apiKey")) return AiConnection.draft(params).client()
+        val settings = Db.get().settingDao().loadKeys(AiConnection.keys).associate { it.key to it.value }
+        return AiConnection.saved(settings, params).client()
+    }
+
+    suspend fun getAvailableModels(params: Map<String, String>) = provider(params).getAvailableModels()
+
     suspend fun request(
         system: String,
         user: String,
-        provider: BaseAIProvider? = null,
-        image: String = ""
-    ): Result<String> {
-        return (provider ?: getCurrentProvider()).request(system, user, image, null)
-    }
-
-    /**
-     * 发送流式请求到当前AI服务
-     */
-    suspend fun requestStream(
-        system: String,
-        user: String,
-        provider: BaseAIProvider? = null,
+        params: Map<String, String> = emptyMap(),
         image: String = "",
-        onChunk: (String) -> Unit
-    ) {
-        (provider ?: getCurrentProvider()).request(system, user, image, onChunk)
+        onChunk: ((String) -> Unit)? = null
+    ): Result<String> = runCatchingExceptCancel {
+        provider(params).request(system, user, image, onChunk).getOrThrow()
     }
 
     companion object {
-        @Volatile
-        private var instance: AiManager? = null
+        private val instance = AiManager()
+        fun getInstance() = instance
+    }
+}
 
-        /**
-         * 获取AiManager单例实例
-         * @return AiManager实例
-         */
-        fun getInstance(): AiManager {
-            return instance ?: synchronized(this) {
-                instance ?: AiManager().also { instance = it }
+/** The key never participates in toString, preset lookup or model suggestions. */
+class AiConnection(val endpoint: AiEndpoint, private val key: String) {
+    fun client() = ProtocolProvider(endpoint, key)
+
+    companion object {
+        val keys = listOf(Setting.API_PROVIDER, Setting.API_URI, Setting.API_MODEL, Setting.API_KEY)
+
+        fun draft(params: Map<String, String>): AiConnection {
+            val endpoint = AiEndpoint.resolve(
+                params["provider"].orEmpty(), params["apiUri"].orEmpty(), params["model"].orEmpty()
+            )
+            return AiConnection(endpoint, params["apiKey"].orEmpty())
+        }
+
+        fun saved(settings: Map<String, String>, params: Map<String, String>): AiConnection {
+            // A stored credential can only be used against the already configured service.
+            require(params["apiUri"].isNullOrBlank() && params["model"].isNullOrBlank()) {
+                "Custom settings require an API key"
             }
+            val saved = AiEndpoint.resolve(
+                settings[Setting.API_PROVIDER].orEmpty(), settings[Setting.API_URI].orEmpty(),
+                settings[Setting.API_MODEL].orEmpty()
+            )
+            val requested = params["provider"].orEmpty()
+            val endpoint = if (requested.isEmpty() || requested == settings[Setting.API_PROVIDER]) saved else {
+                val protocol = requireNotNull(AiProtocol.find(requested)) { "Unknown protocol" }
+                require(saved.preset.supports(protocol)) { "Unsupported protocol" }
+                saved.switchTo(protocol)
+            }
+            return AiConnection(endpoint, settings[Setting.API_KEY].orEmpty())
         }
     }
 }

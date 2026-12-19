@@ -17,6 +17,9 @@ package org.ezbook.server.tools
 
 import org.ezbook.server.Server
 import org.ezbook.server.constant.DefaultData
+import org.ezbook.server.ai.AiEndpoint
+import org.ezbook.server.ai.AiPreset
+import org.ezbook.server.ai.AiProtocol
 import org.ezbook.server.constant.Setting
 import org.ezbook.server.db.Db
 
@@ -229,6 +232,22 @@ object SettingUtils {
 
     /** 直连 API 提供商 */
     suspend fun apiProvider(): String = getString(Setting.API_PROVIDER, DefaultData.API_PROVIDER)
+
+    /** The bill source is the service, even if it speaks an OpenAI-compatible protocol. */
+    suspend fun aiSourceName(): String {
+        val name = apiProvider()
+        if (AiProtocol.find(name) == null) return name
+        val endpoint = runCatching { AiEndpoint.resolve(name, apiUri(""), "") }.getOrNull() ?: return name
+        return when (endpoint.preset) {
+            AiPreset.QWEN -> "千问AI平台"
+            AiPreset.BAILIAN -> "阿里云百炼"
+            AiPreset.OPENAI -> "OpenAI"
+            AiPreset.ANTHROPIC -> "Anthropic"
+            AiPreset.DEEPSEEK -> "DeepSeek"
+            AiPreset.GEMINI -> "Gemini"
+            AiPreset.CUSTOM -> "自定义 AI"
+        }
+    }
 
     /** 设置：直连 API 提供商 */
     suspend fun setApiProvider(value: String) = setString(Setting.API_PROVIDER, value)

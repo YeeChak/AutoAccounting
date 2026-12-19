@@ -17,7 +17,6 @@ package org.ezbook.server.server
 
 import io.ktor.application.call
 import io.ktor.http.ContentType
-import io.ktor.http.HttpStatusCode
 import io.ktor.request.receive
 import io.ktor.response.respond
 import io.ktor.response.respondTextWriter
@@ -27,99 +26,58 @@ import io.ktor.routing.post
 import io.ktor.routing.route
 import org.ezbook.server.ai.AiManager
 import org.ezbook.server.models.ResultModel
-import org.ezbook.server.log.ServerLog
-import org.ezbook.server.tools.SettingUtils
 import org.ezbook.server.tools.runCatchingExceptCancel
 
 fun Route.aiApiRoutes() {
+    val manager = AiManager.getInstance()
     route("/ai") {
-        // helpers: 统一解析与应用前端传入的 Provider/Key/URL/Model
-        suspend fun applyIncomingSettings(params: Map<String, String>) {
-            val providerName = params["provider"].orEmpty()
-            val apiKey = params["apiKey"].orEmpty()
-            val apiUri = params["apiUri"].orEmpty()
-            val model = params["model"].orEmpty()
-
-            if (providerName.isNotEmpty()) SettingUtils.setApiProvider(providerName)
-            if (apiKey.isNotEmpty()) SettingUtils.setApiKey(apiKey)
-            if (apiUri.isNotEmpty()) SettingUtils.setApiUri(apiUri)
-            if (model.isNotEmpty()) SettingUtils.setApiModel(model)
-        }
-
-        fun resolveProvider(params: Map<String, String>) =
-            params["provider"].orEmpty().takeIf { it.isNotEmpty() }
-                ?.let { AiManager.getInstance().getProvider(it) }
-
-        fun systemOf(params: Map<String, String>) = params["system"] ?: ""
-        fun userOf(params: Map<String, String>) = params["user"] ?: ""
-
         get("/providers") {
-            call.respond(
-                HttpStatusCode.OK,
-                ResultModel.ok(AiManager.getInstance().getProviderNames())
-            )
+            call.respond(ResultModel.ok(manager.getProviderNames()))
         }
-        // 获取模型列表（可选 provider 参数）
+
+        get("/info") {
+            call.respond(ResultModel.ok(manager.getProviderInfo(call.request.queryParameters["provider"].orEmpty())))
+        }
+
         post("/models") {
             val body = call.receive<Map<String, String>>()
-            applyIncomingSettings(body)
-            val list = AiManager.getInstance().getAvailableModels(body["provider"].orEmpty())
-            call.respond(HttpStatusCode.OK, ResultModel.ok(list))
+            runCatchingExceptCancel { manager.getAvailableModels(body) }.fold(
+                onSuccess = { call.respond(ResultModel.ok(it)) },
+                onFailure = { call.respond(ResultModel.error(500, "Cannot load models")) }
+            )
         }
 
-        // 获取当前 Provider 信息（apiUri、apiModel）；可选 provider 参数
-        get("/info") {
-            val providerName = call.request.queryParameters["provider"].orEmpty()
-            SettingUtils.setApiProvider(providerName)
-            val info = AiManager.getInstance().getProviderInfo(providerName)
-            call.respond(HttpStatusCode.OK, ResultModel.ok(info))
-        }
-
-        // 发送请求（支持前端传入 provider/apiUri/apiKey/model 参数构造临时 Provider）
         post("/request") {
             val body = call.receive<Map<String, String>>()
-            applyIncomingSettings(body)
-            val provider = resolveProvider(body)
-            val result = AiManager.getInstance().request(systemOf(body), userOf(body), provider)
-            result.fold(
-                onSuccess = { resp -> call.respond(HttpStatusCode.OK, ResultModel.ok(resp)) },
-                onFailure = { e ->
-                    call.respond(
-                        HttpStatusCode.OK,
-                        ResultModel.error(500, e.message ?: "")
-                    )
-                }
+            manager.request(
+                body["system"].orEmpty(), body["user"].orEmpty(), body, body["image"].orEmpty()
+            ).fold(
+                onSuccess = { call.respond(ResultModel.ok(it)) },
+                onFailure = { call.respond(ResultModel.error(500, it.publicMessage())) }
             )
-
         }
 
-        // 流式请求（SSE）
         post("/request/stream") {
             val body = call.receive<Map<String, String>>()
-            applyIncomingSettings(body)
-            val provider = resolveProvider(body)
-
             call.respondTextWriter(ContentType.Text.EventStream) {
-                runCatchingExceptCancel {
-                    write("data: [START]\n\n")
+                write("data: [START]\n\n")
+                flush()
+                manager.request(
+                    body["system"].orEmpty(), body["user"].orEmpty(), body, body["image"].orEmpty()
+                ) { chunk ->
+                    write("data: " + chunk.lines().joinToString("\ndata: ") + "\n\n")
                     flush()
-
-                    AiManager.getInstance()
-                        .requestStream(systemOf(body), userOf(body), provider) { chunk ->
-                            write("data: $chunk\n\n")
-                            flush()
-                        }
-
-                    write("data: [DONE]\n\n")
-                    flush()
-
-                }.onFailure {
-                    ServerLog.e("catch error: ${it.message}", it)
-                    write("event: error\n")
-                    write("data: ${it.message}\n\n")
-                    flush()
-                }
+                }.fold(
+                    onSuccess = { write("data: [DONE]\n\n") },
+                    onFailure = { write("event: error\ndata: ${it.publicMessage()}\n\n") }
+                )
+                flush()
             }
         }
     }
 }
+
+// Network exceptions can contain URLs, header values or raw provider data.
+private fun Throwable.publicMessage(): String =
+    message?.takeIf { it.matches(Regex("AI HTTP [0-9]{3}")) }
+        ?: if (this is java.io.InterruptedIOException) "AI request timed out" else "AI request failed"
