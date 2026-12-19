@@ -68,6 +68,16 @@ abstract class BaseAIProvider {
         .readTimeout(5, TimeUnit.MINUTES)
         .build()
 
+    // 视觉识别需要保留一帧用于失败回退，限制等待时间，复用现有连接池。
+    private val visionClient by lazy {
+        client.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    protected fun recognitionClient(image: String) = if (image.isBlank()) client else visionClient
+
     protected val gson = Gson()
 
     fun String.removeThink(): String {

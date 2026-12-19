@@ -48,7 +48,8 @@ private suspend fun ApplicationCall.toAnalysisParams(): AnalysisParams {
         fromAppData = request.queryParameters["fromAppData"].toBoolean(),
         data = data,
         image = image,
-        manual = request.queryParameters["manual"].toBoolean()
+        manual = request.queryParameters["manual"].toBoolean(),
+        localOnly = !isImage && request.queryParameters["localOnly"].toBoolean()
     )
 }
 
@@ -62,5 +63,9 @@ data class AnalysisParams(
     val data: String,
     val image: String = "",
     /** 手动触发（如 OCR 手动触发）时为 true，此时 AI 识别不受开关限制 */
-    val manual: Boolean = false
+    val manual: Boolean = false,
+    val localOnly: Boolean = false
 )
+
+// 仅在视觉服务失败且尚未写入账单时返回。普通超时或 5xx 不能安全地重发。
+const val VISION_LOCAL_FALLBACK = 460

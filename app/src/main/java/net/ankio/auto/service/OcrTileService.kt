@@ -38,7 +38,10 @@ class OcrTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        val intent = OCRIntent().toIntent().apply { putExtra("manual", true) }
+        val intent = OCRIntent().toIntent().apply {
+            putExtra("manual", true)
+            putExtra(OcrService.EXTRA_FROM_TILE, true)
+        }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val options = ActivityOptions.makeBasic()

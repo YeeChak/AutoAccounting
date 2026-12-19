@@ -7,7 +7,7 @@ sealed class EzBookkeepingException(
 ) : Exception(message, cause) {
     class ConfigError(message: String) : EzBookkeepingException(message)
     class AuthError : EzBookkeepingException("Authentication failed. Check the API token and server access settings.")
-    class MappingError(message: String) : EzBookkeepingException(message)
+    class MappingError(message: String, val accountIssue: EzAccountIssue? = null) : EzBookkeepingException(message)
     class ApiError(val httpCode: Int, val errorCode: Int?, val serverMessage: String) :
         EzBookkeepingException("Server request failed (HTTP $httpCode, API ${errorCode ?: "—"}).")
     class Queued : EzBookkeepingException("Saved locally for automatic retry.")

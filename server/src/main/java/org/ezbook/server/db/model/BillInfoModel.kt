@@ -16,12 +16,19 @@
 package org.ezbook.server.db.model
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.tools.MD5HashTable
 
-@Entity
+@Entity(
+    indices = [
+        Index(value = ["money", "groupId", "time"]),
+        Index(value = ["state", "groupId"]),
+        Index(value = ["groupId", "time"])
+    ]
+)
 data class BillInfoModel(
     @PrimaryKey(autoGenerate = true)
     var id: Long = 0L,

@@ -244,6 +244,12 @@ object PrefManager {
         get() = getString("ezbookkeeping_bill_links", "")
         set(value) = pref.edit { putString("ezbookkeeping_bill_links", value) }
 
+    internal fun assetOrder(scope: String): String = getString("asset_order_v1_$scope", "")
+
+    internal fun saveAssetOrder(scope: String, order: String) {
+        pref.edit { putString("asset_order_v1_$scope", order) }
+    }
+
     var ezBookkeepingMetadataCache: String
         get() = getString("ezbookkeeping_metadata_cache", "")
         set(value) = pref.edit { putString("ezbookkeeping_metadata_cache", value) }
@@ -457,6 +463,10 @@ object PrefManager {
     var ocrShowAnimation: Boolean
         get() = getBoolean(Setting.OCR_SHOW_ANIMATION, DefaultData.OCR_SHOW_ANIMATION)
         set(value) = putBoolean(Setting.OCR_SHOW_ANIMATION, value)
+
+    var ocrTileVibration: Boolean
+        get() = getBoolean("ocr_tile_vibration", false)
+        set(value) = putBoolean("ocr_tile_vibration", value)
 
     /** 常驻后台识别：开启时无障碍持续运行；关闭时 OCR 结束后自动停止无障碍 */
     var ocrAccessibilityKeepAlive: Boolean

@@ -55,6 +55,11 @@ class ActionButtonsComponent(
 
     private var onCancelClickListener: (() -> Unit)? = null
     private var onConfirmClickListener: (() -> Unit)? = null
+    internal var beforeConfirm: () -> Boolean = { true }
+
+    internal fun showDeferLabel() {
+        binding.cancelButton.setText(net.ankio.auto.R.string.ezb_defer_bill)
+    }
 
     private lateinit var billInfoModel: BillInfoModel
 
@@ -130,6 +135,7 @@ class ActionButtonsComponent(
         }
 
         binding.confirmButton.setOnClickListener {
+            if (!beforeConfirm()) return@setOnClickListener
             if (binding.checkboxRememberCategory.isChecked) {
                 // 仅当分类被用户明确修改，且当前账单不需要再自动分类时，才执行自动记忆
                 if (initialCateName != billInfoModel.cateName && !billInfoModel.needReCategory()) {

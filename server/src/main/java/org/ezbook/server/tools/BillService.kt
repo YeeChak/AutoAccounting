@@ -40,6 +40,7 @@ import org.ezbook.server.intent.BillInfoIntent
 import org.ezbook.server.models.BillResultModel
 import org.ezbook.server.models.ResultModel
 import org.ezbook.server.server.AnalysisParams
+import org.ezbook.server.server.VISION_LOCAL_FALLBACK
 import org.ezbook.server.server.resolveBookByNameOrDefault
 import java.io.Closeable
 import java.text.SimpleDateFormat
@@ -134,7 +135,7 @@ class BillService(
      * 分析账单数据的主要入口方法
      *
      * 根据参数配置，可以选择使用规则引擎或AI进行账单分析。
-     * 如果规则分析失败，会自动回退到AI分析。
+     * 图片优先视觉模型，普通文本优先规则，视觉请求失败后的本地重试不再调用 AI。
      * 分析完成后会进行分类处理和后续业务逻辑处理。
      *
      * @param analysisParams 分析参数，包含应用名、数据类型、是否使用AI等配置
@@ -166,6 +167,20 @@ class BillService(
                 }
                 hash.put(key)
             }
+            val start = System.currentTimeMillis()
+            val localOnly = dataType == DataType.OCR && analysisParams.localOnly
+            val vision = dataType == DataType.OCR && analysisParams.image.isNotBlank()
+            // 图片请求在任何写操作之前完成。只有明确失败才允许客户端用同一帧重试。
+            val visionBill = if (vision) {
+                val (bill, error) = analyzeWithAI(
+                    analysisParams.app, analysisParams.data, dataType, analysisParams.image, analysisParams.manual
+                )
+                if (error != null) {
+                    return@withContext ResultModel<BillResultModel>(VISION_LOCAL_FALLBACK, error, null)
+                }
+                bill
+            } else null
+
             // 3) 如有需要，先持久化原始数据
             val appDataModel: AppDataModel? = if (!analysisParams.fromAppData) {
                 AppDataModel().apply {
@@ -179,9 +194,11 @@ class BillService(
                 }
             } else null
 
-            // 4) 分析：保持“先规则，后AI”的顺序
-            val start = System.currentTimeMillis()
-            val ruleMatchResult = analyzeWithRule(analysisParams.app, analysisParams.data, dataType)
+            val ruleMatchResult = if (vision) {
+                RuleMatchResult(visionBill, matchedDisabled = false)
+            } else {
+                analyzeWithRule(analysisParams.app, analysisParams.data, dataType)
+            }
             if (ruleMatchResult.matchedDisabled) {
                 // 命中禁用规则：直接丢弃，避免触发 AI 与后续账单流程
                 appDataModel?.let { model ->
@@ -197,20 +214,25 @@ class BillService(
                     null
                 )
             }
-            val (aiBill, aiError) = analyzeWithAI(
-                analysisParams.app,
-                analysisParams.data,
-                dataType,
-                analysisParams.image,
-                analysisParams.manual
-            )
-            val billInfo: BillInfoModel = ruleMatchResult.billInfo ?: aiBill ?: run {
-                ServerLog.w("No valid bill from rule or AI")
-                return@withContext ResultModel<BillResultModel>(
-                    404,
-                    aiError ?: "未分析到有效账单。",
-                    null
+            val billInfo = ruleMatchResult.billInfo ?: run {
+                if (vision || localOnly) {
+                    return@withContext ResultModel<BillResultModel>(404, "未分析到有效账单。", null)
+                }
+                val (aiBill, aiError) = analyzeWithAI(
+                    analysisParams.app,
+                    analysisParams.data,
+                    dataType,
+                    analysisParams.image,
+                    analysisParams.manual
                 )
+                aiBill ?: run {
+                    ServerLog.w("No valid bill from rule or AI")
+                    return@withContext ResultModel<BillResultModel>(
+                        404,
+                        aiError ?: "未分析到有效账单。",
+                        null
+                    )
+                }
             }
             ServerLog.d("Parsed bill: type=${billInfo.type}, money=${billInfo.money}, shop=${billInfo.shopName}")
             if (billInfo.type == BillType.Transfer && billInfo.fee > 0) {
@@ -225,9 +247,9 @@ class BillService(
             billInfo.rawAccountNameFrom = billInfo.accountNameFrom
             billInfo.rawAccountNameTo = billInfo.accountNameTo
             // 设置资产映射
-            AssetsMap().setAssetsMap(billInfo)
+            AssetsMap().setAssetsMap(billInfo, useAi = !localOnly)
             // 先根据已有的信息进行分类
-            categorize(billInfo, dataType)
+            categorize(billInfo, dataType, useAi = !localOnly)
             if (billInfo.remark.isEmpty()) {
                 billInfo.remark = BillManager.getRemark(billInfo, context)
             }
@@ -260,7 +282,7 @@ class BillService(
                 } else {
                     billInfo
                 }
-                categorize(finalBill, dataType)
+                if (parentBill != null) categorize(finalBill, dataType, useAi = !localOnly)
                 if (finalBill.remark.isEmpty()) {
                     finalBill.remark = BillManager.getRemark(finalBill, context)
                 }
@@ -407,16 +429,14 @@ class BillService(
         image: String = "",
         manual: Boolean = false
     ): Pair<BillInfoModel?, String?> {
-        if (!SettingUtils.featureAiAvailable()) {
+        val useVision = image.isNotBlank()
+        // 手动截图只需总开关与视觉开关，自动触发仍尊重自动识别权限。
+        if (!SettingUtils.featureAiAvailable() || (!manual && !SettingUtils.aiBillRecognition()) ||
+            (useVision && !SettingUtils.aiVisionRecognition())
+        ) {
             ServerLog.d("AI disabled, skip")
-            return null to null
+            return null to if (useVision) "视觉识别未启用" else null
         }
-        // 手动触发时跳过 AI 识别开关检查，用户主动发起的请求应尽力返回结果
-        if (!manual && !SettingUtils.aiBillRecognition()) {
-            ServerLog.d("AI bill recognition disabled, skip")
-            return null to null
-        }
-        val useVision = SettingUtils.aiVisionRecognition() && image.isNotBlank()
         ServerLog.d("AI analyzing, useVision=$useVision")
         val result = BillTool().execute(data, app, dataType, if (useVision) image else "")
         return result.fold(
@@ -531,7 +551,7 @@ class BillService(
      *
      * @param bill 需要分类的账单信息
      */
-    private suspend fun categorize(bill: BillInfoModel, dataType: DataType) {
+    private suspend fun categorize(bill: BillInfoModel, dataType: DataType, useAi: Boolean) {
         // 自定义分类规则匹配前统一清洗商户元数据：
         // 与自动记住分类时的清洗策略保持一致，避免“保存时清洗、匹配时未清洗”导致规则失效。
         val sanitizedShopName = sanitizeCategoryMetaForRule(bill.shopName)
@@ -574,7 +594,7 @@ class BillService(
         val needsAiCategory = !bill.hasValidCategory()
 
         // AI分类识别需要总开关和分类开关同时开启
-        if ((needsAiCategory || resolvedCategory == null) &&
+        if (useAi && (needsAiCategory || resolvedCategory == null) &&
             SettingUtils.featureAiAvailable() &&
             SettingUtils.aiCategoryRecognition()
         ) {

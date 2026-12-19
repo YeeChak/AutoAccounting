@@ -57,6 +57,12 @@ object EzBookkeepingSyncManager {
     internal fun metadata(): EzMetadataSnapshot? =
         runCatching { EzBookkeepingMetadataStore.load(config()) }.getOrNull()
 
+    internal fun accountIssue(bill: BillInfoModel): EzAccountIssue? {
+        if (PrefManager.bookApp != EzBookkeepingAdapter.PKG || PrefManager.manualSync) return null
+        val accounts = metadata()?.accounts ?: return null
+        return EzBookkeepingMapper.accountIssue(bill, accounts, PrefManager.ezBookkeepingDefaultAccount)
+    }
+
     suspend fun testConnection(): EzUserProfile = withContext(Dispatchers.IO) {
         val config = config()
         val profile = client.testConnection(config)
@@ -145,7 +151,10 @@ object EzBookkeepingSyncManager {
         }
     }
 
-    private fun assetKey(asset: AssetsModel): String? = runCatching {
+    internal fun accountOrderScope(): String? =
+        runCatching { EzBookkeepingMetadataStore.identity(config()) }.getOrNull()
+
+    internal fun assetKey(asset: AssetsModel): String? = runCatching {
         JsonParser.parseString(asset.extras).asJsonObject.get("ezbAccountId")?.asString
     }.getOrNull()
 

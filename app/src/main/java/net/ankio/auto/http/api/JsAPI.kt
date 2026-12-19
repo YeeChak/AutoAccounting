@@ -37,11 +37,12 @@ object JsAPI {
         appPackage: String,
         fromAppData: Boolean = false,
         manual: Boolean = false,
+        localOnly: Boolean = false,
     ): ResultModel<BillResultModel> = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
             LocalNetwork.post<BillResultModel>(
-                "js/analysis?type=${type.name}&app=$appPackage&fromAppData=$fromAppData&manual=$manual",
+                "js/analysis?type=${type.name}&app=$appPackage&fromAppData=$fromAppData&manual=$manual&localOnly=$localOnly",
                 data
             ).getOrThrow()
         }.getOrElse {

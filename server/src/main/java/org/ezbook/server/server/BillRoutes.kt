@@ -198,6 +198,10 @@ fun Route.billRoutes() {
             call.respond(ResultModel.ok(result))
         }
 
+        get("/sync/count") {
+            call.respond(ResultModel.ok(Db.get().billInfoDao().countNoSync()))
+        }
+
         /**
          * GET /bill/export/list - read-only side-channel export.
          * Requires one concrete state and a [start,end) millisecond window.

@@ -67,14 +67,14 @@ interface BillInfoDao {
     @Query("SELECT * FROM BillInfoModel WHERE state = 'Wait2Edit' and groupId = -1")
     suspend fun loadWaitEdit(): List<BillInfoModel>
 
-    @Query("SELECT * FROM BillInfoModel WHERE groupId=-1 and state in(:state) ORDER BY time DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM BillInfoModel WHERE groupId=-1 and state in(:state) ORDER BY time DESC, id ASC LIMIT :limit OFFSET :offset")
     suspend fun loadPage(limit: Int, offset: Int, state: List<String>): List<BillInfoModel>
 
     /**
      * 按时间范围分页查询账单（用于按月份筛选）。
      * 使用 [startTime, endTime) 半开区间，避免跨月边界的重复或遗漏。
      */
-    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 AND state IN(:state) AND time >= :startTime AND time < :endTime ORDER BY time DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 AND state IN(:state) AND time >= :startTime AND time < :endTime ORDER BY time DESC, id ASC LIMIT :limit OFFSET :offset")
     suspend fun loadPageByTimeRange(
         limit: Int,
         offset: Int,
@@ -106,13 +106,16 @@ interface BillInfoDao {
     @Query("SELECT * FROM BillInfoModel WHERE state = 'Edited' and groupId = -1")
     suspend fun queryNoSync(): List<BillInfoModel>
 
+    @Query("SELECT COUNT(*) FROM BillInfoModel WHERE state = 'Edited' and groupId = -1")
+    suspend fun countNoSync(): Int
+
     @Query("UPDATE BillInfoModel SET state = 'Synced' WHERE id = :id AND time = :time AND state = 'Edited' AND groupId = -1")
     suspend fun markUploaded(id: Long, time: Long): Int
 
     @Query("UPDATE BillInfoModel SET state = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: BillState)
 
-    @Query("SELECT * FROM BillInfoModel WHERE groupId = :groupId")
+    @Query("SELECT * FROM BillInfoModel WHERE groupId = :groupId ORDER BY id ASC")
     suspend fun queryGroup(groupId: Long): List<BillInfoModel>
 
     /**
@@ -197,19 +200,19 @@ interface BillInfoDao {
     ): List<org.ezbook.server.db.model.TrendRowModel>
 
 
-    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 ORDER BY id ASC LIMIT :limit OFFSET :offset")
     suspend fun getBillsBatch(limit: Int, offset: Int): List<BillInfoModel>
 
     @Query("SELECT COUNT(*) FROM BillInfoModel WHERE groupId = -1")
     suspend fun getBillsCount(): Int
 
-    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 AND time >= :startTime LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 AND time >= :startTime ORDER BY id ASC LIMIT :limit OFFSET :offset")
     suspend fun getRecentBillsBatch(limit: Int, offset: Int, startTime: Long): List<BillInfoModel>
 
     @Query("SELECT COUNT(*) FROM BillInfoModel WHERE groupId = -1 AND time >= :startTime")
     suspend fun getRecentBillsCount(startTime: Long): Int
 
-    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 AND time >= :startTime AND time <= :endTime ORDER BY time DESC")
+    @Query("SELECT * FROM BillInfoModel WHERE groupId = -1 AND time >= :startTime AND time <= :endTime ORDER BY time DESC, id ASC")
     suspend fun getBillsByTimeRange(startTime: Long, endTime: Long): List<BillInfoModel>
 
     // AI摘要相关查询
@@ -285,7 +288,7 @@ interface BillInfoDao {
         SELECT time, type, money, cateName, shopName, shopItem 
         FROM BillInfoModel 
         WHERE time >= :startTime AND time <= :endTime AND groupId = -1 
-        ORDER BY time DESC 
+        ORDER BY time DESC, id ASC
         LIMIT :limit
     """
     )

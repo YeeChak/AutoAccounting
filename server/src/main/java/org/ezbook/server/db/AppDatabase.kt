@@ -66,7 +66,7 @@ import org.ezbook.server.db.model.TagModel
         TagModel::class,
         AnalysisTaskModel::class
     ],
-    version = 21,
+    version = 22,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -442,5 +442,13 @@ val MIGRATION_20_21 = object : Migration(20, 21) {
     override fun migrate(database: SupportSQLiteDatabase) {
         // AppDataModel 添加 image 字段，存储关联图片的相对路径（如OCR截图）
         database.execSQL("ALTER TABLE AppDataModel ADD COLUMN image TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+val MIGRATION_21_22 = object : Migration(21, 22) {
+    override fun migrate(database: SupportSQLiteDatabase) {
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_BillInfoModel_money_groupId_time ON BillInfoModel(money, groupId, time)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_BillInfoModel_state_groupId ON BillInfoModel(state, groupId)")
+        database.execSQL("CREATE INDEX IF NOT EXISTS index_BillInfoModel_groupId_time ON BillInfoModel(groupId, time)")
     }
 }

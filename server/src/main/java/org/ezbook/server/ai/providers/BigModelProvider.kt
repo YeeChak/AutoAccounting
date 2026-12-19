@@ -152,7 +152,7 @@ class BigModelProvider : BaseAIProvider() {
                 "" // 流式模式返回空串占位
             } else {
                 // 非流式：一次性返回
-                client.newCall(request).execute().use { response ->
+                recognitionClient(image).newCall(request).execute().use { response ->
                     val resp =
                         response.body?.string()?.removeThink() ?: error("Empty response body")
                     if (!response.isSuccessful) {

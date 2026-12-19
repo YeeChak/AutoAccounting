@@ -15,7 +15,10 @@
 
 package net.ankio.auto.ui.adapter
 
+import android.view.MotionEvent
 import android.view.View
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import androidx.core.view.isVisible
 import net.ankio.auto.databinding.AdapterAssetListBinding
 import net.ankio.auto.ui.api.BaseAdapter
@@ -34,6 +37,64 @@ import org.ezbook.server.db.model.AssetsModel
  * 3. 简洁实现：无复杂状态管理
  */
 class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>() {
+
+    private val order = LocalAssetOrder()
+    private var touchHelper: ItemTouchHelper? = null
+
+    fun showAccounts(all: List<AssetsModel>, types: Collection<org.ezbook.server.constant.AssetsType>?) {
+        val sorted = order.load(all)
+        replaceItems(if (types == null) sorted else sorted.filter { it.type in types })
+    }
+
+    fun isPinned(asset: AssetsModel) = order.pinned(asset)
+
+    fun togglePin(asset: AssetsModel, list: RecyclerView) {
+        if (indexOf(asset) < 0) return
+        order.toggle(asset)
+        replaceItems(order.sorted(getItems()))
+        val position = indexOf(asset)
+        notifyItemChanged(position)
+        list.scrollToPosition(position)
+    }
+
+    // 图标选择器也复用此适配器，只有实际账户列表启用拖动。
+    fun enableOrdering(list: RecyclerView) {
+        val swipe = if (onDeleteClick != null) ItemTouchHelper.LEFT else 0
+        val callback = object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, swipe) {
+            private var moved = false
+
+            override fun isLongPressDragEnabled() = false
+
+            override fun onMove(
+                recyclerView: RecyclerView, source: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder,
+            ): Boolean {
+                val from = source.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from !in 0 until size() || to !in 0 until size() || from == to) return false
+                val items = getItems()
+                if (isPinned(items[from]) != isPinned(items[to])) return false
+                if (!swapItems(from, to)) return false
+                moved = true
+                return true
+            }
+
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && moved) {
+                    moved = false
+                    order.reorder(getItems())
+                }
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val position = viewHolder.bindingAdapterPosition
+                val asset = getItems().getOrNull(position) ?: return
+                notifyItemChanged(position)
+                triggerDelete(asset)
+            }
+        }
+        touchHelper = ItemTouchHelper(callback).also { it.attachToRecyclerView(list) }
+    }
 
     private var onItemClick: ((AssetsModel, View) -> Unit)? = null
     private var onItemLongClick: ((AssetsModel, View) -> Unit)? = null
@@ -79,8 +140,16 @@ class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>()
     /**
      * 初始化视图持有者
      */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     override fun onInitViewHolder(holder: BaseViewHolder<AdapterAssetListBinding, AssetsModel>) {
         val binding = holder.binding
+        binding.dragHandle.isVisible = touchHelper != null
+        binding.dragHandle.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN && holder.bindingAdapterPosition != RecyclerView.NO_POSITION) {
+                touchHelper?.startDrag(holder)
+            }
+            true
+        }
 
         // 设置点击事件
         binding.root.setOnClickListener {
@@ -118,6 +187,7 @@ class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>()
 
         // 设置资产名称
         binding.tvAssetName.text = data.name
+        binding.pinnedLabel.isVisible = isPinned(data)
 
         // 显示类型标签
         binding.tvTypeLabel.text = typeNameMapper?.invoke(data.type) ?: data.type.name

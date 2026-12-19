@@ -47,9 +47,6 @@ class AssetComponent(
     // 长按回调函数
     private var onAssetLongClick: ((AssetsModel, View) -> Unit)? = null
 
-    // 资产列表
-    private var assets = mutableListOf<AssetsModel>()
-
     // 过滤的资产类型集合；为 null 表示不过滤
     private var filterTypes: Set<AssetsType>? = null
 
@@ -102,10 +99,11 @@ class AssetComponent(
                 onAssetSelected?.invoke(asset)
             }
             .setOnItemLongClickListener { asset, view ->
-                onAssetLongClick?.invoke(asset, view)
+                onAssetLongClick?.invoke(asset, view) ?: adapter.togglePin(asset, recyclerView)
             }
 
         recyclerView.adapter = adapter
+        adapter.enableOrdering(recyclerView)
     }
 
     /**
@@ -116,18 +114,9 @@ class AssetComponent(
 
         launch {
             try {
-                assets.clear()
                 val allAssets = AssetsAPI.list()
-
-                // 根据过滤类型集合筛选资产
-                val filteredAssets = filterTypes?.let { types ->
-                    allAssets.filter { it.type in types }
-                } ?: allAssets
-
-                assets.addAll(filteredAssets)
-                adapter.updateItems(assets)
-
-                if (assets.isEmpty()) {
+                adapter.showAccounts(allAssets, filterTypes)
+                if (adapter.size() == 0) {
                     binding.statusPage.showEmpty()
                 } else {
                     binding.statusPage.showContent()
@@ -146,7 +135,7 @@ class AssetComponent(
     /**
      * 获取当前资产列表
      */
-    fun getAssets(): List<AssetsModel> = assets.toList()
+    fun getAssets(): List<AssetsModel> = adapter.getItems()
 
     /**
      * 设置资产类型过滤器（单类型，向后兼容）

@@ -89,12 +89,21 @@ class EzBookkeepingAdapter : IAppAdapter {
     }
 }
 
+internal val EzAccountIssue.messageRes: Int
+    get() = when (this) {
+        EzAccountIssue.PAYMENT -> R.string.ezb_choose_payment
+        EzAccountIssue.RECEIPT -> R.string.ezb_choose_receipt
+        EzAccountIssue.TRANSFER_FROM -> R.string.ezb_choose_transfer_from
+        EzAccountIssue.TRANSFER_TO -> R.string.ezb_choose_transfer_to
+        EzAccountIssue.SAME_ACCOUNT -> R.string.ezb_transfer_same_account
+    }
+
 internal fun Throwable.ezUserMessage(): String = when (this) {
     is EzBookkeepingException.ConfigError -> autoApp.getString(R.string.ezb_config_error)
     is EzBookkeepingException.AuthError -> autoApp.getString(R.string.ezb_auth_error)
     is EzBookkeepingException.NetworkError -> autoApp.getString(R.string.ezb_network_error)
     is EzBookkeepingException.ApiError -> autoApp.getString(R.string.ezb_api_error, httpCode, errorCode?.toString() ?: "—")
-    is EzBookkeepingException.MappingError -> userMessage
+    is EzBookkeepingException.MappingError -> accountIssue?.let { autoApp.getString(it.messageRes) } ?: userMessage
     else -> autoApp.getString(R.string.ezb_sync_error)
 }
 

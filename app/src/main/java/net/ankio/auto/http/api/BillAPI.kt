@@ -120,6 +120,12 @@ object BillAPI {
             }
         }
 
+    suspend fun pendingCount(): Int = withContext(Dispatchers.IO) {
+        // 未重启的 Xposed 服务可能仍只提供旧接口。
+        runCatchingExceptCancel { LocalNetwork.get<Int>("bill/sync/count").getOrThrow().data }
+            .getOrNull() ?: sync().size
+    }
+
     /**
      * 获取需要同步的账单列表
      * @return 需要同步的账单信息模型列表

@@ -127,7 +127,7 @@ abstract class BaseOpenAIProvider : BaseAIProvider() {
                 "" // 流式模式以空串占位
             } else {
                 // 普通处理
-                client.newCall(request).execute().use { response ->
+                recognitionClient(image).newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         val body =
                             response.body?.string()?.removeThink() ?: error("Empty response body")
@@ -232,4 +232,4 @@ abstract class BaseOpenAIProvider : BaseAIProvider() {
     }
 
 
-} 
+}

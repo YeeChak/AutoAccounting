@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import net.ankio.auto.R
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
 import net.ankio.auto.constant.FloatEvent
 import net.ankio.auto.http.api.BillAPI
 import net.ankio.auto.service.OverlayService
@@ -175,7 +176,10 @@ class BillWindowManager(
                         // bill.auto 来自规则的 autoRecord 标记：
                         // 标记为自动的规则直记，其余弹窗确认。
                         // 全局开关（autoRecordBill）只负责批量给规则打标记，不再逐笔判断。
-                        if (bill.auto) {
+                        if (bill.auto && EzBookkeepingSyncManager.accountIssue(bill) != null) {
+                            currentBill = bill
+                            showEditDialog()
+                        } else if (bill.auto) {
                             val saveProgress = SaveProgressView()
                             saveProgress.show(service)
 
@@ -272,6 +276,10 @@ class BillWindowManager(
 
         when (action) {
             FloatEvent.AUTO_ACCOUNT -> {
+                if (currentBill?.let { EzBookkeepingSyncManager.accountIssue(it) } != null) {
+                    showEditDialog()
+                    return
+                }
                 currentBill?.let { BillTool.saveBill(it) }
                 processNextBill()
             }
@@ -293,9 +301,10 @@ class BillWindowManager(
             return
         }
 
+        val defer = EzBookkeepingSyncManager.accountIssue(bill) != null
         currentDialog = BaseSheetDialog.create<BillEditorDialog>(service.service())
         currentDialog?.setBillInfo(bill)
-            ?.setOnCancel { deleteBill() }
+            ?.setOnCancel(defer) { if (defer) processNextBill() else deleteBill() }
             ?.setOnConfirm { processNextBill() }
             ?.show(false)
     }

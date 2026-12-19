@@ -29,6 +29,46 @@ class EzBookkeepingMapperTest {
         (1..12).map { EzCachedTag(it.toString(), "Tag $it") },
     )
 
+    @Test fun missingPaymentRequiresExplicitChoiceUnlessDefaultResolves() {
+        val bill = BillInfoModel(type = BillType.Expend, money = 8.48, app = "com.tencent.mm")
+        for (name in listOf("", "Removed", "Card")) {
+            val issue = mapper.accountIssue(bill, snapshot.accounts, name)
+            assertEquals(EzAccountIssue.PAYMENT, issue)
+            val error = assertThrows(EzBookkeepingException.MappingError::class.java) {
+                mapper.buildTransactionRequest(bill, snapshot, config.copy(defaultAccountName = name))
+            }
+            assertEquals(issue, error.accountIssue)
+        }
+        assertEquals("", bill.accountNameFrom)
+        assertNull(mapper.accountIssue(bill, snapshot.accounts, "Wallet"))
+        val selected = bill.copy(accountNameFrom = "Bank - Card")
+        assertNull(mapper.accountIssue(selected, snapshot.accounts, ""))
+        assertEquals("2", mapper.buildTransactionRequest(selected, snapshot, config).sourceAccountId)
+    }
+
+    @Test fun transferNeedsTwoDistinctAccountsEvenWithDefault() {
+        val bill = BillInfoModel(type = BillType.Transfer, money = 20.0)
+        fun check(expected: EzAccountIssue?) =
+            assertEquals(expected, mapper.accountIssue(bill, snapshot.accounts, "Wallet"))
+        check(EzAccountIssue.TRANSFER_FROM)
+        bill.accountNameFrom = "Wallet"
+        check(EzAccountIssue.TRANSFER_TO)
+        bill.accountNameTo = "wallet"
+        check(EzAccountIssue.SAME_ACCOUNT)
+        bill.accountNameTo = "Bank - Card"
+        check(null)
+    }
+
+    @Test fun checkRespectsIncomeDestinationRefundAndLocalOnlyRecords() {
+        val bill = BillInfoModel(type = BillType.Income, money = 23.10)
+        fun issue(b: BillInfoModel) = mapper.accountIssue(b, snapshot.accounts, "")
+        assertEquals(EzAccountIssue.RECEIPT, issue(bill))
+        assertNull(issue(bill.copy(accountNameTo = "Wallet")))
+        assertNull(issue(bill.copy(type = BillType.IncomeRefund, extendData = "42")))
+        assertNull(issue(bill.copy(groupId = 9)))
+        assertNull(mapper.accountIssue(bill, emptyList(), ""))
+    }
+
     @Test fun freeCampusCardTopUpCreatesOnlyOneTransfer() {
         val metadata = snapshot.copy(accounts = listOf(
             EzCachedAccount("1", "微信零钱", null, "微信零钱", "CNY", 1, 0),

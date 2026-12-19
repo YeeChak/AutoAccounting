@@ -189,6 +189,7 @@ class InteractionPreferenceFragment : BasePreferenceFragment() {
                 "ocrBackTapTrigger" -> PrefManager.ocrBackTapTrigger
                 "ocrAccessibilityAutoTrigger" -> PrefManager.ocrAccessibilityAutoTrigger
                 "ocrShowAnimation" -> PrefManager.ocrShowAnimation
+                "ocrTileVibration" -> PrefManager.ocrTileVibration
                 "ocrAccessibilityKeepAlive" -> PrefManager.ocrAccessibilityKeepAlive
                 // 弹窗风格
                 "roundStyle" -> PrefManager.uiRoundStyle
@@ -212,6 +213,7 @@ class InteractionPreferenceFragment : BasePreferenceFragment() {
                 "ocrBackTapTrigger" -> PrefManager.ocrBackTapTrigger = value
                 "ocrAccessibilityAutoTrigger" -> PrefManager.ocrAccessibilityAutoTrigger = value
                 "ocrShowAnimation" -> PrefManager.ocrShowAnimation = value
+                "ocrTileVibration" -> PrefManager.ocrTileVibration = value
                 "ocrAccessibilityKeepAlive" -> PrefManager.ocrAccessibilityKeepAlive = value
                 // 弹窗风格
                 "roundStyle" -> PrefManager.uiRoundStyle = value

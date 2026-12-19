@@ -98,7 +98,7 @@ class GeminiProvider : BaseAIProvider() {
                 .build()
 
             runCatchingExceptCancel {
-                client.newCall(request).execute().use { response ->
+                recognitionClient(if (onChunk == null) image else "").newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         val errorBody = response.body?.string()
                         throw RuntimeException("Request failed: ${response.code}, body: $errorBody")

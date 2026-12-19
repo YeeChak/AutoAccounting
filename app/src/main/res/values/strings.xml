@@ -188,6 +188,10 @@
 
     <string name="delete">Delete</string>
     <string name="edit">Edit</string>
+    <string name="asset_pin">Pin to top</string>
+    <string name="asset_unpin">Unpin</string>
+    <string name="asset_pinned">Pinned</string>
+    <string name="asset_drag">Drag to reorder accounts</string>
     <string name="item_clear">Clear</string>
     <string name="backup_success">Backup successful</string>
     <string name="restore_loading">Restoring…</string>
@@ -825,6 +829,8 @@
     <string name="ocr_error_ocr_failed">OCR recognition failed</string>
     <string name="ocr_error_empty_result">No text recognized</string>
     <string name="ocr_error_keyword_filtered">No matching keywords found</string>
+    <string name="setting_ocr_tile_vibration">Tile vibration</string>
+    <string name="setting_ocr_tile_vibration_summary">Vibrate lightly when OCR starts from the Quick Settings tile</string>
     <string name="setting_ocr_accessibility_keep_alive">Keep OCR running in background</string>
     <string name="setting_ocr_accessibility_keep_alive_summary">When off, accessibility service stops after each OCR recognition</string>
     <string name="accessibility_service_label">Auto Accounting OCR</string>
@@ -900,7 +906,7 @@
     <string name="setting_ai_bill_recognition">Automatically use AI for bill recognition</string>
     <string name="setting_ai_bill_recognition_summary">Automatically extract bill information from raw data</string>
     <string name="setting_ai_vision_recognition">Send image directly to AI for recognition</string>
-    <string name="setting_ai_vision_recognition_summary">Skip OCR and send screenshot to the model. Select a vision-capable model (e.g. gpt-4o, gemini-pro-vision, qwen-vl)</string>
+    <string name="setting_ai_vision_recognition_summary">Send the screenshot to a vision model first. If the request fails, use local OCR and rules on the same screenshot.</string>
     <string name="setting_rule_match_include_disabled">Allow matching with disabled rules</string>
     <string name="setting_rule_match_include_disabled_summary">If a disabled rule matches, skip AI and discard the bill</string>
     <string name="setting_ai_category_recognition">AI Category Recognition</string>
@@ -1136,5 +1142,11 @@
     <string name="ezb_network_error">Could not reach ezBookkeeping. Check the server URL and network.</string>
     <string name="ezb_api_error">ezBookkeeping request failed (HTTP %1$d, API %2$s).</string>
     <string name="ezb_sync_error">ezBookkeeping sync failed. Please retry.</string>
+    <string name="ezb_choose_payment">Select a payment account</string>
+    <string name="ezb_choose_receipt">Select a receiving account</string>
+    <string name="ezb_choose_transfer_from">Select the source account</string>
+    <string name="ezb_choose_transfer_to">Select the destination account</string>
+    <string name="ezb_transfer_same_account">Choose a destination different from the source account.</string>
+    <string name="ezb_defer_bill">Review later</string>
     <string name="ezb_batch_summary">Sync complete: %1$d succeeded, %2$d failed.</string>
 </resources>

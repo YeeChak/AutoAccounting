@@ -298,8 +298,7 @@ object BillTool {
                         syncSucceeded = syncBill(bill)
                     } else {
                         // 阈值大于0，检查未同步账单数量
-                        val unsyncedBills = BillAPI.sync()
-                        val unsyncedCount = unsyncedBills.size
+                        val unsyncedCount = BillAPI.pendingCount()
                         Logger.d("未同步账单数量: $unsyncedCount, 阈值: $threshold")
 
                         // 如果未同步账单数量达到阈值，触发批量同步

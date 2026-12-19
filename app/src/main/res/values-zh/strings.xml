@@ -186,6 +186,10 @@
 
     <string name="delete">删除</string>
     <string name="edit">编辑</string>
+    <string name="asset_pin">置顶</string>
+    <string name="asset_unpin">取消置顶</string>
+    <string name="asset_pinned">已置顶</string>
+    <string name="asset_drag">拖动调整账户顺序</string>
     <string name="item_clear">清除</string>
     <string name="backup_success">备份成功</string>
     <string name="restore_loading">恢复中…</string>
@@ -777,7 +781,7 @@
     <string name="setting_ai_bill_recognition">使用AI识别账单</string>
     <string name="setting_ai_bill_recognition_summary">从原始数据自动提取账单信息</string>
     <string name="setting_ai_vision_recognition">直接将图片发给大模型识别</string>
-    <string name="setting_ai_vision_recognition_summary">跳过 OCR，将截图直接发给大模型。请选择具有视觉能力的模型（如 gpt-4o、gemini-pro-vision、qwen-vl 等）</string>
+    <string name="setting_ai_vision_recognition_summary">优先将截图发给支持视觉的大模型。请求失败时，自动用同一张截图在本机识别并匹配规则。</string>
     <string name="setting_rule_match_include_disabled">允许禁用规则参与匹配</string>
     <string name="setting_rule_match_include_disabled_summary">命中禁用规则时直接丢弃，避免调用AI</string>
     <string name="setting_ai_category_recognition">使用AI进行分类识别</string>
@@ -894,6 +898,8 @@
     <string name="ocr_error_ocr_failed">OCR识别失败</string>
     <string name="ocr_error_empty_result">未识别到文字</string>
     <string name="ocr_error_keyword_filtered">未包含识别关键字</string>
+    <string name="setting_ocr_tile_vibration">磁贴震动</string>
+    <string name="setting_ocr_tile_vibration_summary">从快捷设置磁贴启动 OCR 时轻震一下</string>
     <string name="setting_ocr_accessibility_keep_alive">常驻后台识别</string>
     <string name="setting_ocr_accessibility_keep_alive_summary">关闭后，每次 OCR 识别结束将自动停止无障碍服务</string>
     <string name="accessibility_service_label">自动记账OCR</string>
@@ -1099,5 +1105,11 @@
     <string name="ezb_network_error">无法连接 ezBookkeeping，请检查服务器地址和网络。</string>
     <string name="ezb_api_error">ezBookkeeping 请求失败（HTTP %1$d，API %2$s）。</string>
     <string name="ezb_sync_error">ezBookkeeping 同步失败，请重试。</string>
+    <string name="ezb_choose_payment">请选择付款账户</string>
+    <string name="ezb_choose_receipt">请选择收款账户</string>
+    <string name="ezb_choose_transfer_from">请选择转出账户</string>
+    <string name="ezb_choose_transfer_to">请选择转入账户</string>
+    <string name="ezb_transfer_same_account">转入和转出账户不能相同，请重新选择转入账户</string>
+    <string name="ezb_defer_bill">稍后处理</string>
     <string name="ezb_batch_summary">同步结束，成功 %1$d 笔，失败 %2$d 笔。</string>
 </resources>

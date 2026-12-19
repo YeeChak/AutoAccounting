@@ -29,6 +29,7 @@ import net.ankio.auto.ui.dialog.components.PaymentInfoComponent
 import net.ankio.auto.ui.dialog.components.RuleInfoComponent
 import net.ankio.auto.ui.dialog.components.TransactionTypeSelectorComponent
 import net.ankio.auto.utils.BillTool
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
 import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BillInfoModel
@@ -62,6 +63,7 @@ class BillEditorDialog internal constructor(
 
     private var billInfoModel: BillInfoModel? = null
     private var onCancelClick: ((billInfoModel: BillInfoModel) -> Unit)? = null
+    private var deferOnCancel = false
     private var onConfirmClick: ((billInfoModel: BillInfoModel) -> Unit)? = null
 
     // 核心状态
@@ -93,7 +95,8 @@ class BillEditorDialog internal constructor(
     /**
      * 链式配置方法 - 参考BookHeaderComponent的简洁设计
      */
-    fun setOnCancel(callback: (billInfoModel: BillInfoModel) -> Unit) = apply {
+    fun setOnCancel(defer: Boolean = false, callback: (billInfoModel: BillInfoModel) -> Unit) = apply {
+        deferOnCancel = defer
         this.onCancelClick = callback
     }
 
@@ -180,6 +183,12 @@ class BillEditorDialog internal constructor(
      * 设置操作按钮事件 - 使用组件属性
      */
     private fun setupActionButtonEvents() {
+        if (deferOnCancel) actionButtonsComponent.showDeferLabel()
+        actionButtonsComponent.beforeConfirm = {
+            val issue = billInfoModel?.let { EzBookkeepingSyncManager.accountIssue(it) }
+            if (issue != null) paymentInfoComponent.promptAccount(issue)
+            issue == null
+        }
         actionButtonsComponent.setOnCancelClickListener {
             val billInfo = billInfoModel ?: return@setOnCancelClickListener
             dismiss()

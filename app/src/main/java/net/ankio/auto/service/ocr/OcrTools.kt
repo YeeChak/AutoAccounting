@@ -10,18 +10,15 @@ import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import net.ankio.auto.App
 import net.ankio.auto.BuildConfig
-import net.ankio.auto.R
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.utils.SystemUtils
 import net.ankio.shell.Shell
-import java.io.File
-import java.io.FileOutputStream
 import kotlin.coroutines.resume
 
 /**
@@ -42,42 +39,41 @@ object OcrTools {
         return service?.getTopPackage()
     }
 
-    /** 截取当前屏幕 */
-    suspend fun takeScreenshot(outFile: File): Boolean = withContext(Dispatchers.IO) {
-        val service = SelectToSpeakService.instance ?: return@withContext false
+    // 调用方在 IO 协程中直接接管软件位图。取消时由 continuation 释放未交付的结果。
+    suspend fun takeScreenshot(): Bitmap? {
+        val service = SelectToSpeakService.instance ?: return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@withContext false
-
-        suspendCancellableCoroutine { cont ->
+        return suspendCancellableCoroutine { cont ->
             service.takeScreenshot(
                 Display.DEFAULT_DISPLAY,
-                service.mainExecutor,
+                Dispatchers.IO.asExecutor(),
                 object : AccessibilityService.TakeScreenshotCallback {
                     override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
-                        val bitmap =
-                            Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
-                        val success = bitmap?.let {
-                            val saved = saveBitmap(it, outFile)
-                            it.recycle()
-                            saved
-                        } ?: false
-                        result.hardwareBuffer.close()
-                        cont.resume(success)
+                        val bitmap = try {
+                            result.hardwareBuffer.use { buffer ->
+                                if (!cont.isActive) return
+                                val hardware = Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                                try {
+                                    hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                                } finally {
+                                    hardware?.recycle()
+                                }
+                            }
+                        } catch (error: Exception) {
+                            Logger.e("Screenshot copy failed", error)
+                            null
+                        }
+                        cont.resume(bitmap) { _, unused, _ -> unused?.recycle() }
                     }
 
                     override fun onFailure(errorCode: Int) {
                         Logger.e("Screenshot failed: $errorCode")
-                        cont.resume(false)
+                        cont.resume(null)
                     }
-                })
+                }
+            )
         }
-    }
-
-    private fun saveBitmap(bitmap: Bitmap, file: File): Boolean = try {
-        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        true
-    } catch (e: Exception) {
-        false
     }
 
     // ======================== 权限管理 ========================

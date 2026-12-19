@@ -18,6 +18,10 @@ package net.ankio.auto.ui.dialog.components
 import android.view.View
 import android.widget.ArrayAdapter
 import net.ankio.auto.R
+import net.ankio.auto.adapter.ezbookkeeping.EzAccountIssue
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
+import net.ankio.auto.adapter.ezbookkeeping.messageRes
+import net.ankio.auto.ui.utils.ToastUtils
 import net.ankio.auto.databinding.ComponentPaymentInfoBinding
 import net.ankio.auto.ui.api.BaseComponent
 import net.ankio.auto.ui.components.IconView
@@ -143,11 +147,13 @@ class PaymentInfoComponent(
      * - 图标异步加载，避免阻塞UI线程
      */
     private fun updateAccountDisplay() {
+        val issue = EzBookkeepingSyncManager.accountIssue(billInfoModel)
         when (billInfoModel.type) {
             // 单账户模式：只使用 accountNameFrom
             BillType.Expend, BillType.Income, BillType.ExpendReimbursement,
             BillType.IncomeRefund, BillType.IncomeReimbursement -> {
-                binding.singleAccount.setText(billInfoModel.accountNameFrom)
+                binding.singleAccount.setText(issue?.let { context.getString(it.messageRes) }
+                    ?: billInfoModel.accountNameFrom)
                 launch {
                     binding.singleAccount.imageView()
                         .setAssetIconByName(billInfoModel.accountNameFrom)
@@ -156,8 +162,10 @@ class PaymentInfoComponent(
 
             // 转账模式：accountNameFrom → accountNameTo
             BillType.Transfer -> {
-                binding.transferFrom.setText(billInfoModel.accountNameFrom)
-                binding.transferTo.setText(billInfoModel.accountNameTo)
+                binding.transferFrom.setText(if (issue == EzAccountIssue.TRANSFER_FROM)
+                    context.getString(issue.messageRes) else billInfoModel.accountNameFrom)
+                binding.transferTo.setText(if (issue == EzAccountIssue.TRANSFER_TO)
+                    context.getString(issue.messageRes) else billInfoModel.accountNameTo)
                 launch {
                     binding.transferFrom.imageView()
                         .setAssetIconByName(billInfoModel.accountNameFrom)
@@ -363,10 +371,12 @@ class PaymentInfoComponent(
         }
     }
 
-    /**
-     * 显示资产选择对话框
-     * @param isFirstAccount 是否为第一个账户
-     */
+    internal fun promptAccount(issue: EzAccountIssue) {
+        ToastUtils.info(issue.messageRes)
+        showAssetSelector(issue != EzAccountIssue.TRANSFER_TO && issue != EzAccountIssue.SAME_ACCOUNT)
+    }
+
+    /** 收支共用第一个选择器，转账才区分转出、转入。 */
     private fun showAssetSelector(isFirstAccount: Boolean) {
         if (!::billInfoModel.isInitialized) {
             return

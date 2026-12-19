@@ -18,6 +18,8 @@ import java.util.TimeZone
 internal fun firstSelectedBillId(extendData: String): String? =
     extendData.splitToSequence(',').map(String::trim).firstOrNull(String::isNotEmpty)
 
+enum class EzAccountIssue { PAYMENT, RECEIPT, TRANSFER_FROM, TRANSFER_TO, SAME_ACCOUNT }
+
 object EzBookkeepingMapper {
     private val gson = Gson()
     private fun String.key() = trim().lowercase(Locale.ROOT)
@@ -144,18 +146,13 @@ object EzBookkeepingMapper {
         val amount = BigDecimal.valueOf(bill.money)
         val minorAmount = minorUnits(amount)
         val sourceAmount = if (linkedRefund) -minorAmount else minorAmount
-        val transfer = transactionType == TX_TYPE_TRANSFER
         val originalAccount = if (linkedRefund) snapshot.accounts.firstOrNull { it.id == refundOriginal?.sourceAccountId }
         else null
-        val source = resolveAccount(bill.accountNameFrom, snapshot.accounts)
-            ?: originalAccount
-            ?: (if (transactionType == TX_TYPE_INCOME) resolveAccount(bill.accountNameTo, snapshot.accounts) else null)
-            ?: (if (!transfer) resolveAccount(config.defaultAccountName, snapshot.accounts) else null)
-            ?: throw EzBookkeepingException.MappingError("Select a synced account or set a default account in Recording Settings.")
-        val destination = if (transfer) {
-            resolveAccount(bill.accountNameTo, snapshot.accounts)?.takeIf { it.id != source.id }
-                ?: throw EzBookkeepingException.MappingError("Select two different synced accounts for the transfer.")
-        } else null
+        val (source, destination) = resolveAccounts(
+            bill, snapshot.accounts, config.defaultAccountName, transactionType, originalAccount
+        ) { issue ->
+            throw EzBookkeepingException.MappingError("Account selection required: $issue", issue)
+        }
         val destinationAmount = destination?.let {
             val cm = bill.currencyModel()
             when {
@@ -228,6 +225,42 @@ object EzBookkeepingMapper {
             comment = appendCommentMarker(bill.remark, "[$label #${bill.id}]"),
             clientSessionId = "${transfer.clientSessionId}-fee",
         )
+    }
+
+    // 预检只覆盖编辑器能直接选择账户的类型。已关联退款还需查询远端原单。
+    internal fun accountIssue(
+        bill: BillInfoModel, accounts: List<EzCachedAccount>, defaultName: String,
+    ): EzAccountIssue? {
+        if (bill.isChild() || accounts.isEmpty()) return null
+        val type = when (bill.type) {
+            BillType.Expend, BillType.ExpendReimbursement -> TX_TYPE_EXPENSE
+            BillType.Income, BillType.IncomeReimbursement -> TX_TYPE_INCOME
+            BillType.IncomeRefund -> if (firstSelectedBillId(bill.extendData) == null) TX_TYPE_INCOME else return null
+            BillType.Transfer -> TX_TYPE_TRANSFER
+            else -> return null
+        }
+        resolveAccounts(bill, accounts, defaultName, type, null) { return it }
+        return null
+    }
+
+    private inline fun resolveAccounts(
+        bill: BillInfoModel, accounts: List<EzCachedAccount>, defaultName: String,
+        type: Int, original: EzCachedAccount?,
+        missing: (EzAccountIssue) -> Nothing,
+    ): Pair<EzCachedAccount, EzCachedAccount?> {
+        val from = resolveAccount(bill.accountNameFrom, accounts)
+        if (type == TX_TYPE_TRANSFER) {
+            val source = from ?: missing(EzAccountIssue.TRANSFER_FROM)
+            val target = resolveAccount(bill.accountNameTo, accounts) ?: missing(EzAccountIssue.TRANSFER_TO)
+            if (source.id == target.id) missing(EzAccountIssue.SAME_ACCOUNT)
+            return source to target
+        }
+        val income = type == TX_TYPE_INCOME
+        val account = from ?: original
+            ?: (if (income) resolveAccount(bill.accountNameTo, accounts) else null)
+            ?: resolveAccount(defaultName, accounts)
+            ?: missing(if (income) EzAccountIssue.RECEIPT else EzAccountIssue.PAYMENT)
+        return account to null
     }
 
     private fun resolveAccount(name: String, accounts: List<EzCachedAccount>): EzCachedAccount? {
