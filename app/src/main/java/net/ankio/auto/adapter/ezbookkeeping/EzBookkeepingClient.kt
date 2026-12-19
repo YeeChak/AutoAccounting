@@ -65,10 +65,24 @@ class EzBookkeepingClient(httpClient: OkHttpClient = OkHttpClient.Builder()
 
     fun addTransaction(config: EzBookkeepingConfig, data: EzTransactionCreateRequest): EzTransactionResponse =
         request<EzTransactionResponse>(
-            config, "transactions/add.json", gson.toJson(data).toRequestBody("application/json".toMediaType())
+            config, "transactions/add.json", CreateBody(gson.toJson(data))
         ).also {
-            if (it.id.isNullOrBlank()) throw EzBookkeepingException.ApiError(200, null, "Missing transaction ID.")
+            if (it.id.isNullOrBlank()) throw EzBookkeepingException.Unconfirmed()
         }
+
+    // A connection failure before writeTo is safe to retry. Once bytes may have
+    // left the process we need an explicit rejection or a confirmed remote ID.
+    private class CreateBody(json: String) : RequestBody() {
+        private val body = json.toRequestBody("application/json".toMediaType())
+        var started = false
+        override fun contentType() = body.contentType()
+        override fun contentLength() = body.contentLength()
+        override fun isOneShot() = true
+        override fun writeTo(sink: okio.BufferedSink) {
+            started = true
+            body.writeTo(sink)
+        }
+    }
 
     fun deleteTransaction(config: EzBookkeepingConfig, id: String): Boolean =
         request<Boolean>(
@@ -108,6 +122,10 @@ class EzBookkeepingClient(httpClient: OkHttpClient = OkHttpClient.Builder()
                 }
                 val errorCode = envelope?.errorCode
                 if (errorCode in AUTH_CODES) throw EzBookkeepingException.AuthError()
+                if (body is CreateBody && envelope?.success != false &&
+                    ((response.isSuccessful && (envelope?.success != true || envelope.result == null ||
+                        envelope.result.isJsonNull)) || (httpCode in 500..599 && httpCode != 503))
+                ) throw EzBookkeepingException.Unconfirmed()
                 if (!response.isSuccessful || envelope?.success != true || envelope.result == null ||
                     envelope.result.isJsonNull
                 ) {
@@ -124,14 +142,17 @@ class EzBookkeepingClient(httpClient: OkHttpClient = OkHttpClient.Builder()
                     gson.fromJson<T>(envelope.result, object : TypeToken<T>() {}.type)
                         ?: throw EzBookkeepingException.ApiError(httpCode, errorCode, "Missing result.")
                 } catch (_: JsonParseException) {
+                    if (body is CreateBody) throw EzBookkeepingException.Unconfirmed()
                     throw EzBookkeepingException.ApiError(httpCode, errorCode, "Invalid result.")
                 }
             }
         } catch (_: IOException) {
+            if (body is CreateBody && body.started) throw EzBookkeepingException.Unconfirmed()
             throw EzBookkeepingException.NetworkError()
         } catch (error: CancellationException) {
             throw error
         } catch (_: RuntimeException) {
+            if (body is CreateBody && body.started) throw EzBookkeepingException.Unconfirmed()
             throw EzBookkeepingException.ApiError(200, null, "Invalid response.")
         }
     }

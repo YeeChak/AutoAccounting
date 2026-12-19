@@ -236,6 +236,7 @@ object EzBookkeepingSyncManager {
                 }
                 EzBookkeepingBillLinkStore.remove(config, billId)
                 EzRetryQueue.remove(billId)
+                EzUploadJournal.remove(billId)
                 true
             }
         }
@@ -243,21 +244,25 @@ object EzBookkeepingSyncManager {
 
     fun unlinkBill(billId: Long) {
         EzRetryQueue.remove(billId)
+        EzUploadJournal.remove(billId)
         val config = runCatching { config() }.getOrNull() ?: return
         EzBookkeepingBillLinkStore.remove(config, billId)
     }
 
     fun clearBillLinks() {
         EzRetryQueue.clear()
+        EzUploadJournal.clear()
         EzBookkeepingBillLinkStore.clear()
     }
 
     suspend fun uploadBill(bill: BillInfoModel) = attempt(bill, null)
 
+    internal suspend fun resolve(bill: BillInfoModel, review: UploadReview) = attempt(bill, null, review)
+
     internal suspend fun retry(item: PendingUpload) = attempt(null, item)
 
     private suspend fun attempt(
-        source: BillInfoModel?, pending: PendingUpload?,
+        source: BillInfoModel?, pending: PendingUpload?, review: UploadReview? = null,
     ): Result<EzTransactionResponse> = withContext(Dispatchers.IO) {
         uploadMutex.withLock {
             if (pending != null && !EzRetryQueue.contains(pending)) {
@@ -283,12 +288,26 @@ object EzBookkeepingSyncManager {
                     return@runCatchingExceptCancel EzTransactionResponse(null)
                 }
                 ticket = PendingUpload(id, current.time, scope)
+                val record = EzUploadJournal.get(id)
+                if (record?.attempt != null && review == null) throw EzBookkeepingException.Unconfirmed()
                 val bill = BillTool.prepareBillForSync(current, preserveAccounts = true)
-                val response = uploadSavedBill(config, bill)
+                val response = uploadSavedBill(config, bill, record, review)
                 source?.state = BillState.Synced
                 response
             }
             val item = ticket ?: return@withLock result
+            result.exceptionOrNull()?.let { error ->
+                val record = EzUploadJournal.get(item.id)
+                if (record?.attempt == null && (record?.link == null || record.ticket == item)) {
+                    val problem = when (error) {
+                        is EzBookkeepingException.Conflict -> "conflict"
+                        is EzBookkeepingException.AuthError, is EzBookkeepingException.ConfigError -> "config"
+                        is EzBookkeepingException.MappingError -> "mapping"
+                        else -> if (error.isTemporaryUploadFailure()) "temporary" else "failed"
+                    }
+                    EzUploadJournal.put((record?.takeIf { it.ticket == item } ?: UploadRecord(item)).copy(problem = problem))
+                }
+            }
             if (result.exceptionOrNull()?.isTemporaryUploadFailure() == true) {
                 if (pending == null && !PrefManager.manualSync) {
                     EzRetryQueue.add(item)
@@ -325,7 +344,9 @@ object EzBookkeepingSyncManager {
         }.getOrElse { throw EzBookkeepingException.LocalUnavailable() }
     }
 
-    private suspend fun uploadSavedBill(config: EzBookkeepingConfig, bill: BillInfoModel): EzTransactionResponse {
+    private suspend fun uploadSavedBill(
+        config: EzBookkeepingConfig, bill: BillInfoModel, record: UploadRecord?, review: UploadReview?,
+    ): EzTransactionResponse {
         var snapshot = EzBookkeepingMetadataStore.load(config)
         if (snapshot == null || snapshot.accounts.isEmpty() || snapshot.categories.isEmpty()) {
             syncMutex.withLock {
@@ -345,15 +366,21 @@ object EzBookkeepingSyncManager {
         val request = EzBookkeepingMapper.buildTransactionRequest(bill, metadata, config, refundOriginal = refundOriginal)
         val fee = EzBookkeepingMapper.buildTransferFee(bill, request, metadata)
         ensureActiveConfig(config)
-        val link = uploadLinkedBill(
-            EzBookkeepingMetadataStore.identity(config), bill.id, request, fee,
-            EzBookkeepingBillLinkStore.get(config, bill.id), EzBookkeepingBillLinkStore::put,
+        val link = guardedUpload(
+            PendingUpload(bill.id, bill.time, EzBookkeepingMetadataStore.identity(config)),
+            request, fee, record, EzBookkeepingBillLinkStore.get(config, bill.id), review,
+            EzUploadJournal::put, EzBookkeepingBillLinkStore::put,
+            verify = { id, part ->
+                ensureActiveConfig(config)
+                client.getTransaction(config, id).verifyRemote(id, part)
+            },
         ) { part ->
             ensureActiveConfig(config)
             client.addTransaction(config, part).id ?: throw localFailure()
         }
         ensureActiveConfig(config)
         markUploaded(bill)
+        EzUploadJournal.remove(bill.id)
         return EzTransactionResponse(link.remoteId)
     }
 }

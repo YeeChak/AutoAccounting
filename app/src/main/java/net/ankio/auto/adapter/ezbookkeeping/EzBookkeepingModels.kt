@@ -9,7 +9,7 @@ internal const val TX_TYPE_INCOME = 2
 internal const val TX_TYPE_EXPENSE = 3
 internal const val TX_TYPE_TRANSFER = 4
 
-data class EzApiResponse<T>(val success: Boolean, val result: T?, val errorCode: Int?, val errorMessage: String?)
+data class EzApiResponse<T>(val success: Boolean?, val result: T?, val errorCode: Int?, val errorMessage: String?)
 data class EzUserProfile(val username: String, val nickname: String?, val defaultCurrency: String, val defaultAccountId: String?)
 data class EzAccount(
     val id: String, val name: String, val parentId: String, val category: Int,
@@ -40,6 +40,8 @@ data class EzTransactionItem(
     val sourceAccountId: String? = null,
     val sourceAmount: Long = 0L,
     val comment: String? = null,
+    val destinationAccountId: String? = null,
+    val destinationAmount: Long? = null,
 )
 data class EzTransactionPageResponse(val items: List<EzTransactionItem>? = null)
 

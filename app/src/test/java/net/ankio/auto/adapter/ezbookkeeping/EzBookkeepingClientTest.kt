@@ -58,7 +58,8 @@ class EzBookkeepingClientTest {
         if (::server.isInitialized) serverType.getMethod("stop", Int::class.javaPrimitiveType).invoke(server, 0)
     }
 
-    private fun reply(endpoint: String, code: Int, text: String, location: String? = null) {
+    private fun reply(endpoint: String, code: Int, text: String, location: String? = null,
+                      respond: ((String) -> Pair<Int, String>?)? = null) {
         val handler = ReflectProxy.newProxyInstance(handlerType.classLoader, arrayOf(handlerType)) { _, method, args ->
             check(method.name == "handle")
             val exchange = checkNotNull(args).single()
@@ -74,9 +75,10 @@ class EzBookkeepingClientTest {
                     val responseHeaders = read("getResponseHeaders") as MutableMap<String, List<String>>
                     responseHeaders["Location"] = listOf(location)
                 }
-                val bytes = text.toByteArray()
+                val response = if (respond == null) code to text else respond(body) ?: return@newProxyInstance null
+                val bytes = response.second.toByteArray()
                 exchangeType.getMethod("sendResponseHeaders", Int::class.javaPrimitiveType, Long::class.javaPrimitiveType)
-                    .invoke(exchange, code, bytes.size.toLong())
+                    .invoke(exchange, response.first, bytes.size.toLong())
                 (read("getResponseBody") as OutputStream).use { it.write(bytes) }
             } finally {
                 exchangeType.getMethod("close").invoke(exchange)
@@ -107,6 +109,104 @@ class EzBookkeepingClientTest {
         assertEquals(3, received.size)
         assertEquals(received.remove().body, received.remove().body)
         assertTrue(received.remove().body.contains("autoaccounting-bill-2"))
+    }
+
+    private val ticket = PendingUpload(7, 1000000, "scope")
+    private val main = EzTransactionCreateRequest(4, "10", 1000, 0, "20", 1234, "21", 1234,
+        comment = "", clientSessionId = "main")
+    private val fee = main.copy(type = 3, sourceAmount = 10, destinationAccountId = null,
+        destinationAmount = null, clientSessionId = "fee")
+    private val writes = LinkedBlockingQueue<String>()
+    private val gson = com.google.gson.Gson()
+    private var journal = ""
+    private fun record() = gson.fromJson(journal, UploadRecord::class.java)
+    private val checked = mutableListOf<String>()
+    private fun send(review: UploadReview? = null, active: PendingUpload = ticket) =
+        guardedUpload(active, main, fee, record(), null, review, { journal = gson.toJson(it) }, {},
+            { id, _ -> checked.add(id) }) { client.addTransaction(config, it).id!! }
+
+    private fun ledger(drop: String? = null, rejectFee: Boolean = false) {
+        reply("transactions/add.json", 200, "") { body ->
+            val session = JsonParser.parseString(body).asJsonObject["clientSessionId"].asString
+            if (rejectFee && session == "fee" && received.size == 2) {
+                503 to "temporarily unavailable"
+            } else {
+                writes.add(session)
+                if (session == drop) null else 200 to """{"success":true,"result":{"id":"$session"}}"""
+            }
+        }
+    }
+
+    @Test fun droppedMainReceiptBlocksReplaysUntilExplicitLink() {
+        ledger(drop = "main")
+        repeat(3) { assertThrows(EzBookkeepingException.Unconfirmed::class.java) { send() } }
+        assertEquals(1, received.size)
+        assertNull(record().link)
+        val review = UploadReview(record(), "main")
+        assertThrows(EzBookkeepingException.Conflict::class.java) { send(review, ticket.copy(scope = "new")) }
+        assertThrows(EzBookkeepingException.Conflict::class.java) { send(review, ticket.copy(time = 0)) }
+        assertEquals("fee", send(review).feeId)
+        assertEquals(listOf("main"), checked)
+        assertEquals(listOf("main", "fee"), writes.toList())
+        assertThrows(EzBookkeepingException.Conflict::class.java) { send(review) }
+        assertEquals(2, received.size)
+    }
+
+    @Test fun droppedFeeReceiptRetainsMainAndDoesNotPostAgain() {
+        ledger(drop = "fee")
+        repeat(3) { assertThrows(EzBookkeepingException.Unconfirmed::class.java) { send() } }
+        assertEquals("main", record().link?.remoteId)
+        assertNull(record().link?.feeId)
+        assertEquals("fee", send(UploadReview(record(), "fee")).feeId)
+        assertEquals(listOf("main", "fee"), checked)
+        assertEquals(listOf("main", "fee"), writes.toList())
+        assertEquals(2, received.size)
+    }
+
+    @Test fun explicitFeeOutageRetriesOnlyFeeEvenAfterHistoryEviction() {
+        ledger(rejectFee = true)
+        assertTrue(assertThrows(EzBookkeepingException.ApiError::class.java) { send() }.isTemporaryUploadFailure())
+        assertNull(record().attempt)
+        assertEquals("main", record().link?.remoteId)
+        assertEquals("fee", send().feeId)
+        assertEquals(listOf("main"), checked)
+        assertEquals(listOf("main", "fee"), writes.toList())
+        assertEquals(3, received.size)
+    }
+
+    @Test fun reviewAfterVerifiedAbsenceAuthorizesOneNewAttempt() {
+        ledger(drop = "fee")
+        assertThrows(EzBookkeepingException.Unconfirmed::class.java) { send() }
+        val review = UploadReview(record(), null)
+        writes.remove("fee") // simulate rollback confirmed by the user
+        assertThrows(EzBookkeepingException.Unconfirmed::class.java) { send(review) }
+        assertThrows(EzBookkeepingException.Conflict::class.java) { send(review) }
+        assertEquals(listOf("main", "fee"), writes.toList())
+        assertEquals(3, received.size)
+    }
+
+    @Test fun verificationRequiresRemoteIdAndBothSidesOfTransfer() {
+        val transaction = EzTransactionItem("1", main.type, main.categoryId, time = main.time,
+            sourceAccountId = main.sourceAccountId, sourceAmount = main.sourceAmount,
+            destinationAccountId = main.destinationAccountId, destinationAmount = main.destinationAmount)
+        transaction.verifyRemote("1", main)
+        for (wrong in listOf(transaction.copy(id = "2"), transaction.copy(destinationAccountId = "30"),
+            transaction.copy(sourceAccountId = "30"), transaction.copy(time = 999), transaction.copy(categoryId = "3"))) {
+            assertThrows(EzBookkeepingException.Conflict::class.java) { wrong.verifyRemote("1", main) }
+        }
+    }
+
+    @Test fun gatewayTimeoutDoesNotAuthorizeAnotherPost() {
+        reply("transactions/add.json", 504, "gateway timeout")
+        repeat(2) { assertThrows(EzBookkeepingException.Unconfirmed::class.java) { send() } }
+        assertEquals(1, received.size)
+    }
+
+    @Test fun missingConfirmationRequiresReview() {
+        reply("transactions/add.json", 200, """{"success":true,"result":{}}""")
+        assertThrows(EzBookkeepingException.Unconfirmed::class.java) { send() }
+        assertNotNull(record().attempt)
+        assertEquals(1, received.size)
     }
 
     @Test fun checksHeadersMetadataRoutesAndPayload() {
