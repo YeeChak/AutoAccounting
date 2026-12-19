@@ -49,6 +49,14 @@ class BreathingGradientView @JvmOverloads constructor(
 
     // Store a reference to the animator to be able to cancel it later
     private var animator: ValueAnimator? = null
+    var animateGradient = true
+        set(value) {
+            if (field == value) return
+            field = value
+            updateAnimation()
+        }
+
+    private var visibleToUser = false
 
     init {
         setWillNotDraw(false)
@@ -68,16 +76,23 @@ class BreathingGradientView @JvmOverloads constructor(
         }
     }
 
-    // Start animation when attached to window
-    override fun onAttachedToWindow() {
-        super.onAttachedToWindow()
-        if (animator == null) {
-            setupAnimator()
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        visibleToUser = isVisible
+        updateAnimation()
+    }
+
+    private fun updateAnimation() {
+        if (visibleToUser && animateGradient && ValueAnimator.areAnimatorsEnabled()) {
+            if (animator == null) setupAnimator() else animator?.resume()
+        } else {
+            animator?.pause()
         }
     }
 
     // Stop animation when detached from window
     override fun onDetachedFromWindow() {
+        visibleToUser = false
         animator?.cancel()
         animator = null
         super.onDetachedFromWindow()
@@ -85,6 +100,7 @@ class BreathingGradientView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        if (w == 0 || h == 0) return
         // 取容器色
         val theme1 = DynamicColors.PrimaryContainer
         val theme2 = DynamicColors.SecondaryContainer
@@ -104,6 +120,7 @@ class BreathingGradientView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (!animateGradient || !::shader.isInitialized) return
         // 中心圆周运动
         val angle = progress * (2 * Math.PI).toFloat()
         val cxOff = width * orbitRadiusFactor * cos(angle)

@@ -22,10 +22,15 @@ import kotlin.coroutines.cancellation.CancellationException
  * @param T ViewBinding 类型，用于视图绑定
  * @param E 数据实体类型
  */
-abstract class BaseAdapter<T : ViewBinding, E> : RecyclerView.Adapter<BaseViewHolder<T, E>>() {
+abstract class BaseAdapter<T : ViewBinding, E>(
+    // Only opt in when recycled listeners cannot retain the previous adapter or Fragment.
+    @androidx.annotation.LayoutRes internal val sharedRowLayout: Int = 0
+) : RecyclerView.Adapter<BaseViewHolder<T, E>>() {
+
+    override fun getItemViewType(position: Int) = sharedRowLayout
 
     // Adapter 级别的协程作用域
-    private val adapterScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    protected val adapterScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     /**
      * 在Adapter生命周期内启动协程
@@ -56,26 +61,24 @@ abstract class BaseAdapter<T : ViewBinding, E> : RecyclerView.Adapter<BaseViewHo
 
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
         super.onDetachedFromRecyclerView(recyclerView)
-        adapterScope.cancel()
+        adapterScope.coroutineContext.cancelChildren()
     }
 
-    /**
-     * 统一处理列表更新的 DiffUtil 流程，消除重复代码
-     *
-     * @param buildNewList 基于旧数据生成新列表的函数（应返回不可变副本）
-     */
-    private fun applyListUpdate(buildNewList: (List<E>) -> List<E>) {
-        val oldItems = items.toList()
-        val newList = buildNewList(oldItems)
-
-        val diffResult = DiffUtil.calculateDiff(AdapterDiffCallback(oldItems, newList))
+    /** Only replacing populated lists needs a full diff. */
+    private fun applyListUpdate(newList: List<E>) {
+        if (items.isEmpty()) return submitItems(newList)
+        if (newList.isEmpty()) {
+            val count = items.size
+            items.clear()
+            notifyItemRangeRemoved(0, count)
+            return
+        }
+        val diffResult = DiffUtil.calculateDiff(AdapterDiffCallback(items, newList))
 
         items.clear()
         items.addAll(newList)
 
         diffResult.dispatchUpdatesTo(this)
-
-        Logger.d("已使用 DiffUtil 更新数据项: 旧=${oldItems.size}项, 新=${newList.size}项")
     }
 
     /**
@@ -158,16 +161,19 @@ abstract class BaseAdapter<T : ViewBinding, E> : RecyclerView.Adapter<BaseViewHo
      * @param newItems 新的数据列表
      */
     fun replaceItems(newItems: List<E>) {
-        applyListUpdate { _ -> newItems }
+        applyListUpdate(newItems)
     }
 
     /**
-     * 追加新的数据列表（使用 DiffUtil 高效更新）
+     * 追加时旧项目的位置不变，直接通知插入范围。
      *
      * @param newItems 追加的数据列表
      */
     fun submitItems(newItems: List<E>) {
-        applyListUpdate { old -> old + newItems }
+        if (newItems.isEmpty()) return
+        val start = items.size
+        items.addAll(newItems)
+        notifyItemRangeInserted(start, newItems.size)
     }
 
     /**
@@ -176,7 +182,7 @@ abstract class BaseAdapter<T : ViewBinding, E> : RecyclerView.Adapter<BaseViewHo
      * @param newItems 新的数据列表
      */
     fun updateItems(newItems: List<E>) {
-        applyListUpdate { _ -> newItems }
+        applyListUpdate(newItems)
     }
 
     /**

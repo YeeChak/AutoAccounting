@@ -19,10 +19,11 @@ import android.os.Bundle
 import android.view.View
 import android.text.Editable
 import android.text.TextWatcher
-import android.widget.ArrayAdapter
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
-import com.google.gson.JsonObject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import net.ankio.auto.utils.CoroutineUtils.withIO
 import kotlinx.coroutines.launch
 import net.ankio.auto.R
 import net.ankio.auto.databinding.FragmentRuleDataPageBinding
@@ -47,6 +48,8 @@ import org.ezbook.server.db.model.RuleModel
  * @author ankio
  */
 class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBinding>() {
+    override val loadOnCreate = false
+    private var railJob: Job? = null
 
     /** 当前选中的应用包名 */
     var app: String = ""
@@ -67,7 +70,7 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
     data class AppInfo(
         val packageName: String,
         val name: String,
-        val icon: android.graphics.drawable.Drawable?
+        val icon: android.graphics.drawable.Drawable
     )
 
     /** 应用列表 - 单一数据源，消除索引转换的特殊情况 */
@@ -104,6 +107,7 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
         setupFilterButtons()
         setUpSearch()
         setupSearchToggle()
+        refreshLeftData()
     }
 
     /**
@@ -125,57 +129,30 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
         }
     }
 
-    /**
-     * Fragment恢复时的处理
-     */
-    override fun onResume() {
-        super.onResume()
-        refreshLeftData()
+    override fun onReturnToView() {
+        if (railJob?.isActive != true) refreshLeftData()
     }
 
-    /**
-     * 刷新左侧应用数据
-     * 简化的单一数据流 - 从API到UI，无重复数据结构
-     */
     private fun refreshLeftData() {
-        Logger.d("Refreshing left data for rules")
-        launch {
+        railJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
-                // 1. 清空单一数据源
+                val apps = withIO {
+                    RuleManageAPI.apps().keySet().mapNotNull { name ->
+                        val info = getAppInfoFromPackageName(name) ?: return@mapNotNull null
+                        AppInfo(name, info.name, info.icon ?: return@mapNotNull null)
+                    }
+                }
                 binding.leftList.clear()
                 appList.clear()
-
-                // 2. 获取应用数据
-                val apiResult = RuleManageAPI.apps()
-                Logger.d("Fetched ${apiResult.size()} apps from rule API")
-
-                // 3. 构建应用列表 - 单次遍历，无重复逻辑
-                var index = 1
-                for (packageName in apiResult.keySet()) {
-                    val appInfo = getAppInfoFromPackageName(packageName)
-                    if (appInfo == null) {
-                        Logger.w("Failed to get app info for package: $packageName")
-                        continue
-                    }
-
-                    // 创建统一的应用数据对象
-                    val app = AppInfo(packageName, appInfo.name, appInfo.icon)
-                    appList.add(app)
-
-                    // 添加到UI - 使用统一数据源
-                    binding.leftList.addMenuItem(
-                        RailMenuItem(index, app.icon!!, app.name)
-                    )
-
-                    Logger.d("Added app: ${app.name} ($packageName)")
-                    index++
+                appList.addAll(apps)
+                apps.forEachIndexed { index, info ->
+                    binding.leftList.addMenuItem(RailMenuItem(index + 1, info.icon, info.name))
                 }
-
-                // 4. 处理空状态 - 简化条件判断
-                if (appList.isEmpty() || !binding.leftList.performFirstItem()) {
-                    Logger.w("No apps available, showing empty state")
+                if (!binding.leftList.performFirstItem()) {
                     statusPage.showEmpty()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Logger.e("Error refreshing left data", e)
                 statusPage.showError()
@@ -257,9 +234,10 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
             override fun afterTextChanged(s: Editable?) {}
 
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                searchData = s?.toString() ?: ""
-                Logger.d("Rule search text changed: '$searchData'")
-                reload()
+                val query = s?.toString().orEmpty()
+                if (query == searchData) return
+                searchData = query
+                if (appList.isNotEmpty()) searchChanged()
             }
         })
     }
@@ -280,8 +258,6 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
             // 清空搜索内容并重新加载
             if (searchData.isNotEmpty()) {
                 binding.searchEditText.setText("")
-                searchData = ""
-                reload()
             }
         }
     }

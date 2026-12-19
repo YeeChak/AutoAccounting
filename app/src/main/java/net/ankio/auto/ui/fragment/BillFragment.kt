@@ -27,7 +27,7 @@ import net.ankio.auto.adapter.AppAdapterManager
 import net.ankio.auto.databinding.FragmentBillBinding
 import net.ankio.auto.http.api.BillAPI
 import net.ankio.auto.storage.Logger
-import net.ankio.auto.ui.adapter.BillAdapter
+import net.ankio.auto.ui.adapter.BillItemAdapter
 import net.ankio.auto.ui.api.BasePageFragment
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.components.MaterialSearchView
@@ -35,14 +35,14 @@ import net.ankio.auto.ui.components.WrapContentLinearLayoutManager
 import net.ankio.auto.ui.dialog.BillEditorDialog
 import net.ankio.auto.ui.dialog.BillMoreDialog
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
-import net.ankio.auto.ui.models.OrderGroup
+import net.ankio.auto.ui.models.BillRow
+import net.ankio.auto.ui.models.billRows
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.utils.BillTool
-import net.ankio.auto.utils.DateUtils
 import org.ezbook.server.constant.BillState
 
 
-open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
+open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
     /** 时间筛选模式：按月或全部 */
     private enum class TimeFilterMode { MONTH, ALL }
 
@@ -67,54 +67,49 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
     /**
      * 加载数据：使用服务端分组，避免客户端重复分组导致的性能问题
      */
-    override suspend fun loadData(): List<OrderGroup> {
-        // 服务端已经完成分组，直接返回
-        return if (timeFilterMode == TimeFilterMode.ALL) {
+    override suspend fun loadData(): List<BillRow> {
+        val groups = if (timeFilterMode == TimeFilterMode.ALL) {
             BillAPI.listGrouped(syncType, keyword = searchKeyword)
         } else {
             BillAPI.listGrouped(syncType, currentYear, currentMonth, searchKeyword)
         }
+        return groups.billRows()
     }
-
-    private val adapter = BillAdapter()
 
     override fun onCreateAdapter(): RecyclerView.Adapter<*> {
         val recyclerView = binding.statusPage.contentView!!
         recyclerView.layoutManager = WrapContentLinearLayoutManager(requireContext())
-
-        adapter.setOnItemClickListener { item, position, itemAdapter ->
+        recyclerView.itemAnimator = null
+        val adapter = BillItemAdapter()
+        adapter.setOnItemClickListener { item ->
             BaseSheetDialog.create<BillEditorDialog>(requireContext())
                 .setBillInfo(item)
-                .showSyncStatus { reload() }
-                .setOnConfirm { updatedBill ->
-                    Logger.i("编辑账单: ${updatedBill.id}")
-                    itemAdapter.updateItem(position, updatedBill)
-
-                }
+                .showSyncStatus { reloadSilently() }
+                .setOnConfirm(adapter::updateBill)
                 .show()
         }
 
         // 设置长按事件
-        adapter.setOnItemLongClickListener { item, _, itemAdapter ->
+        adapter.setOnItemLongClickListener { item ->
             val bookAdapter = AppAdapterManager.adapter()
             // 手续费同步失败时，本金可能已经在远端入账。
             val canDeleteRemote = bookAdapter.canDeleteRemoteBill(item.id)
             if (!net.ankio.auto.utils.PrefManager.confirmDeleteBill && !canDeleteRemote) {
-                deleteBill(item, itemAdapter, deleteRemote = false)
+                deleteBill(item, deleteRemote = false)
             } else {
                 showDeleteConfirmDialog(showRemoteDeleteOption = canDeleteRemote) { deleteRemote ->
-                    deleteBill(item, itemAdapter, deleteRemote)
+                    deleteBill(item, deleteRemote)
                 }
             }
         }
 
         // 设置更多按钮点击事件
-        adapter.setOnMoreClickListener { item, itemAdapter ->
+        adapter.setOnMoreClickListener { item ->
             BaseSheetDialog.create<BillMoreDialog>(requireContext())
                 .setBillInfo(item)
                 .setOnReload {
                     it.dismiss()
-                    reload()
+                    reloadSilently()
                 }
                 .show()
         }
@@ -246,16 +241,15 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
      */
     private fun deleteBill(
         item: org.ezbook.server.db.model.BillInfoModel,
-        itemAdapter: net.ankio.auto.ui.adapter.BillItemAdapter,
         deleteRemote: Boolean
     ) {
         val bookAdapter = AppAdapterManager.adapter()
         launch {
             if (deleteRemote && (!bookAdapter.canDeleteRemoteBill(item.id) ||
                     !bookAdapter.deleteRemoteBillSuspend(item.id))) return@launch
-            itemAdapter.removeItem(item)
             BillAPI.remove(item.id)
             if (!deleteRemote) bookAdapter.onLocalBillRemoved(item.id)
+            if (uiReady()) reloadSilently()
         }
     }
 
@@ -279,10 +273,7 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
             .show()
     }
 
-    override fun onResume() {
-        super.onResume()
-        reload()
-    }
+    override fun onReturnToView() = reloadSilently()
 
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -309,8 +300,6 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
         setUpSearch()
     }
 
-    private var searchJob: kotlinx.coroutines.Job? = null
-
     private fun setUpSearch() {
         val searchItem = binding.topAppBar.menu.findItem(R.id.action_search) ?: return
         val searchView = searchItem.actionView as? MaterialSearchView ?: return
@@ -318,12 +307,10 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
         searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean = true
             override fun onQueryTextChange(newText: String?): Boolean {
-                searchKeyword = newText ?: ""
-                searchJob?.cancel()
-                searchJob = launch {
-                    kotlinx.coroutines.delay(300)
-                    reloadSilently() // 实时触发静默刷新，避免闪烁
-                }
+                val query = newText.orEmpty()
+                if (query == searchKeyword) return true
+                searchKeyword = query
+                searchChanged()
                 return true
             }
         })
@@ -333,8 +320,7 @@ open class BillFragment : BasePageFragment<OrderGroup, FragmentBillBinding>() {
             override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
             override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
                 searchKeyword = ""
-                searchJob?.cancel()
-                reload()
+                reloadSilently()
                 return true
             }
         })

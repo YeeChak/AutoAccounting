@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import net.ankio.auto.R
 import net.ankio.auto.databinding.DialogBillMoreBinding
 import net.ankio.auto.ui.adapter.BillItemAdapter
+import net.ankio.auto.ui.models.BillRow
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.components.WrapContentLinearLayoutManager
 import net.ankio.auto.http.api.BillAPI
@@ -74,17 +75,15 @@ class BillMoreDialog internal constructor(
         recyclerView.layoutManager = layoutManager
 
         // 设置点击事件 - 编辑账单
-        adapter.setOnItemClickListener { item, position ->
+        adapter.setOnItemClickListener { item ->
             create<BillEditorDialog>(context)
                 .setBillInfo(item)
-                .setOnConfirm { updatedBill ->
-                    adapter.updateItem(position, updatedBill)
-                }
+                .setOnConfirm(adapter::updateBill)
                 .show()
         }
 
         // 设置长按事件 - 解除分组
-        adapter.setOnItemLongClickListener { item, position ->
+        adapter.setOnItemLongClickListener { item ->
             create<BottomSheetDialogBuilder>(context)
                 .setTitleInt(R.string.un_group_title)
                 .setMessage(R.string.un_group_message)
@@ -116,7 +115,7 @@ class BillMoreDialog internal constructor(
                     if (bills.isEmpty()) {
                         binding.statusPage.showEmpty()
                     } else {
-                        adapter.updateItems(bills)
+                        adapter.updateItems(bills.map { BillRow(it) })
                         binding.statusPage.showContent()
                     }
                 }

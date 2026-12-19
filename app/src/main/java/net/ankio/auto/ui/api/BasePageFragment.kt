@@ -1,13 +1,21 @@
 package net.ankio.auto.ui.api
 
+import android.animation.ValueAnimator
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Parcelable
 import android.view.View
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.viewbinding.ViewBinding
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.android.awaitFrame
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import net.ankio.auto.R
+import net.ankio.auto.ui.activity.HomeActivity
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.components.StatusPage
 import net.ankio.auto.ui.theme.DynamicColors
@@ -49,7 +57,12 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
     /** 是否正在加载数据 */
     protected var isLoading = false
 
-    protected var loadJob: kotlinx.coroutines.Job? = null
+    protected var loadJob: Job? = null
+    private var indicatorJob: Job? = null
+    private var searchJob: Job? = null
+
+    /** Rule lists first need a selected application. */
+    protected open val loadOnCreate = true
 
     /** 是否还有更多数据可以加载 */
     private var hasMoreData = true
@@ -93,10 +106,10 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
 
         // 如果已有数据（例如从其他Fragment返回后视图重建），直接展示并恢复滚动位置
         if (baseAdapter?.itemCount ?: 0 > 0) {
-            Logger.d("检测到已有数据，跳过初始加载")
+            statusPage.showContent()
             restoreScrollPosition()
-        } else {
-            // 启动首次数据加载
+        } else if (loadOnCreate) {
+            showLoadingIfSlow()
             resetPage()
             loadDataInside()
         }
@@ -115,7 +128,14 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
         )
         // 关联下拉刷新组件到状态页面
         statusPage.swipeRefreshLayout = _swipeRefreshLayout
-        statusPage.showLoading()
+    }
+
+    private fun showLoadingIfSlow() {
+        indicatorJob?.cancel()
+        indicatorJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(160)
+            if (isLoading) statusPage.showLoading()
+        }
     }
 
     /**
@@ -125,9 +145,31 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
     private fun setupAdapter() {
         adapter = onCreateAdapter()
         recyclerView = statusPage.contentView
-        recyclerView?.adapter = adapter
         @Suppress("UNCHECKED_CAST")
         baseAdapter = adapter as? BaseAdapter<*, T>
+        if ((baseAdapter?.sharedRowLayout ?: 0) != 0) {
+            (activity as? HomeActivity)?.let { recyclerView?.setRecycledViewPool(it.rowPool) }
+            recyclerView?.swapAdapter(adapter, true)
+        } else {
+            recyclerView?.adapter = adapter
+        }
+    }
+
+    /** Spread expensive first-screen inflation across the entrance, never during a refresh. */
+    private suspend fun prepareRows(count: Int) {
+        val list = recyclerView ?: return
+        val rows = baseAdapter ?: return
+        val type = rows.sharedRowLayout
+        if (type == 0 || isResumed || rows.itemCount > 0 || !ValueAnimator.areAnimatorsEnabled()) return
+        val pool = list.recycledViewPool
+        val missing = minOf(count, 4) - pool.getRecycledViewCount(type)
+        if (missing <= 0) return
+        val start = SystemClock.uptimeMillis()
+        repeat(missing) {
+            awaitFrame()
+            if (isResumed || !list.isAttachedToWindow || SystemClock.uptimeMillis() - start > 60) return
+            pool.putRecycledView(rows.createViewHolder(list, type))
+        }
     }
 
     /**
@@ -150,9 +192,18 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
      * 移除监听器并置空引用，确保Fragment销毁时无内存泄漏
      */
     private fun cleanupResources() {
+        loadJob?.cancel()
+        loadJob = null
+        isLoading = false
+        indicatorJob?.cancel()
+        searchJob?.cancel()
         recyclerView?.clearOnScrollListeners()
-        // 断开适配器引用，避免 Adapter 持有 Fragment/Activity 导致泄漏
-        recyclerView?.adapter = null
+        // Compatible detach keeps only explicitly reusable rows in the activity pool.
+        if ((baseAdapter?.sharedRowLayout ?: 0) != 0) {
+            recyclerView?.swapAdapter(null, true)
+        } else {
+            recyclerView?.adapter = null
+        }
         _statusPage = null
         _swipeRefreshLayout = null
         recyclerView = null
@@ -166,39 +217,39 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
      * 清空页码、数据和适配器，为新的数据加载做准备
      */
     protected fun resetPage() {
-        Logger.d("重置分页状态：清空页码和数据")
         page = 1
+        hasMoreData = true
         baseAdapter?.updateItems(emptyList())
     }
 
-    /**
-     * 重新加载数据
-     * 重置分页状态并重新开始加载，通常用于下拉刷新
-     */
-    fun reload() {
-        Logger.d("重新加载数据：从第一页开始")
-        resetPage()
-        hasMoreData = true
-        statusPage.showLoading()
+    fun reload() = restartLoad(silent = false)
 
+    /** Keep the current content until the replacement is ready, including an empty result. */
+    fun reloadSilently() = restartLoad(silent = true)
+
+    protected fun searchChanged() {
+        searchJob?.cancel()
         loadJob?.cancel()
-        isLoading = false
-
-        loadDataInside()
+        searchJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(250)
+            searchJob = null
+            reloadSilently()
+        }
     }
 
-    /**
-     * 静默重新加载数据
-     * 不显示全屏加载动画，避免用户输入时界面闪烁
-     */
-    fun reloadSilently() {
-        Logger.d("静默重新加载数据：从第一页开始")
-        resetPage()
-        hasMoreData = true
-
+    private fun restartLoad(silent: Boolean) {
+        if (!uiReady()) return
+        searchJob?.cancel()
+        indicatorJob?.cancel()
         loadJob?.cancel()
         isLoading = false
-
+        if (silent) {
+            page = 1
+            hasMoreData = true
+        } else {
+            resetPage()
+            showLoadingIfSlow()
+        }
         loadDataInside()
     }
 
@@ -219,24 +270,27 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
         isLoading = true
         Logger.d("开始加载数据：第${page}页")
 
-        loadJob = launch {
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
             val currentJob = coroutineContext[kotlinx.coroutines.Job]
 
             try {
                 // 在IO线程中执行数据加载，避免阻塞UI
                 val resultData = withIO { loadData() }
+                if (page == 1 && resultData.isNotEmpty()) prepareRows(resultData.size)
 
                 // 根据加载结果更新UI状态
                 if (resultData.isEmpty()) {
                     Logger.d("第${page}页无数据返回")
                     if (page == 1) {
+                        baseAdapter?.updateItems(emptyList())
                         statusPage.showEmpty()
                     }
                     hasMoreData = false
                     callback?.invoke(true, false)
                 } else {
                     Logger.d("第${page}页加载成功：${resultData.size}条数据")
-                    baseAdapter?.submitItems(resultData)
+                    if (page == 1) baseAdapter?.updateItems(resultData)
+                    else baseAdapter?.submitItems(resultData)
                     statusPage.showContent()
                     hasMoreData = resultData.size >= pageSize
                     callback?.invoke(true, hasMoreData)
@@ -246,11 +300,13 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
                 throw e
             } catch (e: Exception) {
                 if (page == 1) {
+                    baseAdapter?.updateItems(emptyList())
                     statusPage.showError()
                 }
                 callback?.invoke(false, hasMoreData)
             } finally {
                 if (loadJob === currentJob) {
+                    indicatorJob?.cancel()
                     isLoading = false
                     loadJob = null
                 }
@@ -287,7 +343,7 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
         recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
                 // 快速退出：无更多数据、正在加载或非向下滚动
-                if (!hasMoreData || isLoading || dy <= 0) return
+                if (!hasMoreData || isLoading || searchJob?.isActive == true || dy <= 0) return
 
                 val layoutManager = rv.layoutManager as? LinearLayoutManager ?: return
                 val totalItemCount = layoutManager.itemCount
@@ -405,6 +461,7 @@ abstract class BasePageFragment<T, VB : ViewBinding> : BaseFragment<VB>() {
      */
     private fun restoreScrollPosition() {
         val state = recyclerViewState ?: return
+        recyclerViewState = null
         statusPage.contentView?.layoutManager?.onRestoreInstanceState(state)
     }
 }

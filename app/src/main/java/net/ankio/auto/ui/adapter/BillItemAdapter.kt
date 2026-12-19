@@ -16,16 +16,19 @@
 package net.ankio.auto.ui.adapter
 
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.view.View
-import androidx.constraintlayout.widget.ConstraintLayout
+import android.view.ViewGroup
+import androidx.core.view.isVisible
 import com.google.android.material.color.MaterialColors
 import net.ankio.auto.R
+import net.ankio.auto.databinding.AdapterOrderBinding
 import net.ankio.auto.databinding.AdapterOrderItemBinding
+import net.ankio.auto.ui.models.BillRow
 import net.ankio.auto.utils.PrefManager
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.components.IconView
-import net.ankio.auto.ui.utils.PaletteManager
 import net.ankio.auto.ui.utils.TagUtils
 import net.ankio.auto.http.api.AssetsAPI
 import net.ankio.auto.http.api.CategoryAPI
@@ -36,24 +39,34 @@ import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BillInfoModel
 
+internal fun BillType.showsDestination() = when (this) {
+    BillType.Transfer, BillType.ExpendLending, BillType.IncomeLending,
+    BillType.ExpendRepayment, BillType.IncomeRepayment -> true
+    BillType.Expend, BillType.Income, BillType.IncomeRefund,
+    BillType.ExpendReimbursement, BillType.IncomeReimbursement -> false
+}
+
 class BillItemAdapter(
-    private val showMore: Boolean = true
-) : BaseAdapter<AdapterOrderItemBinding, BillInfoModel>() {
+    private val grouped: Boolean = true
+) : BaseAdapter<AdapterOrderBinding, BillRow>(if (grouped) R.layout.adapter_order else 0) {
     private val icons = BillIconCache()
-    internal fun bindGroup(bills: List<BillInfoModel>) {
-        icons.clear()
-        updateItems(bills)
+
+    fun updateBill(bill: BillInfoModel) {
+        // An edit dialog can outlive a search or refresh. Never modify a different row.
+        val position = getItems().indexOfFirst { it.bill.id == bill.id }
+        val row = index(position) ?: return
+        updateItem(position, row.copy(bill = bill))
     }
 
-    private var onItemClickListener: ((BillInfoModel, Int) -> Unit)? = null
-    private var onItemLongClickListener: ((BillInfoModel, Int) -> Unit)? = null
+    private var onItemClickListener: ((BillInfoModel) -> Unit)? = null
+    private var onItemLongClickListener: ((BillInfoModel) -> Unit)? = null
     private var onMoreClickListener: ((BillInfoModel) -> Unit)? = null
 
-    fun setOnItemClickListener(listener: (BillInfoModel, Int) -> Unit) {
+    fun setOnItemClickListener(listener: (BillInfoModel) -> Unit) {
         onItemClickListener = listener
     }
 
-    fun setOnItemLongClickListener(listener: (BillInfoModel, Int) -> Unit) {
+    fun setOnItemLongClickListener(listener: (BillInfoModel) -> Unit) {
         onItemLongClickListener = listener
     }
 
@@ -61,34 +74,62 @@ class BillItemAdapter(
         onMoreClickListener = listener
     }
 
-    override fun onInitViewHolder(holder: BaseViewHolder<AdapterOrderItemBinding, BillInfoModel>) {
-        val binding = holder.binding
-
+    override fun onInitViewHolder(holder: BaseViewHolder<AdapterOrderBinding, BillRow>) {
+        val binding = holder.binding.bill
+        // A recycled row may now belong to a different instance of this adapter.
         binding.root.setOnClickListener {
-            val item = holder.item!!
-            val position = indexOf(item)
-            onItemClickListener?.invoke(item, position)
+            val adapter = holder.bindingAdapter as? BillItemAdapter ?: return@setOnClickListener
+            val item = holder.item?.bill ?: return@setOnClickListener
+            adapter.onItemClickListener?.invoke(item)
         }
-
         binding.moreBills.setOnClickListener {
-            val item = holder.item!!
-            onMoreClickListener?.invoke(item)
+            val adapter = holder.bindingAdapter as? BillItemAdapter ?: return@setOnClickListener
+            holder.item?.let { adapter.onMoreClickListener?.invoke(it.bill) }
         }
-
         binding.root.setOnLongClickListener {
-            val item = holder.item!!
-            val position = indexOf(item)
-            onItemLongClickListener?.invoke(item, position)
+            val adapter = holder.bindingAdapter as? BillItemAdapter ?: return@setOnLongClickListener false
+            val item = holder.item?.bill ?: return@setOnLongClickListener false
+            adapter.onItemLongClickListener?.invoke(item)
             true
+        }
+        if (grouped) {
+            val root = holder.binding.root
+            val space = root.resources.getDimensionPixelSize(R.dimen.padding)
+            val params = root.layoutParams as ViewGroup.MarginLayoutParams
+            params.leftMargin = space
+            params.rightMargin = space
+            root.background = GradientDrawable().apply {
+                setColor(MaterialColors.getColor(root, com.google.android.material.R.attr.colorSurfaceContainer))
+            }
         }
     }
 
+    private fun bindDay(binding: AdapterOrderBinding, row: BillRow) {
+        val root = binding.root
+        val first = row.heading != null
+        binding.title.isVisible = first
+        binding.title.text = row.heading
+        val space = root.resources.getDimensionPixelSize(R.dimen.padding)
+        root.setPadding(space, if (first) space else 0, space, if (row.last) space else 0)
+        (root.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = root.paddingBottom
+        val radius = root.resources.getDimension(R.dimen.radius)
+        val top = if (first) radius else 0f
+        val bottom = if (row.last) radius else 0f
+        (root.background as GradientDrawable).cornerRadii =
+            floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+    }
+
     override fun onBindViewHolder(
-        holder: BaseViewHolder<AdapterOrderItemBinding, BillInfoModel>,
-        data: BillInfoModel,
+        holder: BaseViewHolder<AdapterOrderBinding, BillRow>,
+        data: BillRow,
         position: Int
     ) {
-        val binding = holder.binding
+        if (grouped) bindDay(holder.binding, data)
+        bindBill(holder, data.bill)
+    }
+
+    private fun bindBill(holder: BaseViewHolder<AdapterOrderBinding, BillRow>, data: BillInfoModel) {
+        val binding = holder.binding.bill
 
 
         val context = holder.context
@@ -103,132 +144,57 @@ class BillItemAdapter(
         renderTags(binding, data)
 
 
-        val showAssets = PrefManager.featureAssetManage
         fun loadCategoryIcon(name: String) {
-            binding.category.setText(name)
             val image = binding.category.imageView()
             val category = name.substringAfter("-").substringBefore("-").trim()
             if (category.isBlank()) return
             launchInAdapter {
                 val icon = icons.get("category:$category") { CategoryAPI.getByName(category)?.icon }
-                if (holder.item === data) image.load(icon, R.drawable.default_cate)
+                if (holder.item?.bill === data && !icon.isNullOrBlank()) {
+                    image.load(icon, R.drawable.default_cate)
+                }
             }
         }
 
         fun loadAssetIcon(view: IconView, name: String) {
             view.setText(name)
-            if (!showAssets) return
             val image = view.imageView()
             image.load(null, R.drawable.default_asset)
             if (name.isBlank()) return
             launchInAdapter {
                 val icon = icons.get("asset:$name") { AssetsAPI.getByName(name)?.icon }
-                if (holder.item === data) image.load(icon, R.drawable.default_asset)
+                if (holder.item?.bill === data && !icon.isNullOrBlank()) {
+                    image.load(icon, R.drawable.default_asset)
+                }
             }
         }
 
         binding.category.imageView().load(null, R.drawable.default_cate)
-        val visibility = if (showAssets) View.VISIBLE else View.GONE
-        binding.payTools1.visibility = visibility
-        binding.payTools2.visibility = visibility
-        binding.iconHeader.visibility = visibility
-
-        fun updateAccountLineConstraints(showArrowAndAccount2: Boolean) {
-            val params = binding.payTools1.layoutParams as ConstraintLayout.LayoutParams
-            val start = if (showArrowAndAccount2) R.id.icon_header else -1
-            val end = if (showArrowAndAccount2) -1 else 0
-            if (params.endToStart == start && params.endToEnd == end) return
-            params.endToStart = start
-            params.endToEnd = end
-            binding.payTools1.layoutParams = params
-        }
-
-        fun notShowAccount() {
-            binding.payTools2.visibility = View.GONE
-            binding.iconHeader.visibility = View.GONE
-            updateAccountLineConstraints(showArrowAndAccount2 = false)
-        }
-
         when (data.type) {
-            BillType.Expend -> {
+            BillType.Expend, BillType.Income -> {
+                binding.category.setText(data.cateName)
                 loadCategoryIcon(data.cateName)
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                notShowAccount()
             }
-
-            BillType.ExpendReimbursement -> {
+            BillType.ExpendReimbursement, BillType.IncomeReimbursement -> {
+                binding.category.setText(context.getString(R.string.income_reimbursement_info, data.cateName))
                 loadCategoryIcon(data.cateName)
-                binding.category.setText(
-                    context.getString(
-                        R.string.income_reimbursement_info,
-                        data.cateName
-                    )
-                )
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                notShowAccount()
             }
-            BillType.ExpendLending -> {
-                binding.category.setText(context.getString(R.string.expend_lending))
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                loadAssetIcon(binding.payTools2, data.accountNameTo)
-                updateAccountLineConstraints(showArrowAndAccount2 = true)
-            }
-
-            BillType.ExpendRepayment -> {
-                binding.category.setText(context.getString(R.string.expend_repayment_info))
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                loadAssetIcon(binding.payTools2, data.accountNameTo)
-                updateAccountLineConstraints(showArrowAndAccount2 = true)
-            }
-
-            BillType.Income -> {
-                loadCategoryIcon(data.cateName)
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                notShowAccount()
-            }
-            BillType.IncomeLending -> {
-                binding.category.setText(context.getString(R.string.income_lending))
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                loadAssetIcon(binding.payTools2, data.accountNameTo)
-                updateAccountLineConstraints(showArrowAndAccount2 = true)
-            }
-
-            BillType.IncomeRepayment -> {
-                binding.category.setText(context.getString(R.string.income_repayment_info))
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                loadAssetIcon(binding.payTools2, data.accountNameTo)
-                updateAccountLineConstraints(showArrowAndAccount2 = true)
-            }
-
-            BillType.IncomeReimbursement -> {
-                loadCategoryIcon(data.cateName)
-                binding.category.setText(
-                    context.getString(
-                        R.string.income_reimbursement_info,
-                        data.cateName
-                    )
-                )
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                notShowAccount()
-            }
-            BillType.Transfer -> {
-                binding.category.setText(context.getText(R.string.float_transfer))
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                loadAssetIcon(binding.payTools2, data.accountNameTo)
-                updateAccountLineConstraints(showArrowAndAccount2 = true)
-            }
-
-            BillType.IncomeRefund -> {
-                binding.category.setText(
-                    context.getString(
-                        R.string.income_refund_info,
-                        data.cateName
-                    )
-                )
-                loadAssetIcon(binding.payTools1, data.accountNameFrom)
-                notShowAccount()
-            }
+            BillType.ExpendLending -> binding.category.setText(context.getString(R.string.expend_lending))
+            BillType.ExpendRepayment -> binding.category.setText(context.getString(R.string.expend_repayment_info))
+            BillType.IncomeLending -> binding.category.setText(context.getString(R.string.income_lending))
+            BillType.IncomeRepayment -> binding.category.setText(context.getString(R.string.income_repayment_info))
+            BillType.Transfer -> binding.category.setText(context.getText(R.string.float_transfer))
+            BillType.IncomeRefund ->
+                binding.category.setText(context.getString(R.string.income_refund_info, data.cateName))
         }
+
+        val showAssets = PrefManager.featureAssetManage
+        val showDestination = showAssets && data.type.showsDestination()
+        binding.payTools1.isVisible = showAssets
+        binding.payTools2.isVisible = showDestination
+        binding.iconHeader.isVisible = showDestination
+        if (showAssets) loadAssetIcon(binding.payTools1, data.accountNameFrom)
+        if (showDestination) loadAssetIcon(binding.payTools2, data.accountNameTo)
 
 
         // 本位币不显示货币单位，仅非本位币时追加币种代码
@@ -339,12 +305,8 @@ class BillItemAdapter(
     }
 
 
-    override fun areItemsSame(oldItem: BillInfoModel, newItem: BillInfoModel): Boolean {
-        return oldItem.id == newItem.id
-    }
+    override fun areItemsSame(oldItem: BillRow, newItem: BillRow) = oldItem.bill.id == newItem.bill.id
 
-    override fun areContentsSame(oldItem: BillInfoModel, newItem: BillInfoModel): Boolean {
-        return oldItem == newItem
-    }
+    override fun areContentsSame(oldItem: BillRow, newItem: BillRow) = oldItem == newItem
 
 }

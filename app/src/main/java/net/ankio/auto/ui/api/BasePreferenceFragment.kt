@@ -15,6 +15,7 @@
 
 package net.ankio.auto.ui.api
 
+import android.animation.Animator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -31,6 +32,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import net.ankio.auto.databinding.FragmentPreferenceBaseBinding
+import net.ankio.auto.ui.activity.HomeActivity
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.utils.DisplayUtils
 
@@ -50,6 +52,10 @@ import net.ankio.auto.ui.utils.DisplayUtils
  * - setupPreferences(): 设置特定的偏好行为（可选）
  */
 abstract class BasePreferenceFragment : PreferenceFragmentCompat() {
+
+    override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? =
+        (activity as? HomeActivity)?.pageAnimator(this, enter)
+            ?: super.onCreateAnimator(transit, enter, nextAnim)
 
     private var _binding: FragmentPreferenceBaseBinding? = null
     protected val binding get() = _binding!!

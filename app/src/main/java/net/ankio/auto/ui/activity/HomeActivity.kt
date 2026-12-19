@@ -15,13 +15,23 @@
 
 package net.ankio.auto.ui.activity
 
+import android.animation.Animator
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.os.Bundle
-import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
+import androidx.core.view.children
+import androidx.core.view.updateLayoutParams
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.navigation.fragment.FragmentNavigator
+import androidx.recyclerview.widget.RecyclerView
 import androidx.activity.viewModels
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.NavHostFragment
-import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupWithNavController
 import kotlinx.coroutines.launch
 import net.ankio.auto.App
@@ -31,8 +41,6 @@ import net.ankio.auto.storage.backup.BackupManager
 import net.ankio.auto.ui.api.BaseActivity
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.dialog.UpdateDialog
-import net.ankio.auto.ui.utils.slideDown
-import net.ankio.auto.ui.utils.slideUp
 import net.ankio.auto.ui.vm.HomeActivityVm
 import net.ankio.auto.update.AppUpdateHelper
 import net.ankio.auto.update.RuleUpdateHelper
@@ -40,6 +48,9 @@ import net.ankio.auto.utils.CustomTabsHelper
 
 class HomeActivity : BaseActivity() {
     private val vm: HomeActivityVm by viewModels()
+    internal val rowPool = RecyclerView.RecycledViewPool()
+    private var showBar = true
+    private var tabs = emptySet<String>()
 
     private val binding: ActivityMainBinding by lazy {
         ActivityMainBinding.inflate(layoutInflater)
@@ -83,31 +94,87 @@ class HomeActivity : BaseActivity() {
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment?
             ?: throw IllegalStateException("NavHostFragment not found")
         val navController = navHostFragment.navController
-        binding.bottomNavigation.setupWithNavController(navController)
+        val bar = binding.bottomNavigation
+        val pages = navHostFragment.childFragmentManager
+        tabs = bar.menu.children.map { item ->
+            (navController.graph.findNode(item.itemId) as FragmentNavigator.Destination).className
+        }.toSet()
 
+        // Only top-level pages reserve space for the bar. Detail pages lay out at their
+        // final height immediately, even while the previous page is still fading out.
+        fun insetTab(fragment: Fragment, view: View) {
+            if (fragment.javaClass.name !in tabs) return
+            val params = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+            if (params.bottomMargin != bar.height) {
+                view.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = bar.height }
+            }
+        }
+        bar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) {
+                pages.fragments.forEach { page -> page.view?.let { insetTab(page, it) } }
+            }
+        }
+        pages.registerFragmentLifecycleCallbacks(object : FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentViewCreated(
+                fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?
+            ) {
+                insetTab(f, v)
+            }
+        }, false)
+
+        bar.setupWithNavController(navController)
+        bar.setOnItemReselectedListener { /* Keep scroll position and any active search. */ }
         navController.addOnDestinationChangedListener { _, destination, _ ->
+            setBarVisible(bar.menu.findItem(destination.id) != null)
+        }
+    }
 
-            // 这里判断destination.id是否在底部tab范围内
-            val idsToShowBottomNav = setOf(
-                R.id.homeFragment,
-                R.id.dataFragment,
-                R.id.ruleFragment,
-                R.id.orderFragment,
-                R.id.settingFragment
-            )
-            if (destination.id in idsToShowBottomNav) {
-                binding.bottomNavigation.slideUp()
-            } else {
-                binding.bottomNavigation.slideDown()
-            }
+    // FragmentManager owns this animator, including cancellation during a fast pop.
+    // Only move the page root. Inner pagers and dialog animations remain independent.
+    internal fun pageAnimator(fragment: Fragment, enter: Boolean): Animator? {
+        if (fragment.parentFragment !is NavHostFragment || !binding.bottomNavigation.isLaidOut) {
+            return null
         }
-        binding.bottomNavigation.setOnItemSelectedListener { item: MenuItem ->
-            if (navController.currentDestination?.parent == null) {
-                true
-            } else {
-                NavigationUI.onNavDestinationSelected(item, navController)
-            }
+        val page = fragment.view ?: return null
+        val alpha = if (enter) PropertyValuesHolder.ofFloat(View.ALPHA, 0f, 1f)
+            else PropertyValuesHolder.ofFloat(View.ALPHA, page.alpha, 0f)
+        val isTab = fragment.javaClass.name in tabs
+        val motion = if (isTab) {
+            ObjectAnimator.ofPropertyValuesHolder(page, alpha)
+        } else {
+            val direction = if (page.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+            val offset = 18f * resources.displayMetrics.density * direction
+            val slide = if (enter) PropertyValuesHolder.ofFloat(View.TRANSLATION_X, offset, 0f)
+                else PropertyValuesHolder.ofFloat(View.TRANSLATION_X, page.translationX, offset)
+            ObjectAnimator.ofPropertyValuesHolder(page, alpha, slide)
         }
+        motion.duration = when {
+            !enter -> 125L
+            isTab -> 165L
+            else -> 200L
+        }
+        motion.interpolator = DecelerateInterpolator()
+        return motion
+    }
+
+    private fun setBarVisible(visible: Boolean) {
+        if (visible == showBar) return
+        showBar = visible
+        val bar = binding.bottomNavigation
+        bar.animate().cancel()
+        if (!bar.isLaidOut) {
+            bar.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+            bar.translationY = 0f
+            return
+        }
+        if (visible && bar.visibility != View.VISIBLE) bar.translationY = bar.height.toFloat()
+        bar.visibility = View.VISIBLE
+        bar.animate()
+            .translationY(if (visible) 0f else bar.height.toFloat())
+            .setInterpolator(DecelerateInterpolator())
+            .setDuration(if (visible) 190 else 150)
+            .withEndAction { if (!showBar) bar.visibility = View.INVISIBLE }
+            .start()
     }
 
     override fun onResume() {
@@ -121,10 +188,8 @@ class HomeActivity : BaseActivity() {
     }
 
     override fun onDestroy() {
-        // 取消所有未完成的动画，防止内存泄漏
-        // 这是修复 LeakCanary 报告的 BottomNavigationItemView 内存泄漏问题
-        binding.bottomNavigation.clearAnimation()
         binding.bottomNavigation.animate().cancel()
         super.onDestroy()
+        rowPool.clear()
     }
 }

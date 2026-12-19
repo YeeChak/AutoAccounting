@@ -17,10 +17,15 @@ package net.ankio.auto.ui.adapter
 
 import android.view.View
 import androidx.core.view.isVisible
-import com.google.android.material.elevation.SurfaceColors
+import android.util.LruCache
+import androidx.recyclerview.widget.RecyclerView
+import com.bumptech.glide.Glide
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterDataBinding
-import net.ankio.auto.storage.Logger
+import net.ankio.auto.utils.InstalledAppInfo
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.theme.DynamicColors
@@ -30,7 +35,13 @@ import net.ankio.auto.utils.getAppInfoFromPackageName
 import org.ezbook.server.constant.DataType
 import org.ezbook.server.db.model.AppDataModel
 
-class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>() {
+class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>(R.layout.adapter_data) {
+    private val packages = LruCache<String, Deferred<InstalledAppInfo?>>(32)
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView)
+        packages.evictAll()
+    }
 
     companion object {
         private val RULE_NAME_REGEX = "\\[(.*?)]".toRegex()
@@ -56,47 +67,51 @@ class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>() {
 
     override fun onInitViewHolder(holder: BaseViewHolder<AdapterDataBinding, AppDataModel>) {
         val binding = holder.binding
-        val context = holder.context
-
-        // 简单的事件转发 - 让外部处理具体逻辑
+        fun owner() = holder.bindingAdapter as? AppDataAdapter
         binding.testRule.setOnClickListener {
-            holder.item?.let { onTestRuleClick?.invoke(it) }
+            holder.item?.let { owner()?.onTestRuleClick?.invoke(it) }
         }
 
         // 长按测试按钮：强制使用 AI 识别
         binding.testRule.setOnLongClickListener {
-            holder.item?.let { onTestRuleLongClick?.invoke(it) }
+            holder.item?.let { owner()?.onTestRuleLongClick?.invoke(it) }
             true
         }
 
         binding.content.setOnClickListener {
-            holder.item?.let { onContentClick?.invoke(it) }
+            holder.item?.let { owner()?.onContentClick?.invoke(it) }
         }
         binding.contentImage.setOnClickListener {
-            holder.item?.let { onImageClick?.invoke(it) }
+            holder.item?.let { owner()?.onImageClick?.invoke(it) }
         }
 
         binding.createRule.setOnClickListener {
-            holder.item?.let { onCreateRuleClick?.invoke(it) }
+            holder.item?.let { owner()?.onCreateRuleClick?.invoke(it) }
         }
 
         binding.uploadData.setOnClickListener {
             holder.item?.let { item ->
                 // 直接回调上传逻辑，不再限制 AI 生成规则
-                onUploadDataClick?.invoke(item)
+                owner()?.onUploadDataClick?.invoke(item)
             }
         }
 
         binding.root.setOnLongClickListener {
-            holder.item?.let { onDeleteClick?.invoke(it) }
+            holder.item?.let { owner()?.onDeleteClick?.invoke(it) }
             true
         }
 
         binding.groupCard.setCardBackgroundColor(DynamicColors.SurfaceColor1)
     }
-
-
-
+    override fun onViewRecycled(holder: BaseViewHolder<AdapterDataBinding, AppDataModel>) {
+        val binding = holder.binding
+        binding.content.text = null
+        binding.appIcon.setImageDrawable(null)
+        if (binding.contentImage.isVisible) {
+            Glide.with(holder.context.applicationContext).clear(binding.contentImage)
+        }
+        super.onViewRecycled(holder)
+    }
 
 
     override fun onBindViewHolder(
@@ -107,10 +122,19 @@ class AppDataAdapter : BaseAdapter<AdapterDataBinding, AppDataModel>() {
         val binding = holder.binding
         val context = holder.context
 
-        // 应用信息：图标和名称
-        val appInfo = getAppInfoFromPackageName(data.app)
-        binding.appIcon.setImageDrawable(appInfo?.icon)
-        binding.appName.text = appInfo?.name ?: data.app
+        // PackageManager may cross Binder and decode an icon. Share one lookup per package.
+        val packageName = data.app
+        val info = packages.get(packageName) ?: adapterScope.async(Dispatchers.IO) {
+            getAppInfoFromPackageName(packageName)
+        }.also { packages.put(packageName, it) }
+        binding.appIcon.setImageDrawable(null)
+        binding.appName.text = packageName
+        launchInAdapter {
+            val app = info.await()
+            if (holder.item !== data) return@launchInAdapter
+            binding.appIcon.setImageDrawable(app?.icon?.constantState?.newDrawable() ?: app?.icon)
+            binding.appName.text = app?.name ?: packageName
+        }
 
         // 时间（无图标）
         binding.time.text = DateUtils.stampToDate(data.time)

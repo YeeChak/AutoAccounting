@@ -15,6 +15,7 @@
 
 package net.ankio.auto.ui.api
 
+import android.animation.Animator
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -26,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import kotlinx.coroutines.*
 import net.ankio.auto.storage.Logger
+import net.ankio.auto.ui.activity.HomeActivity
 import java.lang.reflect.ParameterizedType
 
 /**
@@ -37,6 +39,21 @@ import java.lang.reflect.ParameterizedType
  * @param VB ViewBinding 类型，用于绑定视图
  */
 abstract class BaseFragment<VB : ViewBinding> : Fragment() {
+
+    override fun onCreateAnimator(transit: Int, enter: Boolean, nextAnim: Int): Animator? =
+        (activity as? HomeActivity)?.pageAnimator(this, enter)
+            ?: super.onCreateAnimator(transit, enter, nextAnim)
+
+    private var resumedOnce = false
+
+    /** onViewCreated has already loaded the first frame. Refresh only on later visits. */
+    protected open fun onReturnToView() = Unit
+
+    override fun onResume() {
+        super.onResume()
+        if (resumedOnce) onReturnToView()
+        resumedOnce = true
+    }
 
     /**
      * ViewBinding 实例，在 Fragment 销毁时会被置空以防止内存泄漏
@@ -157,6 +174,7 @@ abstract class BaseFragment<VB : ViewBinding> : Fragment() {
      * 这是 ViewBinding 使用的最佳实践。
      */
     override fun onDestroyView() {
+        resumedOnce = false
         super.onDestroyView()
         Logger.d("Destroying view for ${javaClass.simpleName}")
         _binding = null

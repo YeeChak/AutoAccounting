@@ -11,7 +11,7 @@
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
         app:liftOnScroll="true"
-        app:liftOnScrollTargetViewId="@id/recyclerView"
+        app:liftOnScrollTargetViewId="@id/content_view"
         android:fitsSystemWindows="true">
 
         <com.google.android.material.appbar.MaterialToolbar

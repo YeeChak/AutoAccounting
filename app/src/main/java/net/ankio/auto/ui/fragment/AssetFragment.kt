@@ -61,11 +61,7 @@ class AssetFragment : BaseFragment<FragmentAssetBinding>() {
         loadData()
     }
 
-    override fun onResume() {
-        super.onResume()
-        // 返回时刷新数据（编辑/删除后）
-        loadData()
-    }
+    override fun onReturnToView() = loadData()
 
     /**
      * 设置UI组件

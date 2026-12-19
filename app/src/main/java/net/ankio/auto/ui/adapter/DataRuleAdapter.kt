@@ -37,18 +37,20 @@ import org.ezbook.server.db.model.RuleModel
  */
 class DataRuleAdapter(
     private val fragment: Fragment
-) : BaseAdapter<AdapterDataRuleBinding, RuleModel>() {
+) : BaseAdapter<AdapterDataRuleBinding, RuleModel>(R.layout.adapter_data_rule) {
     override fun onInitViewHolder(holder: BaseViewHolder<AdapterDataRuleBinding, RuleModel>) {
         val binding = holder.binding
 
         // 编辑按钮
         binding.editButton.setOnClickListener {
-            navigateToRuleEdit(it, holder.item!!)
+            val adapter = holder.bindingAdapter as? DataRuleAdapter ?: return@setOnClickListener
+            holder.item?.let { rule -> adapter.navigateToRuleEdit(it, rule) }
         }
 
         // 删除按钮
         binding.deleteButton.setOnClickListener {
-            showDeleteConfirmDialog(it, holder.item!!)
+            val adapter = holder.bindingAdapter as? DataRuleAdapter ?: return@setOnClickListener
+            holder.item?.let { rule -> adapter.showDeleteConfirmDialog(rule) }
         }
     }
 
@@ -68,7 +70,7 @@ class DataRuleAdapter(
      * 显示删除确认对话框
      * 确认后删除规则并刷新列表
      */
-    private fun showDeleteConfirmDialog(view: View, rule: RuleModel) {
+    private fun showDeleteConfirmDialog(rule: RuleModel) {
         BaseSheetDialog.create<BottomSheetDialogBuilder>(fragment.requireContext())
             .setTitle(fragment.getString(R.string.delete_rule_title))
             .setMessage(fragment.getString(R.string.delete_rule_message, rule.name))
@@ -77,6 +79,12 @@ class DataRuleAdapter(
                 deleteRule(rule)
             }
             .show()
+    }
+
+    override fun onViewRecycled(holder: BaseViewHolder<AdapterDataRuleBinding, RuleModel>) {
+        holder.binding.enable.setOnCheckedChangeListener(null)
+        holder.binding.autoRecord.setOnCheckedChangeListener(null)
+        super.onViewRecycled(holder)
     }
 
     /**

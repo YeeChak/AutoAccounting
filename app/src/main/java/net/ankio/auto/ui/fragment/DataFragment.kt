@@ -22,9 +22,13 @@ import android.view.View
 import androidx.appcompat.widget.Toolbar
 import androidx.core.net.toUri
 import androidx.navigation.fragment.findNavController
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
+import net.ankio.auto.utils.CoroutineUtils.withIO
 import com.google.gson.Gson
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import net.ankio.auto.BuildConfig
 import net.ankio.auto.R
 import net.ankio.auto.databinding.FragmentPluginDataBinding
@@ -48,7 +52,7 @@ import net.ankio.auto.ui.utils.ToastUtils
 import net.ankio.auto.utils.CustomTabsHelper
 import net.ankio.auto.utils.PrefManager
 import net.ankio.auto.utils.SystemUtils
-import net.ankio.auto.utils.getAppInfoFromPackageName
+import net.ankio.auto.utils.PackageManagerCompat
 import org.ezbook.server.constant.DataType
 import org.ezbook.server.db.model.AppDataModel
 
@@ -77,12 +81,8 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
     /** 搜索关键词 */
     var searchData = ""
 
-    /**
-     * 应用列表缓存
-     * 格式：Map<包名, 应用名>
-     * 按照Linus原则：最简单的数据结构解决问题
-     */
-    private val appMap = linkedMapOf<String, String>()
+    private var appLabels: Map<String, String> = emptyMap()
+    private var filterJob: Job? = null
 
     companion object {
         private const val GITHUB_ISSUE_URL =
@@ -263,37 +263,29 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
         setUpSearch()
     }
 
-    /**
-     * Fragment恢复时的处理
-     * 预加载应用列表（仅用于筛选器）
-     */
     override fun onResume() {
         super.onResume()
-        launch { loadAppList() }
+        appLabels = emptyMap()
     }
 
-    /**
-     * 加载应用列表
-     * Linus式简化：纯数据加载，无UI耦合
-     * @return 是否加载成功
-     */
-    private suspend fun loadAppList(): Boolean {
+    private suspend fun filterApps(): Map<String, String> {
+        if (appLabels.isNotEmpty()) return appLabels
+        val pm = requireContext().applicationContext.packageManager
         return try {
-            appMap.clear()
-            val apiResult = AppDataAPI.apps()
-            Logger.d("Loaded ${apiResult.size()} apps for filter")
-
-            // 单次遍历构建应用映射
-            for (packageName in apiResult.keySet()) {
-                val appInfo = getAppInfoFromPackageName(packageName)
-                if (appInfo != null) {
-                    appMap[packageName] = appInfo.name
+            withIO {
+                val apps = AppDataAPI.apps()
+                buildMap<String, String> {
+                    for (name in apps.keySet()) {
+                        val info = PackageManagerCompat.getApplicationInfo(pm, name) ?: continue
+                        put(name, pm.getApplicationLabel(info).toString())
+                    }
                 }
-            }
-            true
+            }.also { appLabels = it }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.e("Error loading app list", e)
-            false
+            emptyMap()
         }
     }
 
@@ -316,11 +308,10 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
         binding.appButton.text = allLabel
 
         binding.appButton.setOnClickListener { anchorView ->
-            launch {
-                // 确保应用列表已加载
-                if (appMap.isEmpty()) {
-                    loadAppList()
-                }
+            if (filterJob?.isActive == true) return@setOnClickListener
+            filterJob = viewLifecycleOwner.lifecycleScope.launch {
+                val appMap = filterApps()
+                if (!anchorView.isAttachedToWindow || !isResumed) return@launch
 
                 // 动态构建筛选项：显示应用名，值为包名
                 val items = linkedMapOf<String, String>().apply {
@@ -415,8 +406,10 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
                 androidx.appcompat.widget.SearchView.OnQueryTextListener {
                 override fun onQueryTextSubmit(query: String?): Boolean = true
                 override fun onQueryTextChange(newText: String?): Boolean {
-                    searchData = newText ?: ""
-                    reload()
+                    val query = newText.orEmpty()
+                    if (searchData == query) return true
+                    searchData = query
+                    searchChanged()
                     return true
                 }
             })

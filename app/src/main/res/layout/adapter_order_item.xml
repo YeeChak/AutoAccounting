@@ -61,24 +61,21 @@
     </LinearLayout>
 
     <!-- 第二行：账户信息（优先级高于备注，用户更关心资金从哪里来/到哪里去） -->
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <LinearLayout
         android:id="@+id/account_line"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6dp">
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <net.ankio.auto.ui.components.IconView
             android:id="@+id/payTools1"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:textSize="13sp"
             app:iconTintEnabled="false"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/icon_header"
-            app:layout_constraintHorizontal_chainStyle="spread"
-            app:layout_constraintHorizontal_weight="1"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
             app:maxLines="1"
             app:textColor="?colorOnBackground"
             tools:iconSrc="@drawable/default_asset"
@@ -93,29 +90,21 @@
             android:importantForAccessibility="no"
             android:scaleType="centerInside"
             android:src="@drawable/icon_map_right"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/payTools2"
-            app:layout_constraintStart_toEndOf="@id/payTools1"
-            app:layout_constraintTop_toTopOf="parent"
             app:tint="?colorOnSurfaceVariant" />
 
         <net.ankio.auto.ui.components.IconView
             android:id="@+id/payTools2"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:textSize="13sp"
             app:iconTintEnabled="false"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintHorizontal_weight="1"
-            app:layout_constraintStart_toEndOf="@id/icon_header"
-            app:layout_constraintTop_toTopOf="parent"
             app:maxLines="1"
             app:textColor="?colorOnBackground"
             tools:iconSrc="@drawable/default_asset"
             tools:text="中国工商银行储蓄卡中国工商银行储蓄卡中国工商银行储蓄卡" />
 
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    </LinearLayout>
     <com.google.android.flexbox.FlexboxLayout
         android:id="@+id/flexContainer"
         android:layout_marginTop="6dp"

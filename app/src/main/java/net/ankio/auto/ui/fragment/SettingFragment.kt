@@ -19,7 +19,9 @@ package net.ankio.auto.ui.fragment
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.ankio.auto.R
 import net.ankio.auto.databinding.FragmentSettingBinding
@@ -63,13 +65,10 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
 
         // 设置导航点击事件 - 消除重复代码
         setupNavigationClickListeners()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // 简化：直接加载激活信息（内部自行切线程并串联逻辑）
         loadActivateInfo()
     }
+
+    override fun onReturnToView() = loadActivateInfo()
 
     /**
      * 设置导航点击事件 - 统一处理所有设置项的导航
@@ -154,7 +153,7 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
      * 加载激活信息 - 简化流程，减少不必要的线程切换
      */
     private fun loadActivateInfo() {
-        launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             // 无 token：直接提示输入激活码
             if (PrefManager.token.isEmpty()) {
                 applyActivationState(false, getString(R.string.pro_activate_click_to_enter))
@@ -162,7 +161,9 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
             }
 
             // 显示加载状态
-            applyActivationState(false, getString(R.string.loading))
+            if (binding.proActivateInfo.text.isEmpty()) {
+                applyActivationState(false, getString(R.string.loading))
+            }
 
             // 拉取信息（IO 线程）
             val info = withContext(Dispatchers.IO) { ActivateAPI.info() }
@@ -194,6 +195,7 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
      * 应用激活状态到 UI - 极简且直接
      */
     private fun applyActivationState(isActivated: Boolean, displayText: String) {
+        binding.proGradientBackground.animateGradient = isActivated
         binding.proCardContent.setBackgroundColor(if (isActivated) Color.TRANSPARENT else DynamicColors.PrimaryContainer)
         binding.proActivateInfo.text = displayText
     }

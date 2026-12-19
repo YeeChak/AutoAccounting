@@ -21,3 +21,14 @@ data class OrderGroup(
     val date: String,
     val bills: List<BillInfoModel>
 )
+
+/** A day still looks like one card, but only its visible bills need views. */
+data class BillRow(val bill: BillInfoModel, val heading: String? = null, val last: Boolean = false)
+
+internal fun List<OrderGroup>.billRows(): List<BillRow> = buildList {
+    for (group in this@billRows) {
+        group.bills.forEachIndexed { index, bill ->
+            add(BillRow(bill, group.date.takeIf { index == 0 }, index == group.bills.lastIndex))
+        }
+    }
+}
