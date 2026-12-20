@@ -39,7 +39,7 @@ import org.ezbook.server.tools.runCatchingExceptCancel
  *
  * 使用方式：
  * ```kotlin
- * val actionButtons: ActionButtonsComponent = binding.actionButtons.bindAs()
+ * val actionButtons = binding.actionButtons.bindAs(::ActionButtonsComponent)
  * actionButtons.setBillInfo(billInfoModel)
  * actionButtons.setOnCancelClickListener {
  *     // 处理取消逻辑

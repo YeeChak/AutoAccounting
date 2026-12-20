@@ -21,8 +21,7 @@ class IntroPageAIFragment : BaseIntroPageFragment<FragmentIntroPageAiBinding>() 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // 使用新的bindAs API - 自动推断生命周期，无需额外参数
-        binding.ai.bindAs<AiComponent>()
+        binding.ai.bindAs(::AiComponent)
 
         // 设置导航按钮事件
         binding.btnNext.setOnClickListener {

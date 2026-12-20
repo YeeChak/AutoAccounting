@@ -80,8 +80,7 @@ open class BookSelectorDialog internal constructor(
             pickerClose.setOnClickListener { dismiss() }
         }
 
-        // 使用bindAs创建BookComponent实例
-        bookComponent = binding.bindAs()
+        bookComponent = binding.bindAs(::BookComponent)
 
         // 设置是否显示选择按钮
         bookComponent.setShowOption(showSelect, false)

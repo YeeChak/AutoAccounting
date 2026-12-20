@@ -34,7 +34,7 @@ import org.ezbook.server.db.model.BillInfoModel
  *
  * 使用方式：
  * ```kotlin
- * val bookHeader: BookHeaderComponent = binding.bookHeader.bindAs()
+ * val bookHeader = binding.bookHeader.bindAs(::BookHeaderComponent)
  * bookHeader.setBillInfo(billInfoModel)
  * ```
  */

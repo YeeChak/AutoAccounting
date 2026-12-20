@@ -49,7 +49,7 @@ import androidx.core.widget.doAfterTextChanged
  *
  * 使用方式：
  * ```kotlin
- * val paymentInfo: PaymentInfoComponent = binding.paymentInfo.bindAs()
+ * val paymentInfo = binding.paymentInfo.bindAs(::PaymentInfoComponent)
  * paymentInfo.setBillInfo(billInfoModel)
  * // 点击时会自动弹出相应的选择对话框并更新账单信息
  * ```

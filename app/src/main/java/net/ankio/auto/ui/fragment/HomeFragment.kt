@@ -47,11 +47,11 @@ class HomeFragment : BaseFragment<FragmentPluginHomeBinding>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val statusCard: StatusCardComponent = binding.activeCard.bindAs()
+        val statusCard = binding.activeCard.bindAs(::StatusCardComponent)
         statusCard.setVm(vm)
 
 
-        val monthlyCard: MonthlyCardComponent = binding.monthlyCard.bindAs()
+        val monthlyCard = binding.monthlyCard.bindAs(::MonthlyCardComponent)
         monthlyCard
             .setOnNavigateToAiSummary {
                 // 直接跳转到AI分析任务列表页面
@@ -62,7 +62,7 @@ class HomeFragment : BaseFragment<FragmentPluginHomeBinding>() {
                 findNavController().navigate(R.id.statisticFragment)
             }
 
-        val bookCard: BookCardComponent = binding.bookCard.bindAs()
+        val bookCard = binding.bookCard.bindAs(::BookCardComponent)
         bookCard.setOnRedirect { navigationId, bundle ->
             findNavController().navigate(navigationId, bundle)
         }

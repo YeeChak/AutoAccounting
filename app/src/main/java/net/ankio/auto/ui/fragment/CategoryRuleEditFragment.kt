@@ -61,7 +61,7 @@ class CategoryRuleEditFragment : BaseFragment<FragmentCategoryRuleEditBinding>()
                 findNavController().popBackStack()
             }
 
-            categoryRuleEditComponent = binding.categoryComponent.bindAs()
+            categoryRuleEditComponent = binding.categoryComponent.bindAs(::CategoryRuleEditComponent)
 
             // 设置事件监听器
             setupEventListeners()

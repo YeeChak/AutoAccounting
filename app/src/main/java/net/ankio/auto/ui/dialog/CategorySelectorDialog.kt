@@ -93,12 +93,11 @@ class CategorySelectorDialog internal constructor(
     override fun onViewCreated(view: View?) {
         super.onViewCreated(view)
 
-        // 使用bindAs创建CategoryComponent实例
         binding.pickerHeader.apply {
             pickerTitle.setText(R.string.bill_select_category)
             pickerClose.setOnClickListener { dismiss() }
         }
-        categoryComponent = binding.category.bindAs()
+        categoryComponent = binding.category.bindAs(::CategoryComponent)
 
         // 设置账本信息
         categoryComponent.setBookInfo(book, type)

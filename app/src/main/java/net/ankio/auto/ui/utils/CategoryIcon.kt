@@ -141,6 +141,8 @@ internal enum class CategoryIcon(
             }
         }
 
+        fun isGeneric(name: String) = byName[name.lowercase(Locale.ROOT)] == Other
+
         fun forName(name: String?, parent: String? = null): CategoryIcon {
             val raw = name?.trim().orEmpty()
             val split = raw.indexOfAny(SEPARATORS)

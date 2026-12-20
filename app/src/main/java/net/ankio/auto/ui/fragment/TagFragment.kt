@@ -68,8 +68,7 @@ class TagFragment : BaseFragment<FragmentTagBinding>(), Toolbar.OnMenuItemClickL
      * 设置TagComponent
      */
     private fun setupTagComponent() {
-        // 使用bindAs扩展函数创建TagComponent实例
-        tagComponent = binding.tagComponent.bindAs()
+        tagComponent = binding.tagComponent.bindAs(::TagComponent)
         binding.tagComponent.statusPage.swipeRefreshLayout = binding.swipeRefreshLayout
         tagComponent.setEditMode(true) // 编辑模式：显示删除按钮，长按编辑
         tagComponent.setOnTagSelectedListener { tag, type ->

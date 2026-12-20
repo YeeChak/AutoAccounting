@@ -50,7 +50,7 @@ class BookFragment : BaseFragment<FragmentBookBinding>() {
         super.onViewCreated(view, savedInstanceState)
 
         // 初始化账本组件
-        bookComponent = binding.book.bindAs()
+        bookComponent = binding.book.bindAs(::BookComponent)
         bookComponent.setShowOption(false, true)
 
         // 设置账本操作回调
@@ -136,4 +136,4 @@ class BookFragment : BaseFragment<FragmentBookBinding>() {
             }
         }
     }
-} 
+}

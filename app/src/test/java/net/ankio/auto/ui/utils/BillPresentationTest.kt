@@ -8,6 +8,16 @@ import org.junit.Test
 import java.util.Locale
 
 class BillPresentationTest {
+    @Test
+    fun showTheSpecificNameFirstWithoutChangingCustomNames() {
+        assertEquals("午餐" to "食品餐饮", BillPresentation.categoryParts("食品餐饮 - 午餐"))
+        assertEquals("公共交通" to "出行交通", BillPresentation.categoryParts("出行交通 - 公共交通"))
+        assertEquals("日常消费" to "未细分", BillPresentation.categoryParts("日常消费 - 未细分"))
+        assertEquals(null, BillPresentation.categoryParts("Wi-Fi"))
+        assertEquals(null, BillPresentation.categoryParts("早餐 - 午餐 - 晚餐"))
+        assertEquals(null, BillPresentation.categoryParts("午餐"))
+    }
+
     @Test fun showsPrincipalAndPreservesPrecision() {
         val transfer = BillInfoModel(money = 1200.0, fee = -0.1, type = BillType.Transfer)
         assertEquals("¥1,200.00", BillPresentation.amount(transfer, Locale.CHINA))

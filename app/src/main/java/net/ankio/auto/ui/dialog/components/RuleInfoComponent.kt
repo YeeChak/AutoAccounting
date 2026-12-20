@@ -45,7 +45,7 @@ import org.ezbook.server.db.model.RuleModel
  *
  * 使用方式：
  * ```kotlin
- * val ruleInfo: RuleInfoComponent = binding.ruleInfo.bindAs()
+ * val ruleInfo = binding.ruleInfo.bindAs(::RuleInfoComponent)
  * ruleInfo.setBillInfo(billInfoModel)
  * ```
  */

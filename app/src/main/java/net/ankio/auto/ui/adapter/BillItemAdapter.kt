@@ -162,7 +162,8 @@ class BillItemAdapter(
 
         when (data.type) {
             BillType.Expend, BillType.Income -> {
-                binding.category.text = data.cateName.ifBlank { context.getString(R.string.bill_uncategorized) }
+                binding.category.text = if (data.cateName.isBlank()) context.getString(R.string.bill_uncategorized)
+                else BillPresentation.categoryTitle(context, data.cateName)
             }
             BillType.ExpendReimbursement, BillType.IncomeReimbursement -> {
                 binding.category.text = context.getString(R.string.income_reimbursement_info, data.cateName)

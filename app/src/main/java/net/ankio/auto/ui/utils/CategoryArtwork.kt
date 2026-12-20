@@ -17,6 +17,7 @@ internal class CategoryIndex(rows: List<CategoryModel>) {
     private val parents = rows.filterNot { it.isChild() }.associate { it.remoteId to it.name?.trim() }
 
     fun find(name: String): CategoryModel? {
+        byName[name.trim()]?.singleOrNull()?.let { return it }
         val matches = byName[CategoryIcon.leaf(name)] ?: return null
         val parent = CategoryIcon.parent(name) ?: return matches.singleOrNull()
         return matches.singleOrNull { parents[it.remoteParentId] == parent }

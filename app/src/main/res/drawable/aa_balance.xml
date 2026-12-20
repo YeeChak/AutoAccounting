@@ -2,5 +2,10 @@
 <!-- The artwork fills the content bounds without imposing a minimum card height. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@drawable/aa_hero" />
-    <item android:drawable="@drawable/aa_wave" android:gravity="fill" />
+    <item
+        android:id="@+id/balance_wave"
+        android:width="1dp"
+        android:height="1dp"
+        android:drawable="@drawable/aa_wave"
+        android:gravity="fill" />
 </layer-list>

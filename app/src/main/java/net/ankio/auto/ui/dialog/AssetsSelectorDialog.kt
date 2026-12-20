@@ -98,8 +98,7 @@ class AssetsSelectorDialog private constructor(
      * 设置资产组件
      */
     private fun setupAssetComponent() {
-        // 使用bindAs扩展函数创建AssetComponent实例
-        assetComponent = binding.bindAs()
+        assetComponent = binding.bindAs(::AssetComponent)
         assetComponent.setCurrentAccount(selectedName)
 
         // 设置资产选择回调

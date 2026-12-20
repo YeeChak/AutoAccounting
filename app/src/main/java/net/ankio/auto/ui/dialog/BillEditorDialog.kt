@@ -194,14 +194,13 @@ class BillEditorDialog internal constructor(
      * 创建所有组件实例 - 只在对话框创建时执行一次
      */
     private fun createAllComponents() {
-        // 使用 bindAs() 创建组件实例并保存为属性
-        bookHeaderComponent = binding.bookHeader.bindAs()
-        amountDisplayComponent = binding.amountDisplay.bindAs()
-        ruleInfoComponent = binding.ruleInfo.bindAs()
-        transactionTypeSelectorComponent = binding.transactionTypeSelector.bindAs()
-        paymentInfoComponent = binding.paymentInfo.bindAs()
-        basicInfoComponent = binding.basicInfo.bindAs()
-        actionButtonsComponent = binding.actionButtons.bindAs()
+        bookHeaderComponent = binding.bookHeader.bindAs(::BookHeaderComponent)
+        amountDisplayComponent = binding.amountDisplay.bindAs(::AmountDisplayComponent)
+        ruleInfoComponent = binding.ruleInfo.bindAs(::RuleInfoComponent)
+        transactionTypeSelectorComponent = binding.transactionTypeSelector.bindAs(::TransactionTypeSelectorComponent)
+        paymentInfoComponent = binding.paymentInfo.bindAs(::PaymentInfoComponent)
+        basicInfoComponent = binding.basicInfo.bindAs(::BasicInfoComponent)
+        actionButtonsComponent = binding.actionButtons.bindAs(::ActionButtonsComponent)
 
         // 设置操作按钮事件（只需要设置一次）
         setupActionButtonEvents()

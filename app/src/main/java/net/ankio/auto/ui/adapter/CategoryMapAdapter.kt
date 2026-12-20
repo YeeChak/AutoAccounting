@@ -78,12 +78,12 @@ class CategoryMapAdapter(
 
         binding.raw.text = data.name
         binding.target.setText(data.mapName)
-        binding.target.setTint(true)
+        binding.target.setTint(false)
         binding.containmentChip.visibility = View.GONE
 
 
         launchInAdapter {
-            binding.target.imageView().setCategoryIcon(data.mapName)
+            if (holder.item === data) binding.target.imageView().setCategoryIcon(data.mapName)
         }
     }
 

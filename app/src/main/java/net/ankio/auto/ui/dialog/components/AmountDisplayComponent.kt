@@ -47,7 +47,7 @@ import kotlin.math.abs
  *
  * 使用方式：
  * ```kotlin
- * val amountDisplay: AmountDisplayComponent = binding.amountDisplay.bindAs()
+ * val amountDisplay = binding.amountDisplay.bindAs(::AmountDisplayComponent)
  * amountDisplay.setBillInfo(billInfoModel)
  * // 点击时会自动弹出类型选择列表并更新账单信息
  * ```

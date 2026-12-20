@@ -67,7 +67,7 @@ class TagSelectorDialog internal constructor(
             pickerClose.setOnClickListener { dismiss() }
         }
 
-        tagComponent = binding.billTag.bindAs()
+        tagComponent = binding.billTag.bindAs(::BillTagComponent)
         tagComponent.setBillInfo(tagHolder)
 
         binding.button.setOnClickListener {

@@ -225,31 +225,6 @@ abstract class BaseComponent<T : ViewBinding> : DefaultLifecycleObserver {
     }
 }
 
-
-/**
- * ViewBinding扩展函数，创建BaseComponent实例
- *
- * 此函数通过反射查找匹配的构造函数，创建BaseComponent实例并自动调用初始化方法。
- * 自动从ViewBinding的Context推断LifecycleOwner，无需手动传递参数。
- *
- * 支持两种使用方式：
- * 1. 显式指定类型：binding.component.bindAs<MyComponent>()
- * 2. 类型推断：val component: MyComponent = binding.component.bindAs()
- *
- * @param T BaseComponent的具体类型（可显式指定或由编译器推断）
- * @return 初始化完成的BaseComponent实例
- * @throws IllegalArgumentException 当找不到匹配的构造函数时抛出
- */
-inline fun <reified T : BaseComponent<*>> ViewBinding.bindAs(): T {
-    // 查找匹配的构造函数：只接受ViewBinding的单参数构造函数
-    val constructor = T::class.constructors.find {
-        it.parameters.size == 1 &&
-                it.parameters[0].type.classifier == this::class
-    }
-        ?: error("Constructor (binding: ${this::class}) not found in ${T::class}")
-
-    // 创建实例并调用组件初始化方法
-    return constructor.call(this).apply {
-        onComponentCreate()
-    }
-}
+/** 构造函数与绑定类型在编译时配对，避免打开记账面板时逐个解析 Kotlin 元数据。 */
+inline fun <B : ViewBinding, C : BaseComponent<B>> B.bindAs(create: (B) -> C): C =
+    create(this).apply { onComponentCreate() }

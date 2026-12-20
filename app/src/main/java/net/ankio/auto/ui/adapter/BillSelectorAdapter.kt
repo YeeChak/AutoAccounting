@@ -58,7 +58,7 @@ class BillSelectorAdapter(
         BillTool.setTextViewPrice(data.money, BillType.Expend, binding.money, numbers)
 
         launchInAdapter {
-            binding.category.imageView().setCategoryIcon(data.category)
+            if (holder.item === data) binding.category.imageView().setCategoryIcon(data.category, data.remoteBookId, BillType.Expend.name)
         }
         binding.bindSelection(data.remoteId in selectApp)
 

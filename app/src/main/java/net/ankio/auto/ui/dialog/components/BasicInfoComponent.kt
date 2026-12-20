@@ -31,6 +31,7 @@ import net.ankio.auto.ui.dialog.DateTimePickerDialog
 import net.ankio.auto.ui.dialog.TagSelectorDialog
 import net.ankio.auto.ui.utils.TagUtils
 import net.ankio.auto.ui.utils.load
+import net.ankio.auto.ui.utils.BillPresentation
 import net.ankio.auto.ui.utils.CategoryArtwork
 import net.ankio.auto.ui.utils.previewCategory
 import net.ankio.auto.utils.BillTool
@@ -54,7 +55,7 @@ import org.ezbook.server.db.model.BookNameModel
  *
  * 使用方式：
  * ```kotlin
- * val basicInfo: BasicInfoComponent = binding.basicInfo.bindAs()
+ * val basicInfo = binding.basicInfo.bindAs(::BasicInfoComponent)
  * basicInfo.setBillInfo(billInfoModel)
  * // 点击时会自动弹出相应的选择对话框并更新账单信息
  * // 备注文本会实时同步到 billInfoModel，无需手动调用 updateBillInfoFromUI()
@@ -117,7 +118,11 @@ class BasicInfoComponent(
      * 更新分类显示
      */
     private fun updateCategoryDisplay() {
-        binding.category.setText(billInfoModel.cateName.ifBlank { context.getString(R.string.bill_select_category) })
+        val name = billInfoModel.cateName
+        binding.category.setText(
+            if (name.isBlank()) context.getString(R.string.bill_select_category)
+            else BillPresentation.categoryTitle(context, name)
+        )
         val image = binding.category.imageView()
         val bill = billInfoModel
         val preview = image.previewCategory(bill)

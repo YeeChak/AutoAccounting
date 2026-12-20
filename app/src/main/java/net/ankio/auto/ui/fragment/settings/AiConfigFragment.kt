@@ -61,7 +61,7 @@ class AiConfigFragment : BaseFragment<FragmentAiConfigBinding>() {
         )
 
         // 初始化AI配置组件
-        aiComponent = binding.aiComponentContainer.bindAs<AiComponent>()
+        aiComponent = binding.aiComponentContainer.bindAs(::AiComponent)
     }
 
     override fun onDestroyView() {

@@ -322,8 +322,7 @@ class CategoryFragment : BaseFragment<FragmentCategoryBinding>(),
          */
         private fun initCategoryComponent() {
             binding.root.setPadding(dp2px(20f))
-            // 使用bindAs创建CategoryComponent实例
-            categoryComponent = binding.bindAs()
+            categoryComponent = binding.bindAs(::CategoryComponent)
 
             // 设置账本信息
             categoryComponent?.setBookInfo(bookRemoteId, billType, true)
