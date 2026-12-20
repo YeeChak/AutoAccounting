@@ -20,7 +20,8 @@ import net.ankio.auto.databinding.ComponentBookHeaderBinding
 import net.ankio.auto.ui.api.BaseComponent
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.dialog.BookSelectorDialog
-import net.ankio.auto.ui.utils.toBookCover
+import net.ankio.auto.http.api.BookNameAPI
+import net.ankio.auto.ui.utils.loadBookCover
 import org.ezbook.server.db.model.BillInfoModel
 
 /**
@@ -67,7 +68,8 @@ class BookHeaderComponent(
         if (name == coverName) return
         coverName = name
         launch {
-            name.toBookCover(binding.bookImage)
+            val icon = BookNameAPI.getBook(name).icon
+            if (name == coverName) binding.bookImage.loadBookCover(icon)
         }
     }
 

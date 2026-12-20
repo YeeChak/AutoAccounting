@@ -275,6 +275,14 @@ object PrefManager {
         get() = getString("ezbookkeeping_link_tail_v1", "")
         set(value) { check(pref.encode("ezbookkeeping_link_tail_v1", value)) }
 
+    // Only presentation keys. Category icon choices never enter SyncablePref or the ledger.
+    internal fun categoryIcon(key: String): String = getString("category_icon_v1_$key", "")
+
+    internal fun saveCategoryIcon(key: String, name: String?) {
+        val prefKey = "category_icon_v1_$key"
+        pref.edit { if (name == null) remove(prefKey) else putString(prefKey, name) }
+    }
+
     internal fun assetOrder(scope: String): String = getString("asset_order_v1_$scope", "")
 
     internal fun saveAssetOrder(scope: String, order: String) {

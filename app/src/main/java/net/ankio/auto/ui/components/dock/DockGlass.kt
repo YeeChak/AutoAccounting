@@ -12,6 +12,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withSave
 import kotlin.math.min
+import net.ankio.auto.ui.theme.GlassBackdrop
 
 /** All paths and brushes are reused. The label and icon layer is drawn separately at full resolution. */
 internal class DockGlass(
@@ -25,7 +26,7 @@ internal class DockGlass(
     private val outline = Path()
     private val lens = RectF()
     private val lensClip = Path()
-    private val backdrop = if (Build.VERSION.SDK_INT >= 31) DockBackdrop(density) else null
+    private val backdrop = if (Build.VERSION.SDK_INT >= 31) GlassBackdrop(density) else null
     private var frost: Shader? = null
     private var edge: Shader? = null
     private var selection: Shader? = null

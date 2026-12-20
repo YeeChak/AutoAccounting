@@ -38,7 +38,7 @@ import org.ezbook.server.db.model.BookNameModel
 import java.io.ByteArrayOutputStream
 import androidx.core.graphics.scale
 import net.ankio.auto.http.api.BookNameAPI
-import net.ankio.auto.ui.utils.load
+import net.ankio.auto.ui.utils.loadBookCover
 import org.ezbook.server.tools.runCatchingExceptCancel
 
 /**
@@ -116,7 +116,7 @@ class BookEditFragment : BaseFragment<FragmentBookEditBinding>() {
      */
     private fun updateIconPreview() = with(binding) {
         if (currentBookModel.icon.isNotEmpty()) {
-            bookIconPreview.load(currentBookModel.icon, R.drawable.ic_book)
+            bookIconPreview.loadBookCover(currentBookModel.icon)
         } else {
             setDefaultIcon()
         }
@@ -127,7 +127,7 @@ class BookEditFragment : BaseFragment<FragmentBookEditBinding>() {
      * 设置默认图标
      */
     private fun setDefaultIcon() = with(binding) {
-        bookIconPreview.setImageResource(R.drawable.default_book)
+        bookIconPreview.loadBookCover(null)
         iconStatusText.text = getString(R.string.tap_to_select_icon)
     }
 
@@ -275,4 +275,4 @@ class BookEditFragment : BaseFragment<FragmentBookEditBinding>() {
             }
         }
     }
-} 
+}

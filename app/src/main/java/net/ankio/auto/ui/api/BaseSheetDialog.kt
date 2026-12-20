@@ -27,7 +27,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.annotation.CallSuper
 import androidx.annotation.DimenRes
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -39,8 +38,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.viewbinding.ViewBinding
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.elevation.SurfaceColors
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -49,7 +46,7 @@ import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.utils.DisplayUtils
 import net.ankio.auto.utils.PrefManager
 import net.ankio.auto.utils.SystemUtils.findLifecycleOwner
-import net.ankio.auto.ui.theme.DynamicColors
+import net.ankio.auto.ui.theme.GlassSurface
 import net.ankio.auto.utils.toThemeCtx
 import java.lang.reflect.ParameterizedType
 import kotlin.coroutines.cancellation.CancellationException
@@ -126,7 +123,6 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
         }
     }
 
-    // ① 在 class 里加一个小工具函数（放在 init 外即可）
     private fun findViewBindingClass(start: Class<*>): Class<out ViewBinding>? {
         var current: Class<*>? = start
         while (current != null) {
@@ -173,9 +169,17 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
         val owner = context.findLifecycleOwner()
         this.hostLifecycleOwner = owner
         this.isOverlay = owner is LifecycleService
+    }
 
-        // 监听宿主生命周期，当宿主销毁时自动关闭弹窗
+    override fun onStart() {
+        super<BottomSheetDialog>.onStart()
         hostLifecycleOwner.lifecycle.addObserver(this)
+    }
+
+    override fun onStop() {
+        // The host (particularly the OCR service) can outlive many receipts.
+        hostLifecycleOwner.lifecycle.removeObserver(this)
+        super<BottomSheetDialog>.onStop()
     }
 
     /**
@@ -245,130 +249,26 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
      */
     open fun onImeVisible() {}
 
-    /**
-     * 创建外层CardView
-     *
-     * 根据样式设置创建外层的MaterialCardView，负责：
-     * - 设置边距和圆角
-     * - 配置背景和边框
-     * - 处理导航栏高度适配
-     *
-     * @param round 是否使用圆角样式，true为圆角，false为直角
-     * @param margin 边距大小（像素）
-     * @return 配置好的MaterialCardView
-     */
-    private fun createCardView(round: Boolean, margin: Int): MaterialCardView {
-        return MaterialCardView(ctx).apply {
-            // 设置布局参数
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-                if (round) {
-                    // 圆角样式：设置四周边距，底部额外加上导航栏高度
-                    setMargins(
-                        margin, margin, margin, margin + DisplayUtils.getNavigationBarHeight(
-                            ctx
-                        )
-                    )
-                } else {
-                    // 直角样式：无边距
-                    setMargins(0, 0, 0, 0)
-                }
-            }
-
-            // 配置卡片样式
-            cardElevation = 0f  // 无阴影
-            strokeColor = DynamicColors.SurfaceContainerHighest  // 边框颜色
-            strokeWidth = 0     // 无边框
-            setCardBackgroundColor(ContextCompat.getColor(ctx, R.color.transparent))  // 透明背景
-            radius = if (round) DisplayUtils.dp2px(16f).toFloat() else 0f  // 圆角半径
-        }
-    }
-
-    /**
-     * 创建背景View
-     *
-     * 创建背景容器LinearLayout，负责：
-     * - 设置背景drawable（圆角或直角）
-     * - 配置主题颜色
-     * - 处理导航栏适配
-     *
-     * @param round 是否使用圆角样式
-     * @return 配置好的背景LinearLayout
-     */
-    private fun createBackgroundView(round: Boolean): LinearLayout {
-        return LinearLayout(ctx).apply {
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 0)
-
-            // 根据样式选择背景drawable
-            val drawableRes = if (round) R.drawable.rounded_all else R.drawable.rounded_top
-            val drawable = ContextCompat.getDrawable(ctx, drawableRes)?.mutate()
-
-            // 设置主题颜色
-            drawable?.setTint(ContextCompat.getColor(ctx, R.color.aa_surface))
-            background = drawable
-
-            // 直角样式时底部添加导航栏高度
-            if (!round) updatePadding(
-                bottom = DisplayUtils.getNavigationBarHeight(
-                    ctx
-                )
-            )
-        }
-    }
-
+    @get:DimenRes
     protected open val contentPaddingRes: Int = R.dimen.cardPadding2
 
-
-    /**
-     * 创建内容承载的LinearLayout
-     *
-     * 创建内容容器，负责：
-     * - 承载子类返回的内容View
-     * - 设置内边距
-     * - 提供垂直布局
-     *
-     * @return 配置好的内容容器LinearLayout
-     */
-    private fun createInnerView(): LinearLayout {
-        return LinearLayout(ctx).apply {
-            id = R.id.innerView  // 设置ID便于查找
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
-            orientation = LinearLayout.VERTICAL
-
-            // 设置内边距
-            val padding = resources.getDimensionPixelSize(contentPaddingRes)
-            setPadding(padding, padding, padding, padding)
-        }
-    }
-
-    /**
-     * 组装完整BaseView
-     *
-     * 将各个组件组装成完整的弹窗视图结构：
-     * MaterialCardView (外层容器)
-     * └── LinearLayout (背景容器)
-     *     └── LinearLayout (内容容器)
-     *         └── 子类内容View
-     *
-     * @return 组装好的根MaterialCardView
-     */
-    private fun prepareBaseView(): MaterialCardView {
-        // 获取用户偏好设置
+    /** One measured surface provides the outline, background and content insets. */
+    private fun prepareBaseView(): LinearLayout {
         val round = PrefManager.uiRoundStyle
-        val margin = DisplayUtils.dp2px(20f)
-
-        Logger.d("准备基础视图 - 圆角样式: $round")
-
-        // 创建各个组件
-        val cardView = createCardView(round, margin)
-        val backgroundView = createBackgroundView(round)
-        val innerView = createInnerView()
-
-        // 组装视图层次
-        backgroundView.addView(innerView)
-        cardView.addView(backgroundView)
-        return cardView
+        val navigation = DisplayUtils.getNavigationBarHeight(ctx)
+        val margin = if (round) DisplayUtils.dp2px(20f) else 0
+        return LinearLayout(ctx).apply {
+            id = R.id.innerView
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply {
+                if (round) setMargins(margin, margin, margin, margin + navigation)
+            }
+            background = GlassSurface(ctx, roundBottom = round)
+            clipToOutline = round
+            val padding = resources.getDimensionPixelSize(contentPaddingRes)
+            setPadding(padding, padding, padding, if (round) padding else padding + navigation)
+            addView(binding.root)
+        }
     }
 
     /**
@@ -382,7 +282,7 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
      *
      * @param cardView 要配置的卡片视图
      */
-    private fun setupBottomSheet(cardView: MaterialCardView) {
+    private fun setupBottomSheet(cardView: View) {
         // 获取BottomSheet容器
         val bottomSheet = cardView.parent as? View ?: return
         val bottomSheetBehavior = BottomSheetBehavior.from(bottomSheet)
@@ -457,16 +357,10 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
         // 创建和配置视图
         val cardView = prepareBaseView()
 
-        cardView.findViewById<LinearLayout>(R.id.innerView).addView(binding.root)
         setContentView(cardView)
 
         // 回调子类
         onViewCreated(binding.root)
-
-        // 设置布局参数
-        cardView.layoutParams = (cardView.layoutParams as FrameLayout.LayoutParams).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
 
         // 设置可取消性
         setCancelable(cancel)

@@ -11,7 +11,7 @@
         app:liftOnScroll="true"
         app:liftOnScrollTargetViewId="@id/swipe_refresh_layout">
 
-        <com.google.android.material.appbar.MaterialToolbar
+        <net.ankio.auto.ui.components.GlassToolbar
             android:id="@+id/topAppBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

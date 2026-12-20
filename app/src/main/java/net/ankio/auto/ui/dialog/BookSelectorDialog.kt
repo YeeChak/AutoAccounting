@@ -45,11 +45,12 @@ open class BookSelectorDialog internal constructor(
     context: android.content.Context
 ) : BaseSheetDialog<ComponentBookBinding>(context) {
 
+    override val contentPaddingRes = R.dimen.padding
+
     private var showSelect: Boolean = false
     private var callback: ((BookNameModel, BillType) -> Unit)? = null
     private lateinit var bookComponent: BookComponent
 
-    protected var padding = R.dimen.noPadding
     /**
      * 设置是否显示选择按钮
      * @param show 是否显示选择按钮
@@ -73,6 +74,11 @@ open class BookSelectorDialog internal constructor(
 
     override fun onViewCreated(view: View?) {
         super.onViewCreated(view)
+        binding.pickerHeader.apply {
+            root.visibility = View.VISIBLE
+            pickerTitle.setText(R.string.home_open_ledger)
+            pickerClose.setOnClickListener { dismiss() }
+        }
 
         // 使用bindAs创建BookComponent实例
         bookComponent = binding.bindAs()

@@ -2,7 +2,7 @@
 
     <item
         android:id="@+id/item_clear"
-        android:icon="@drawable/menu_icon_clear"
+        android:icon="@drawable/aa_trash"
         android:title="@string/item_clear"
         android:showAsAction="ifRoom" />
 

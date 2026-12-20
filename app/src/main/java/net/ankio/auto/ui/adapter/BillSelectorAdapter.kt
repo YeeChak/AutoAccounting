@@ -4,6 +4,7 @@ import net.ankio.auto.databinding.AdapterBookBillBinding
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.utils.setCategoryIcon
+import net.ankio.auto.ui.utils.BillPresentation
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.DateUtils
 import org.ezbook.server.constant.BillType
@@ -15,6 +16,8 @@ class BillSelectorAdapter(
 ) : BaseAdapter<AdapterBookBillBinding, BookBillModel>(
 
 ) {
+    private val numbers = BillPresentation.listNumbers()
+
     override fun onInitViewHolder(holder: BaseViewHolder<AdapterBookBillBinding, BookBillModel>) {
         val binding = holder.binding
         binding.root.setOnClickListener {
@@ -22,7 +25,7 @@ class BillSelectorAdapter(
 
             if (selectApp.contains(item.remoteId)) {
                 selectApp.remove(item.remoteId)
-                binding.checkbox.isChecked = false
+                binding.bindSelection(false)
             } else {
                 if (!multipleSelect && selectApp.isNotEmpty()) {
                     val oldSelection = selectApp.first()
@@ -34,9 +37,15 @@ class BillSelectorAdapter(
                     }
                 }
                 selectApp.add(item.remoteId)
-                binding.checkbox.isChecked = true
+                binding.bindSelection(true)
             }
         }
+    }
+
+    private fun AdapterBookBillBinding.bindSelection(checked: Boolean) {
+        checkbox.isChecked = checked
+        root.isActivated = checked
+        root.isSelected = checked
     }
 
     override fun onBindViewHolder(
@@ -46,12 +55,12 @@ class BillSelectorAdapter(
     ) {
         val binding = holder.binding
         binding.category.setText(data.category)
-        BillTool.setTextViewPrice(data.money, BillType.Expend, binding.money)
+        BillTool.setTextViewPrice(data.money, BillType.Expend, binding.money, numbers)
 
         launchInAdapter {
             binding.category.imageView().setCategoryIcon(data.category)
         }
-        binding.checkbox.isChecked = selectApp.contains(data.remoteId)
+        binding.bindSelection(data.remoteId in selectApp)
 
         binding.date.text = DateUtils.stampToDate(data.time, "yyyy-MM-dd HH:mm")
 

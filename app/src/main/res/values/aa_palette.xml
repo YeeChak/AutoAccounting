@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="aa_canvas">#F3F5F9</color>
+    <color name="aa_canvas">#F2F3F8</color>
     <color name="aa_surface">#FFFFFF</color>
     <color name="aa_surface_high">#FFFFFF</color>
-    <color name="aa_ink">#141D30</color>
-    <color name="aa_secondary">#576479</color>
-    <color name="aa_muted">#66728A</color>
+    <color name="aa_ink">#151922</color>
+    <color name="aa_secondary">#545C6C</color>
+    <color name="aa_muted">#626A79</color>
     <color name="aa_line">#E6EAF1</color>
-    <color name="aa_accent">#1557CE</color>
-    <color name="aa_tint">#E8F0FF</color>
-    <color name="aa_well">#E6EAF2</color>
+    <color name="aa_accent">#0061D5</color>
+    <color name="aa_tint">#E6F0FF</color>
+    <color name="aa_well">#E4E7EF</color>
     <color name="aa_edge">#0D182548</color>
     <color name="aa_accent_ink">#FFFFFF</color>
     <color name="aa_good">#08785B</color>
@@ -20,5 +20,19 @@
     <color name="aa_rose_bg">#FFE9ED</color>
     <color name="aa_violet">#6C43B9</color>
     <color name="aa_violet_bg">#F1EAFF</color>
-    <color name="aa_quiet">#F0F3F8</color>
+    <color name="aa_quiet">#F0F2F7</color>
+    <color name="aa_glass_rim">#10637798</color>
+
+    <color name="aa_float_depth">#F0F5FE</color>
+    <color name="aa_toast_info">#A7D5FF</color>
+    <color name="aa_toast_warn">#FFD07F</color>
+    <color name="aa_toast_error">#FF9BAB</color>
+
+    <!-- Opaque tile pigments keep the white glyphs legible in both themes. -->
+    <color name="aa_tile_blue">#0769DC</color>
+    <color name="aa_tile_green">#00866B</color>
+    <color name="aa_tile_amber">#CC5908</color>
+    <color name="aa_tile_violet">#7240DC</color>
+    <color name="aa_tile_rose">#D12D55</color>
+    <color name="aa_tile_quiet">#586576</color>
 </resources>

@@ -3,12 +3,12 @@ package net.ankio.auto.ui.adapter
 import kotlinx.coroutines.CompletableDeferred
 
 /** Confined to the adapter's main scope. Concurrent rows await a single local API request. */
-internal class BillIconCache(private val limit: Int = 64) {
-    private val entries = LinkedHashMap<String, CompletableDeferred<String?>>(16, 0.75f, true)
+internal class IconLookup<T>(private val limit: Int = 64) {
+    private val entries = LinkedHashMap<String, CompletableDeferred<T?>>(16, 0.75f, true)
 
-    suspend fun get(key: String, fetch: suspend () -> String?): String? {
+    suspend fun get(key: String, fetch: suspend () -> T?): T? {
         entries[key]?.let { return it.await() }
-        val result = CompletableDeferred<String?>()
+        val result = CompletableDeferred<T?>()
         entries[key] = result
         if (entries.size > limit) entries.remove(entries.keys.first())
         try {
@@ -24,3 +24,5 @@ internal class BillIconCache(private val limit: Int = 64) {
 
     fun clear() = entries.clear()
 }
+
+internal typealias BillIconCache = IconLookup<String>

@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:fitsSystemWindows="true">
 
-        <com.google.android.material.appbar.MaterialToolbar
+        <net.ankio.auto.ui.components.GlassToolbar
             android:id="@+id/toolbar"
             style="@style/AaRootToolbar"
             android:layout_width="match_parent"

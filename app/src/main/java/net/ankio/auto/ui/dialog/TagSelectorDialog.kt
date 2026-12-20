@@ -16,6 +16,7 @@
 package net.ankio.auto.ui.dialog
 
 import android.view.View
+import net.ankio.auto.R
 import net.ankio.auto.databinding.DialogTagSelectBinding
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.api.bindAs
@@ -33,6 +34,8 @@ import org.ezbook.server.db.model.BillInfoModel
 class TagSelectorDialog internal constructor(
     context: android.content.Context
 ) : BaseSheetDialog<DialogTagSelectBinding>(context) {
+
+    override val contentPaddingRes = R.dimen.padding
 
     private lateinit var tagComponent: BillTagComponent
     private val tagHolder = BillInfoModel()
@@ -59,6 +62,10 @@ class TagSelectorDialog internal constructor(
 
     override fun onViewCreated(view: View?) {
         super.onViewCreated(view)
+        binding.pickerHeader.apply {
+            pickerTitle.setText(R.string.bill_tag_unselected)
+            pickerClose.setOnClickListener { dismiss() }
+        }
 
         tagComponent = binding.billTag.bindAs()
         tagComponent.setBillInfo(tagHolder)

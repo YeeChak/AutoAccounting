@@ -16,7 +16,6 @@
 <resources>
 
     <color name="white">#FFFFFFFF</color>
-    <color name="info">#155FDA</color>
     <color name="danger">#E52544</color>
     <color name="success">#189D4C</color>
     <!-- 背景用淡色版本 -->

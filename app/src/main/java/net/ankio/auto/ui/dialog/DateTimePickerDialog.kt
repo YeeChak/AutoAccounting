@@ -20,6 +20,7 @@ import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleService
+import net.ankio.auto.R
 import net.ankio.auto.databinding.CustomDateTimePickerBinding
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.utils.ToastUtils
@@ -48,6 +49,8 @@ import kotlin.math.min
 class DateTimePickerDialog internal constructor(
     context: android.content.Context
 ) : BaseSheetDialog<CustomDateTimePickerBinding>(context) {
+
+    override val contentPaddingRes = R.dimen.aa_sheet_padding
 
     // 配置参数
     private var timeOnly: Boolean = false
@@ -190,7 +193,7 @@ class DateTimePickerDialog internal constructor(
 
         // 区间模式：显示起止日期并隐藏时间选择
         if (rangeMode) {
-            binding.llDateTitle.text = context.getString(net.ankio.auto.R.string.select_start_date)
+            binding.llDateTitle.text = context.getString(R.string.select_start_date)
             binding.llDateEndTitle.visibility = View.VISIBLE
             binding.llDateEnd.visibility = View.VISIBLE
             binding.lTimeSelect.visibility = View.GONE
@@ -198,6 +201,14 @@ class DateTimePickerDialog internal constructor(
         }
 
         // 初始化选择器
+        val ink = context.getColor(R.color.aa_ink)
+        with(binding) {
+            listOf(npYear, npMonth, npDay, npYearEnd, npMonthEnd, npDayEnd, npHour, npMinute)
+                .forEach { picker ->
+                    picker.selectionDividerHeight = 0
+                    picker.textColor = ink
+                }
+        }
         setupPickers()
 
         // 设置确认按钮
@@ -206,7 +217,7 @@ class DateTimePickerDialog internal constructor(
                 val startMillis = getRangeStartMillis()
                 val endMillis = getRangeEndMillis()
                 if (endMillis < startMillis) {
-                    ToastUtils.error(context.getString(net.ankio.auto.R.string.time_range_invalid))
+                    ToastUtils.error(context.getString(R.string.time_range_invalid))
                     return@setOnClickListener
                 }
                 onDateRangeSelectedListener?.invoke(startMillis, endMillis)

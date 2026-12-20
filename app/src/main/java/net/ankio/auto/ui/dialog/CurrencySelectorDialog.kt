@@ -15,10 +15,10 @@
 
 package net.ankio.auto.ui.dialog
 
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.View
+import androidx.core.widget.doAfterTextChanged
 import kotlinx.coroutines.withTimeoutOrNull
+import net.ankio.auto.R
 import net.ankio.auto.databinding.DialogCurrencySelectBinding
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.adapter.CurrencySelectorAdapter
@@ -42,6 +42,8 @@ import org.ezbook.server.tools.CurrencyService
 class CurrencySelectorDialog internal constructor(
     context: android.content.Context
 ) : BaseSheetDialog<DialogCurrencySelectBinding>(context) {
+
+    override val contentPaddingRes = R.dimen.padding
 
     companion object {
         /** 币种代码 → Currency 枚举缓存 */
@@ -82,8 +84,10 @@ class CurrencySelectorDialog internal constructor(
 
     override fun onViewCreated(view: View?) {
         super.onViewCreated(view)
-
-        Logger.d("CurrencySelector opened | mode=${if (singleSelectMode) "single" else "multi"} | base=$baseCurrencyCode | filter=${filterCodes?.size ?: "all"} | selected=$selectedCodes")
+        binding.pickerHeader.apply {
+            pickerTitle.setText(R.string.picker_currency)
+            pickerClose.setOnClickListener { dismiss() }
+        }
 
         adapter = CurrencySelectorAdapter(context).apply {
             setBaseCurrency(baseCurrencyCode)
@@ -96,23 +100,19 @@ class CurrencySelectorDialog internal constructor(
         binding.confirmButton.visibility = if (singleSelectMode) View.GONE else View.VISIBLE
 
         // 先显示 loading，数据在 show() 之后加载
+        binding.confirmButton.isEnabled = false
         binding.statusPage.showLoading()
 
         // 搜索
-        binding.searchInput.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (!binding.statusPage.isContent()) return
-                filterByQuery(s?.toString().orEmpty())
-            }
-        })
+        binding.searchInput.doAfterTextChanged { query ->
+            if (sourceModels.isNotEmpty()) filterByQuery(query?.toString().orEmpty())
+        }
 
         // 多选确认
         binding.confirmButton.setOnClickListener {
             val codes = adapter.getSelectedCodes()
             val result = sourceModels.filter { it.code in codes }
-            Logger.d("CurrencySelector multi-select confirmed | count=${result.size} | codes=$codes")
+
             callback?.invoke(result)
             dismiss()
         }
@@ -129,15 +129,12 @@ class CurrencySelectorDialog internal constructor(
     /** 从 CurrencyService 加载，最长等待 30 秒，超时显示错误 */
     private fun loadModels() {
         launch {
-            Logger.d("CurrencySelector loading rates | base=$baseCurrencyCode")
+
             val allModels = withTimeoutOrNull(30_000L) {
                 CurrencyService.getModels(baseCurrencyCode)
             }
 
-            if (!uiReady()) {
-                Logger.d("CurrencySelector load finished but UI destroyed, skip")
-                return@launch
-            }
+            if (!uiReady()) return@launch
 
             // 超时或加载失败
             if (allModels.isNullOrEmpty()) {
@@ -146,8 +143,6 @@ class CurrencySelectorDialog internal constructor(
                 return@launch
             }
 
-            Logger.d("CurrencySelector load success | total=${allModels.size}")
-
             // 按过滤范围取子集；API 未返回的补默认模型
             sourceModels = if (filterCodes.isNullOrEmpty()) {
                 allModels.values.toList()
@@ -155,46 +150,48 @@ class CurrencySelectorDialog internal constructor(
                 filterCodes!!.map { code -> allModels[code] ?: CurrencyModel(code = code) }
             }
 
-            Logger.d("CurrencySelector data ready | display=${sourceModels.size} | selected=${selectedCodes.size}")
-
             // 加载完成后再设置选中状态
             adapter.setSelectedCodes(selectedCodes)
+            binding.confirmButton.isEnabled = true
 
             // 单选回调
             if (singleSelectMode) {
                 adapter.setSingleSelectCallback { model ->
-                    Logger.d("CurrencySelector single-select: ${model.code} | rate=${model.rate}")
+
                     callback?.invoke(listOf(model))
                     dismiss()
                 }
             }
 
-            adapter.replaceItems(sortedBySelection(sourceModels))
-            binding.statusPage.showContent()
+            // 加载期间用户可能已输入搜索词。
+            filterByQuery(binding.searchInput.text?.toString().orEmpty())
         }
     }
 
     // ---- 搜索过滤 ----
 
     private fun filterByQuery(query: String) {
-        val filtered = if (query.isBlank()) {
-            sourceModels
-        } else {
-            val lowerQuery = query.lowercase()
-            sourceModels.filter { model ->
-                model.code.lowercase().contains(lowerQuery) ||
-                        (currencyMap[model.code]?.name(context)?.lowercase()
-                            ?.contains(lowerQuery) == true)
-            }
+        val visible = currencyChoices(sourceModels, adapter.getSelectedCodes(), query) {
+            currencyMap[it]?.name(context)
         }
-        adapter.replaceItems(sortedBySelection(filtered))
-        if (filtered.isEmpty()) binding.statusPage.showEmpty() else binding.statusPage.showContent()
+        adapter.replaceItems(visible)
+        if (visible.isEmpty()) binding.statusPage.showEmpty() else binding.statusPage.showContent()
     }
+}
 
-    // ---- 辅助 ----
-
-    private fun sortedBySelection(list: List<CurrencyModel>): List<CurrencyModel> {
-        val selected = adapter.getSelectedCodes()
-        return list.sortedByDescending { it.code in selected }
+/** Always search the original list. A previous empty result must not block the next query. */
+internal fun currencyChoices(
+    source: List<CurrencyModel>,
+    selected: Set<String>,
+    query: String,
+    displayName: (String) -> String?,
+): List<CurrencyModel> {
+    val term = query.trim()
+    val choices = if (term.isEmpty()) source else source.filter {
+        it.code.contains(term, ignoreCase = true) ||
+            displayName(it.code)?.contains(term, ignoreCase = true) == true
     }
+    if (selected.isEmpty()) return choices
+    val (checked, rest) = choices.partition { it.code in selected }
+    return checked + rest
 }

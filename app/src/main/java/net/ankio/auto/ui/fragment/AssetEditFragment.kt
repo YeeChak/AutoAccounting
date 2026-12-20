@@ -150,7 +150,7 @@ class AssetEditFragment : BaseFragment<FragmentAssetEditBinding>() {
         // 创建适配器
         assetTypeAdapter = ArrayAdapter(
             requireContext(),
-            android.R.layout.simple_dropdown_item_1line,
+            R.layout.aa_dropdown_text,
             assetTypeNames
         )
 

@@ -342,6 +342,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
                 ListPopupUtilsGeneric.create<String>(requireContext())
                     .setAnchor(anchorView)
                     .setList(items)
+                    .setSelectedValue(app)
                     .setOnItemClick { _, key, value ->
                         app = value  // 使用包名筛选
                         selectedAppLabel = key
@@ -373,6 +374,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
             ListPopupUtilsGeneric.create<String>(requireContext())
                 .setAnchor(anchorView)
                 .setList(items)
+                .setSelectedValue(type)
                 .setOnItemClick { _, key, value ->
                     type = value
                     binding.typeButton.showFilter(key)
@@ -401,6 +403,7 @@ class DataFragment : BasePageFragment<AppDataModel, FragmentPluginDataBinding>()
             ListPopupUtilsGeneric.create<Boolean?>(requireContext())
                 .setAnchor(anchorView)
                 .setList(items)
+                .setSelectedValue(match)
                 .setOnItemClick { _, key, value ->
                     match = value
                     binding.matchButton.showFilter(key)

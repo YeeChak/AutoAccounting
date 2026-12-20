@@ -3,13 +3,13 @@
         android:id="@+id/title_explore"
         android:icon="@drawable/aa_compass"
         android:showAsAction="ifRoom"
-        android:iconTint="?colorOnPrimary"
+        android:iconTint="@color/aa_ink"
         android:title="@string/title_home" />
     <item
         android:id="@+id/title_log"
         android:icon="@drawable/aa_log"
         android:showAsAction="ifRoom"
-        android:iconTint="?colorOnPrimary"
+        android:iconTint="@color/aa_ink"
         android:title="@string/title_log" />
 
 

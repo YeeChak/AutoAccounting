@@ -17,6 +17,8 @@ package net.ankio.auto.ui.dialog.components
 
 import android.view.View
 import android.widget.ArrayAdapter
+import androidx.core.view.isVisible
+import net.ankio.auto.databinding.ComponentPaymentDebtBinding
 import net.ankio.auto.R
 import net.ankio.auto.adapter.ezbookkeeping.EzAccountIssue
 import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
@@ -24,19 +26,14 @@ import net.ankio.auto.adapter.ezbookkeeping.messageRes
 import net.ankio.auto.ui.utils.ToastUtils
 import net.ankio.auto.databinding.ComponentPaymentInfoBinding
 import net.ankio.auto.ui.api.BaseComponent
-import net.ankio.auto.ui.components.IconView
 import net.ankio.auto.ui.utils.setAssetIconByName
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.dialog.AssetsSelectorDialog
 import net.ankio.auto.ui.dialog.BillSelectorDialog
-import net.ankio.auto.utils.BillTool
 import net.ankio.auto.http.api.AssetsAPI
-import net.ankio.auto.storage.Logger
-import net.ankio.auto.utils.PrefManager
 import org.ezbook.server.constant.AssetsType
 import org.ezbook.server.constant.BillAction
 import org.ezbook.server.constant.BillType
-import org.ezbook.server.constant.Setting
 import org.ezbook.server.db.model.BillInfoModel
 import androidx.core.widget.doAfterTextChanged
 
@@ -62,12 +59,11 @@ class PaymentInfoComponent(
 ) : BaseComponent<ComponentPaymentInfoBinding>(binding) {
 
     private lateinit var billInfoModel: BillInfoModel
+    private var debt: ComponentPaymentDebtBinding? = null
 
     override fun onComponentCreate() {
         super.onComponentCreate()
         setupClickListeners()
-        setupDebtDropdowns()
-        setupTextSync()
     }
 
     /**
@@ -84,8 +80,7 @@ class PaymentInfoComponent(
     fun refresh() {
         configureUIForBillType()
         updateAccountDisplay()
-        updateChooseBillDisplay()
-        updateDebtDropdownOptions()
+        if (binding.chooseBillButton.isVisible) updateChooseBillDisplay()
     }
 
     /**
@@ -99,12 +94,10 @@ class PaymentInfoComponent(
      * - 退款/报销：需要关联原始账单，额外显示选择账单按钮
      */
     private fun configureUIForBillType() {
-        if (!PrefManager.featureAssetManage) binding.root.visibility = View.GONE
         // 重置所有容器状态 - 确保UI状态干净
         binding.singleAccountContainer.visibility = View.GONE
         binding.transferContainer.visibility = View.GONE
-        binding.debtAccountToPersonContainer.visibility = View.GONE
-        binding.debtPersonToAccountContainer.visibility = View.GONE
+        debt?.root?.isVisible = false
         binding.chooseBillButton.visibility = View.GONE
         binding.root.visibility = View.VISIBLE
 
@@ -121,12 +114,12 @@ class PaymentInfoComponent(
 
             // 借出/还款：从我的账户给别人 - 显示账户→人员
             BillType.ExpendLending, BillType.ExpendRepayment -> {
-                binding.debtAccountToPersonContainer.visibility = View.VISIBLE
+                showDebt(accountFirst = true)
             }
 
             // 借入/收款：别人给我的账户 - 显示人员→账户
             BillType.IncomeLending, BillType.IncomeRepayment -> {
-                binding.debtPersonToAccountContainer.visibility = View.VISIBLE
+                showDebt(accountFirst = false)
             }
 
             // 退款/收入报销：需要关联原始账单 - 单账户+选择账单按钮
@@ -177,20 +170,22 @@ class PaymentInfoComponent(
 
             // 账户→人员模式：accountNameFrom(账户) → accountNameTo(人员)
             BillType.ExpendLending, BillType.ExpendRepayment -> {
-                binding.debtAccount.setText(billInfoModel.accountNameFrom)
-                binding.debtPersonInput.setText(billInfoModel.accountNameTo)
+                val fields = checkNotNull(debt)
+                fields.debtAccount.setText(billInfoModel.accountNameFrom)
+                fields.debtPersonInput.setText(billInfoModel.accountNameTo, false)
                 launch {
-                    binding.debtAccount.imageView()
+                    fields.debtAccount.imageView()
                         .setAssetIconByName(billInfoModel.accountNameFrom)
                 }
             }
 
             // 人员→账户模式：accountNameFrom(人员) → accountNameTo(账户)
             BillType.IncomeLending, BillType.IncomeRepayment -> {
-                binding.debtPersonInput2.setText(billInfoModel.accountNameFrom)
-                binding.debtAccount2.setText(billInfoModel.accountNameTo)
+                val fields = checkNotNull(debt)
+                fields.debtPersonInput2.setText(billInfoModel.accountNameFrom, false)
+                fields.debtAccount2.setText(billInfoModel.accountNameTo)
                 launch {
-                    binding.debtAccount2.imageView().setAssetIconByName(billInfoModel.accountNameTo)
+                    fields.debtAccount2.imageView().setAssetIconByName(billInfoModel.accountNameTo)
                 }
             }
         }
@@ -217,125 +212,42 @@ class PaymentInfoComponent(
         binding.chooseBillButton.text = text
     }
 
-
-
-
-    /**
-     * 设置债务下拉选择器 - 简化版本
-     */
-    private fun setupDebtDropdowns() {
-        // 设置监听器（只设置一次）
-        binding.debtPersonInput.setOnItemClickListener { _, _, _, _ ->
-            if (::billInfoModel.isInitialized) {
-                billInfoModel.accountNameTo = binding.debtPersonInput.text.toString()
+    /** 仅在借贷或还款时创建人员输入框，普通收支和转账不需要这部分视图。 */
+    private fun showDebt(accountFirst: Boolean) {
+        val fields = debt ?: ComponentPaymentDebtBinding.bind(binding.debtFields.inflate()).also {
+            debt = it
+            it.debtSwap.setOnClickListener(::swapTransferAccounts)
+            it.debtSwap2.setOnClickListener(::swapTransferAccounts)
+            it.debtAccount.setOnClickListener { showAssetSelector(true) }
+            it.debtAccount2.setOnClickListener { showAssetSelector(false) }
+            it.debtPersonInput.doAfterTextChanged { text ->
+                billInfoModel.accountNameTo = text?.toString().orEmpty()
+            }
+            it.debtPersonInput2.doAfterTextChanged { text ->
+                billInfoModel.accountNameFrom = text?.toString().orEmpty()
             }
         }
+        fields.root.isVisible = true
+        fields.debtAccountToPersonContainer.isVisible = accountFirst
+        fields.debtPersonToAccountContainer.isVisible = !accountFirst
 
-        binding.debtPersonInput2.setOnItemClickListener { _, _, _, _ ->
-            if (::billInfoModel.isInitialized) {
-                billInfoModel.accountNameFrom = binding.debtPersonInput2.text.toString()
-            }
-        }
-
-        // 初始化下拉选项
-        updateDebtDropdownOptions()
-    }
-
-    /**
-     * 文本变更同步：监听可编辑输入框，双向同步到 billInfoModel
-     */
-    private fun setupTextSync() {
-        // 单账户模式输入框
-
-        // 债务人员输入框（用户可能手动输入而非下拉点击）
-        binding.debtPersonInput.doAfterTextChanged { text ->
-            if (!::billInfoModel.isInitialized) return@doAfterTextChanged
-            billInfoModel.accountNameTo = text?.toString() ?: ""
-        }
-        binding.debtPersonInput2.doAfterTextChanged { text ->
-            if (!::billInfoModel.isInitialized) return@doAfterTextChanged
-            billInfoModel.accountNameFrom = text?.toString() ?: ""
-        }
-
-    }
-
-    /**
-     * 更新债务下拉选项 - 根据账单类型设置正确的选项
-     */
-    private fun updateDebtDropdownOptions() {
-        if (!::billInfoModel.isInitialized) return
         val type = billInfoModel.type
-        when (type) {
-            BillType.ExpendLending, BillType.ExpendRepayment,
-            BillType.IncomeLending, BillType.IncomeRepayment -> Unit
-            else -> return
-        }
-
+        val borrower = type == BillType.ExpendLending || type == BillType.IncomeRepayment
+        val input = if (accountFirst) fields.debtPersonInput else fields.debtPersonInput2
+        val layout = if (accountFirst) fields.debtPersonInputLayout else fields.debtPersonInputLayout2
+        layout.hint = context.getString(if (borrower) R.string.float_expend_debt else R.string.float_income_debt)
+        val assetType = if (borrower) AssetsType.BORROWER else AssetsType.CREDITOR
         launch {
-            val allAssets = AssetsAPI.list()
-            if (billInfoModel.type != type) return@launch
-            val borrowers = allAssets.filter { it.type == AssetsType.BORROWER }.map { it.name }
-            val creditors = allAssets.filter { it.type == AssetsType.CREDITOR }.map { it.name }
-
-            // 直接根据账单类型设置对应的下拉选项和提示文本
-            when (billInfoModel.type) {
-                BillType.ExpendLending -> {
-                    // 借出：选择欠款人
-                    binding.debtPersonInput.setAdapter(
-                        ArrayAdapter(
-                            context,
-                            android.R.layout.simple_dropdown_item_1line,
-                            borrowers
-                        )
-                    )
-                    binding.debtPersonInputLayout.hint =
-                        context.getString(R.string.float_expend_debt)
-                }
-
-                BillType.ExpendRepayment -> {
-                    // 还款：选择债主
-                    binding.debtPersonInput.setAdapter(
-                        ArrayAdapter(
-                            context,
-                            android.R.layout.simple_dropdown_item_1line,
-                            creditors
-                        )
-                    )
-                    binding.debtPersonInputLayout.hint =
-                        context.getString(R.string.float_income_debt)
-                }
-
-                BillType.IncomeLending -> {
-                    // 借入：选择债主
-                    binding.debtPersonInput2.setAdapter(
-                        ArrayAdapter(
-                            context,
-                            android.R.layout.simple_dropdown_item_1line,
-                            creditors
-                        )
-                    )
-                    binding.debtPersonInputLayout2.hint =
-                        context.getString(R.string.float_income_debt)
-                }
-
-                BillType.IncomeRepayment -> {
-                    // 收款：选择欠款人
-                    binding.debtPersonInput2.setAdapter(
-                        ArrayAdapter(
-                            context,
-                            android.R.layout.simple_dropdown_item_1line,
-                            borrowers
-                        )
-                    )
-                    binding.debtPersonInputLayout2.hint =
-                        context.getString(R.string.float_expend_debt)
-                }
-
-                else -> {
-
-                }
-            }
+            val assets = AssetsAPI.list()
+            if (!uiReady() || billInfoModel.type != type) return@launch
+            val names = assets.filter { it.type == assetType }.map { it.name }
+            input.setAdapter(ArrayAdapter(context, R.layout.aa_dropdown_text, names))
         }
+    }
+
+    override fun onComponentDestroy() {
+        debt = null
+        super.onComponentDestroy()
     }
 
     /**
@@ -360,21 +272,6 @@ class PaymentInfoComponent(
         // 转账方向点击：交换来源/目标账户
         binding.transferSwap.setOnClickListener {
             swapTransferAccounts(binding.transferSwap)
-        }
-        // 债务方向箭头点击：交换来源/目标账户
-        binding.debtSwap.setOnClickListener {
-            swapTransferAccounts(binding.debtSwap)
-        }
-        binding.debtSwap2.setOnClickListener {
-            swapTransferAccounts(binding.debtSwap2)
-        }
-
-        // 债务账户点击
-        binding.debtAccount.setOnClickListener {
-            showAssetSelector(true)
-        }
-        binding.debtAccount2.setOnClickListener {
-            showAssetSelector(false)
         }
 
         // 选择账单按钮点击
@@ -444,8 +341,6 @@ class PaymentInfoComponent(
             BillType.IncomeRefund -> BillAction.SYNC_RECENT_EXPENSE_BILL
             else -> BillAction.SYNC_RECENT_EXPENSE_BILL
         }
-
-
 
         dialog.setSelectedBills(selectedBills)
             .setBillType(type, billInfoModel.bookName)

@@ -63,7 +63,7 @@ class SettingItemView @JvmOverloads constructor(
             R.drawable.aa_info -> TileTone.Quiet
             else -> TileTone.Blue
         }
-        tone.applyTo(binding.settingIcon)
+        tone.applyBadge(binding.settingIcon)
     }
 
 }

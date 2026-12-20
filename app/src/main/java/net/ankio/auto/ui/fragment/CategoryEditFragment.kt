@@ -168,7 +168,7 @@ class CategoryEditFragment : BaseFragment<FragmentCategoryEditBinding>() {
             iconAdapter.replaceItems(allIcons)
 
             // 设置默认选中第一个图标
-            if (allIcons.isNotEmpty() && selectedIcon == null) {
+            if (categoryId <= 0 && allIcons.isNotEmpty() && selectedIcon == null) {
                 onIconSelected(allIcons.first())
             }
         }
@@ -186,11 +186,9 @@ class CategoryEditFragment : BaseFragment<FragmentCategoryEditBinding>() {
                 // 更新UI
                 binding.categoryNameEditText.setText(category.name)
 
-                // 设置选中的图标
-                category.icon?.let { iconUrl ->
-                    val matchedIcon = allIcons.find { it.icon == iconUrl }
-                    matchedIcon?.let { onIconSelected(it) }
-                }
+                // The icon library may lack a custom or remote icon. Keep the original until a choice is made.
+                selectedIcon = category
+                binding.selectedIconImageView.setCategoryIcon(category)
             } else {
                 ToastUtils.error(getString(R.string.category_not_found))
                 findNavController().popBackStack()
@@ -217,9 +215,12 @@ class CategoryEditFragment : BaseFragment<FragmentCategoryEditBinding>() {
      * 处理图标选择
      */
     private fun onIconSelected(icon: CategoryModel) {
+        val name = binding.categoryNameEditText.text?.toString()
+        if (categoryId <= 0 && (name.isNullOrBlank() || name == selectedIcon?.name)) {
+            binding.categoryNameEditText.setText(icon.name)
+        }
         selectedIcon = icon
         binding.selectedIconImageView.setCategoryIcon(icon)
-        binding.categoryNameInputLayout.editText?.setText(icon.name)
     }
 
     /**

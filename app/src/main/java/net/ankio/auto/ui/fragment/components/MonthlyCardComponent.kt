@@ -16,13 +16,12 @@
 package net.ankio.auto.ui.fragment.components
 
 import android.view.View
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.ColorUtils
 import net.ankio.auto.BuildConfig
 import net.ankio.auto.R
 import net.ankio.auto.databinding.CardMonthlyBinding
 import net.ankio.auto.http.api.BillAPI
 import net.ankio.auto.ui.api.BaseComponent
+import net.ankio.auto.ui.utils.billIndicator
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.PrefManager
 import org.ezbook.server.constant.BillType
@@ -47,7 +46,6 @@ class MonthlyCardComponent(binding: CardMonthlyBinding) :
 
     override fun onComponentCreate() {
         super.onComponentCreate()
-        binding.root.clipToOutline = true
         binding.incomeExpenseLayout.setOnClickListener {
             PrefManager.homePrivacyMode = !PrefManager.homePrivacyMode
             renderAmounts()
@@ -55,13 +53,12 @@ class MonthlyCardComponent(binding: CardMonthlyBinding) :
     }
 
     private fun setupColors() {
-        fun arrow(view: android.widget.ImageView, type: BillType) {
-            view.setImageResource(BillTool.getIcon(type))
-            val color = ContextCompat.getColor(context, BillTool.getColor(type))
-            view.setColorFilter(ColorUtils.blendARGB(color, android.graphics.Color.WHITE, 0.55f))
-        }
-        arrow(binding.ivIncomeIcon, BillType.Income)
-        arrow(binding.ivExpenseIcon, BillType.Expend)
+        binding.incomeLabel.setCompoundDrawablesRelative(
+            context.billIndicator(BillType.Income, 16), null, null, null
+        )
+        binding.expenseLabel.setCompoundDrawablesRelative(
+            context.billIndicator(BillType.Expend, 16), null, null, null
+        )
     }
 
     private fun setupBottomButtons() {

@@ -17,14 +17,14 @@
     <item
         android:id="@+id/action_search"
         android:icon="@drawable/aa_lens"
-        android:iconTint="?colorOnBackground"
+        android:iconTint="@color/aa_ink"
         android:title="@string/item_search"
         android:actionViewClass="net.ankio.auto.ui.components.MaterialSearchView"
         android:showAsAction="always|collapseActionView" />
     <item
         android:id="@+id/item_sync"
         android:icon="@drawable/aa_refresh"
-        android:iconTint="?colorOnBackground"
+        android:iconTint="@color/aa_ink"
         android:title="@string/item_sync"
         android:showAsAction="ifRoom" />
     <item

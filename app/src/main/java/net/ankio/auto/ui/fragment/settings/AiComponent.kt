@@ -19,6 +19,7 @@ package net.ankio.auto.ui.fragment.settings
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import net.ankio.auto.R
+import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.databinding.ComponentAiBinding
 import net.ankio.auto.http.api.AiAPI
 import net.ankio.auto.ui.api.BaseComponent
@@ -62,7 +63,6 @@ class AiComponent(binding: ComponentAiBinding) : BaseComponent<ComponentAiBindin
             saved != null -> saved.preset
             else -> AiPreset.CUSTOM
         }
-        binding.actAiProvider.setSimpleItems(AiPreset.entries.map(::title).toTypedArray())
         showPreset(initial, saved ?: if (fresh) null else AiEndpoint(
             AiProtocol.find(PrefManager.apiProvider) ?: AiProtocol.CHAT, PrefManager.apiUri, PrefManager.apiModel
         ))
@@ -75,7 +75,7 @@ class AiComponent(binding: ComponentAiBinding) : BaseComponent<ComponentAiBindin
         rendering = true
         preset = item
         format = current?.protocol ?: item.protocol
-        actAiProvider.setText(title(item), false)
+        actAiProvider.text = title(item)
         btnGetToken.isVisible = item.keyPage.isNotEmpty()
         etAiBaseUrl.setText(current?.baseUrl ?: item.base)
         actAiModel.setText(current?.model ?: item.model, false)
@@ -108,19 +108,23 @@ class AiComponent(binding: ComponentAiBinding) : BaseComponent<ComponentAiBindin
     private fun address() = binding.etAiBaseUrl.text?.toString()?.trim().orEmpty()
 
     private fun bindListeners() = with(binding) {
-        actAiProvider.setOnItemClickListener { _, _, position, _ ->
-            val selected = AiPreset.entries[position]
-            if (preset == selected) return@setOnItemClickListener
-            if (selected == AiPreset.CUSTOM && format != AiProtocol.GEMINI) {
-                showPreset(selected, AiEndpoint(format, address(), actAiModel.text.toString()))
-            } else {
-                etAiToken.setText("")
-                savedHost = null
-                showPreset(selected)
-            }
+        val providers = AiPreset.entries.associateBy(::title)
+        platformCard.setOnClickListener {
+            ListPopupUtilsGeneric.create<AiPreset>(context)
+                .setAnchor(actAiProvider)
+                .setList(providers)
+                .setSelectedValue(preset)
+                .setOnItemClick { _, _, selected ->
+                    if (preset == selected) return@setOnItemClick
+                    if (selected == AiPreset.CUSTOM && format != AiProtocol.GEMINI) {
+                        showPreset(selected, AiEndpoint(format, address(), actAiModel.text.toString()))
+                    } else {
+                        etAiToken.setText("")
+                        savedHost = null
+                        showPreset(selected)
+                    }
+                }.show()
         }
-        platformCard.setOnClickListener { actAiProvider.showDropDown() }
-        actAiProvider.setOnClickListener { actAiProvider.showDropDown() }
         aiProtocols.setOnCheckedChangeListener { _, id ->
             if (rendering) return@setOnCheckedChangeListener
             val next = when (id) {

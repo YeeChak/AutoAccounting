@@ -17,6 +17,13 @@ internal object BillPresentation {
         else -> R.string.float_expend
     }
 
+    /** Kept by the adapter on the UI thread. Don't round high-precision ledger entries. */
+    fun listNumbers(locale: Locale = Locale.getDefault()): NumberFormat =
+        NumberFormat.getNumberInstance(locale).apply {
+            minimumFractionDigits = 2
+            maximumFractionDigits = 340
+        }
+
     fun amount(bill: BillInfoModel, locale: Locale = Locale.getDefault()): String {
         val code = runCatching { bill.currencyCode().uppercase(Locale.ROOT) }.getOrNull()
         val unit = when {

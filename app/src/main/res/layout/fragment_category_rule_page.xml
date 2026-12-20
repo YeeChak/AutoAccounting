@@ -30,7 +30,7 @@
             app:iconGravity="start"
             app:iconTint="@color/aa_secondary" />
 
-        <com.google.android.material.button.MaterialButton
+        <net.ankio.auto.ui.components.GlassButton
             android:id="@+id/addButton"
             style="@style/AaPrimary"
             android:layout_width="wrap_content"

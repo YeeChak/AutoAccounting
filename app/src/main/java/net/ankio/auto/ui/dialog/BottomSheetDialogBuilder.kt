@@ -17,10 +17,9 @@ package net.ankio.auto.ui.dialog
 
 import android.view.View
 import android.widget.TextView
+import net.ankio.auto.R
 import net.ankio.auto.databinding.DialogBottomSheetBinding
-import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.api.BaseSheetDialog
-import net.ankio.auto.ui.theme.DynamicColors
 
 /**
  * 底部弹窗构建器
@@ -46,12 +45,7 @@ open class BottomSheetDialogBuilder internal constructor(
     context: android.content.Context
 ) : BaseSheetDialog<DialogBottomSheetBinding>(context) {
 
-    init {
-        // 默认隐藏所有UI元素，等待后续配置
-        binding.title.visibility = View.GONE
-        binding.positiveButton.visibility = View.GONE
-        binding.negativeButton.visibility = View.GONE
-    }
+    override val contentPaddingRes = R.dimen.aa_sheet_padding
 
     override fun setTitle(titleId: Int) {
         setTitleInt(titleId)
@@ -86,9 +80,7 @@ open class BottomSheetDialogBuilder internal constructor(
      * @return 当前构建器实例，支持链式调用
      */
     open fun setMessage(message: String): BottomSheetDialogBuilder {
-        Logger.d("Setting message: '$message'")
         // 确保消息容器存在
-        ensureMessageContainer()
         val messageView = createMessageTextView(message)
         binding.container.addView(messageView)
         return this
@@ -114,8 +106,8 @@ open class BottomSheetDialogBuilder internal constructor(
         text: String,
         listener: ((dialog: BaseSheetDialog<DialogBottomSheetBinding>, which: Int) -> Unit)?
     ): BottomSheetDialogBuilder {
-        Logger.d("Setting positive button: '$text'")
         binding.positiveButton.text = text
+        binding.actions.visibility = View.VISIBLE
         binding.positiveButton.visibility = View.VISIBLE
         binding.positiveButton.setOnClickListener {
             listener?.invoke(this, 0)
@@ -148,8 +140,8 @@ open class BottomSheetDialogBuilder internal constructor(
         text: String,
         listener: ((dialog: BaseSheetDialog<DialogBottomSheetBinding>, which: Int) -> Unit)?
     ): BottomSheetDialogBuilder {
-        Logger.d("Setting negative button: '$text'")
         binding.negativeButton.text = text
+        binding.actions.visibility = View.VISIBLE
         binding.negativeButton.visibility = View.VISIBLE
         binding.negativeButton.setOnClickListener {
             listener?.invoke(this, 1)
@@ -178,17 +170,8 @@ open class BottomSheetDialogBuilder internal constructor(
      * @return 当前构建器实例，支持链式调用
      */
     open fun addCustomView(view: View): BottomSheetDialogBuilder {
-        Logger.d("Adding custom view: ${view.javaClass.simpleName}")
-        ensureMessageContainer()
         binding.container.addView(view)
         return this
-    }
-
-    /**
-     * 确保消息容器存在并可见
-     */
-    private fun ensureMessageContainer() {
-        binding.container.visibility = View.VISIBLE
     }
 
     /**
@@ -199,10 +182,9 @@ open class BottomSheetDialogBuilder internal constructor(
     private fun createMessageTextView(message: String): TextView {
         return TextView(ctx).apply {
             text = message
-            textSize = 16f
-            setPadding(0, 16, 0, 16)
-            // 设置文本样式
-            setTextColor(DynamicColors.OnBackground)
+            textSize = 15f
+            setTextColor(context.getColor(R.color.aa_secondary))
+            setLineSpacing(3 * resources.displayMetrics.density, 1f)
         }
     }
 

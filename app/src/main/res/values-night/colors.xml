@@ -53,7 +53,6 @@
     <color name="palette_50_bg">#FF38324E</color>  <!-- 深紫蓝 -->
 
     <!-- 额外：夜间覆盖基础色，合并到同一 resources 中 -->
-    <color name="info">#3B71CA</color>
     <color name="danger">#DC4C64</color>
     <color name="success">#14A44D</color>
     <color name="danger_bg">#26DC4C64</color>

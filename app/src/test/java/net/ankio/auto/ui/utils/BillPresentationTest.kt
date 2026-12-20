@@ -21,6 +21,15 @@ class BillPresentationTest {
         assertEquals("USD\u00A09,50", BillPresentation.amount(bill, Locale.GERMANY))
     }
 
+    @Test fun listPricesAlignDecimalsWithoutHidingSmallAmounts() {
+        val numbers = BillPresentation.listNumbers(Locale.CHINA)
+        assertEquals("1,200.00", numbers.format(1200.0))
+        assertEquals("26.50", numbers.format(26.5))
+        assertEquals("0.025", numbers.format(0.025))
+        assertEquals("0.000000012", numbers.format(0.000000012))
+        assertEquals("1.200,40", BillPresentation.listNumbers(Locale.GERMANY).format(1200.4))
+    }
+
     @Test fun usesTheSameMainTypeForAllReceiptSurfaces() {
         assertEquals(R.string.float_income, BillPresentation.typeLabel(BillType.IncomeRefund))
         assertEquals(R.string.float_expend, BillPresentation.typeLabel(BillType.ExpendLending))

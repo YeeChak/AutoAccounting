@@ -27,15 +27,14 @@
         android:layout_marginTop="@dimen/padding"
         android:layout_marginBottom="@dimen/half_padding"
         tools:text="分组标题"
-        android:textColor="?attr/colorPrimary"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        style="@style/AaSection" />
 
     <!-- 标签面板 -->
     <com.google.android.material.chip.Chip
         android:layout_marginLeft="@dimen/one_padding"
         android:layout_marginRight="@dimen/one_padding"
         android:id="@+id/chip"
+        style="@style/AaChoice"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical">

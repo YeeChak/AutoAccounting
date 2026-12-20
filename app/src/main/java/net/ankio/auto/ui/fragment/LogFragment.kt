@@ -85,13 +85,21 @@ class LogFragment : BasePageFragment<LogModel, FragmentLogBinding>() {
      * 设置筛选器
      */
     private fun setupFilters() {
-        levelFilter.clear()
 
         // 设置应用筛选
-        binding.inputAppButton.text = getString(R.string.filter_type_all)
-        binding.inputAppChevron.setOnClickListener { anchorView ->
+        val appLabel = getString(R.string.filter_app)
+        val levelLabel = getString(R.string.log_level)
+        val all = getString(R.string.filter_type_all)
+        fun renderFilter(button: android.widget.TextView, label: String, value: String?) {
+            button.text = value ?: label
+            button.isSelected = value != null
+            button.contentDescription = getString(R.string.rule_filter_value, label, value ?: all)
+        }
+        renderFilter(binding.inputAppButton, appLabel, appFilter.takeIf { it.isNotEmpty() }?.substringAfterLast('.'))
+        binding.inputAppButton.setOnClickListener { anchorView ->
             launch {
                 val apps = LogAPI.getApps()
+                if (!anchorView.isAttachedToWindow || !isResumed) return@launch
                 val appItems = linkedMapOf<String, String>().apply {
                     put(getString(R.string.filter_type_all), "")
                     apps.forEach { app ->
@@ -100,15 +108,14 @@ class LogFragment : BasePageFragment<LogModel, FragmentLogBinding>() {
                     }
                 }
 
-                ListPopupUtilsGeneric.create<Map.Entry<String, String>>(requireContext())
+                ListPopupUtilsGeneric.create<String>(requireContext())
                     .setAnchor(anchorView)
-                    .setList(appItems.entries.associateBy({ it.key }, { it }))
-                    .setOnItemClick { _, key, entry ->
-                        appFilter = entry.value
-                        binding.inputAppButton.text = key
+                    .setList(appItems)
+                    .setSelectedValue(appFilter)
+                    .setOnItemClick { _, key, value ->
+                        appFilter = value
+                        renderFilter(binding.inputAppButton, appLabel, key.takeIf { value.isNotEmpty() })
                         reload()
-                    }.setOnDismiss {
-                        binding.inputAppChevron.isChecked = false
                     }
                     .show()
             }
@@ -122,18 +129,19 @@ class LogFragment : BasePageFragment<LogModel, FragmentLogBinding>() {
             getString(R.string.log_level_warn) to LogLevel.WARN,
             getString(R.string.log_level_error) to LogLevel.ERROR
         )
-        binding.inputLevelButton.text = levelItems.keys.first()
-        binding.inputLevelChevron.setOnClickListener { anchorView ->
-            ListPopupUtilsGeneric.create<Map.Entry<String, LogLevel?>>(requireContext())
+        renderFilter(binding.inputLevelButton, levelLabel, levelItems.entries.firstOrNull {
+            it.value != null && it.value?.name == levelFilter.singleOrNull()
+        }?.key)
+        binding.inputLevelButton.setOnClickListener { anchorView ->
+            ListPopupUtilsGeneric.create<LogLevel?>(requireContext())
                 .setAnchor(anchorView)
-                .setList(levelItems.entries.associateBy({ it.key }, { it }))
-                .setOnItemClick { _, key, entry ->
+                .setList(levelItems)
+                .setSelectedValue(levelItems.values.firstOrNull { it?.name == levelFilter.singleOrNull() })
+                .setOnItemClick { _, key, value ->
                     levelFilter.clear()
-                    entry.value?.let { levelFilter.add(it.name) }
-                    binding.inputLevelButton.text = key
+                    value?.let { levelFilter.add(it.name) }
+                    renderFilter(binding.inputLevelButton, levelLabel, key.takeIf { value != null })
                     reload()
-                }.setOnDismiss {
-                    binding.inputLevelChevron.isChecked = false
                 }
                 .show()
         }

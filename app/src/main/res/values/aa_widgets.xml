@@ -27,6 +27,21 @@
         <item name="titleTextColor">@color/aa_ink</item>
         <item name="navigationIconTint">@color/aa_ink</item>
         <item name="titleCentered">true</item>
+        <item name="android:paddingStart">5dp</item>
+        <item name="android:paddingEnd">5dp</item>
+        <item name="popupTheme">@style/AaOverflowTheme</item>
+    </style>
+    <style name="AaNavButton" parent="Widget.Material3.Toolbar.Button.Navigation">
+        <item name="android:background">@drawable/aa_bar_nav</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+    <style name="AaOverflowTheme">
+        <item name="actionOverflowMenuStyle">@style/AaOverflowMenu</item>
+    </style>
+    <style name="AaOverflowMenu" parent="Widget.AppCompat.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/popup_background</item>
+        <item name="android:popupElevation">10dp</item>
     </style>
     <style name="AaRootToolbar" parent="AaToolbar">
         <item name="titleCentered">false</item>
@@ -41,10 +56,12 @@
         <item name="android:insetBottom">0dp</item>
         <item name="android:paddingStart">10dp</item>
         <item name="android:paddingEnd">10dp</item>
-        <item name="cornerRadius">17dp</item>
+        <item name="cornerRadius">30dp</item>
         <item name="backgroundTint">@color/aa_accent</item>
         <item name="android:textColor">@color/aa_accent_ink</item>
         <item name="iconTint">@color/aa_accent_ink</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/aa_glass_rim</item>
     </style>
     <style name="AaSecondary" parent="AaPrimary">
         <item name="backgroundTint">@color/aa_surface</item>
@@ -54,7 +71,8 @@
     </style>
     <style name="AaSegment">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:layout_weight">1</item>
         <item name="android:button">@null</item>
         <item name="buttonCompat">@null</item>
@@ -69,9 +87,8 @@
         <item name="boxBackgroundMode">none</item>
         <item name="hintEnabled">false</item>
         <item name="endIconTint">@color/aa_muted</item>
-        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_weight">1</item>
     </style>
     <style name="AaFieldText">
         <item name="android:layout_width">match_parent</item>
@@ -96,13 +113,15 @@
         <item name="android:textSize">14sp</item>
         <item name="android:paddingHorizontal">3dp</item>
         <item name="android:letterSpacing">0</item>
-        <item name="cornerRadius">14dp</item>
+        <item name="cornerRadius">26dp</item>
         <item name="iconSize">18dp</item>
         <item name="iconPadding">6dp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconTint">@android:color/white</item>
         <item name="backgroundTint">#25FFFFFF</item>
         <item name="rippleColor">#33FFFFFF</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">#40FFFFFF</item>
     </style>
 
     <style name="AaAmount" parent="TextAppearance.Material3.TitleMedium">
@@ -118,7 +137,7 @@
         <item name="android:textColor">@color/aa_choice_text</item>
         <item name="android:textSize">13sp</item>
         <item name="chipMinHeight">34dp</item>
-        <item name="chipCornerRadius">12dp</item>
+        <item name="chipCornerRadius">22dp</item>
         <item name="chipStrokeWidth">0dp</item>
         <item name="checkedIconTint">@color/aa_accent</item>
         <item name="ensureMinTouchTargetSize">true</item>
@@ -146,8 +165,8 @@
     </style>
 
     <style name="AaFlag" parent="Widget.AppCompat.CompoundButton.CheckBox">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_weight">1</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="layout_flexGrow">1</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:textSize">13sp</item>
@@ -164,7 +183,7 @@
         <item name="android:accessibilityHeading">true</item>
     </style>
     <style name="AaButton" parent="Widget.Material3.Button">
-        <item name="cornerRadius">16dp</item>
+        <item name="cornerRadius">28dp</item>
         <item name="android:minHeight">48dp</item>
         <item name="android:letterSpacing">0</item>
     </style>
@@ -182,13 +201,15 @@
         <item name="android:textSize">14sp</item>
         <item name="android:letterSpacing">0</item>
         <item name="android:textColor">@color/aa_filter_label</item>
-        <item name="cornerRadius">15dp</item>
+        <item name="cornerRadius">28dp</item>
         <item name="backgroundTint">@color/aa_filter_bg</item>
         <item name="icon">@drawable/aa_down</item>
         <item name="iconTint">@color/aa_filter_label</item>
         <item name="iconGravity">textEnd</item>
         <item name="iconSize">17dp</item>
         <item name="iconPadding">4dp</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="strokeColor">@color/aa_glass_rim</item>
     </style>
 
     <style name="AaCompactTextAction" parent="Widget.Material3.Button.TextButton">
@@ -205,7 +226,7 @@
         <item name="iconSize">17dp</item>
         <item name="iconGravity">textStart</item>
         <item name="iconTint">@color/aa_accent</item>
-        <item name="cornerRadius">12dp</item>
+        <item name="cornerRadius">22dp</item>
     </style>
 
     <style name="AaMeta" parent="AaCaption">
@@ -282,5 +303,24 @@
         <item name="cardCornerRadius">20dp</item>
         <item name="cardElevation">0dp</item>
         <item name="strokeWidth">0dp</item>
+    </style>
+    <style name="AaToastLabel">
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:drawablePadding">10dp</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@android:color/white</item>
+    </style>
+    <style name="AaToast" parent="AaToastLabel">
+        <item name="android:background">@drawable/aa_toast</item>
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:maxWidth">320dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:paddingVertical">12dp</item>
     </style>
 </resources>

@@ -132,6 +132,8 @@ class CategoryComponent(binding: ComponentCategoryBinding) : BaseComponent<Compo
         if (loading != null && loading?.isActive != true) loadData()
     }
 
+    internal fun refreshIcon(item: CategoryModel) = adapter.refreshIcon(item)
+
     fun getSelectedCategories() = parent to child
     fun getDataItems(): List<CategoryModel> = adapter.getItems()
 

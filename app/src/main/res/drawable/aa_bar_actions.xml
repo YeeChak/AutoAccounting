@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:height="42dp"
+        android:drawable="@drawable/aa_bar_glass"
+        android:gravity="fill_horizontal|center_vertical"
+        android:left="2dp"
+        android:right="2dp" />
+</layer-list>

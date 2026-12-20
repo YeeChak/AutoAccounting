@@ -18,7 +18,6 @@ package net.ankio.auto.ui.dialog.components
 import android.text.InputType
 import android.view.View
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import net.ankio.auto.R
 import net.ankio.auto.databinding.ComponentAmountDisplayBinding
@@ -28,6 +27,8 @@ import net.ankio.auto.ui.dialog.BillEditorDialog
 import net.ankio.auto.ui.dialog.EditorDialogBuilder
 
 import net.ankio.auto.ui.utils.BillPresentation
+import net.ankio.auto.ui.utils.billIndicator
+import net.ankio.auto.ui.utils.billMenuSymbol
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.PrefManager
@@ -67,7 +68,6 @@ class AmountDisplayComponent(
         this.billInfoModel = billInfoModel
         refresh()
         if (first) {
-            binding.amountSurface.clipToOutline = true
             setupClickListeners()
         }
     }
@@ -120,11 +120,8 @@ class AmountDisplayComponent(
         // 设置类型选择点击监听器
         setupTypeSelector()
 
-        // 设置费用编辑点击监听器  
+        // 设置费用编辑点击监听器
         setupFeeEditor()
-
-        // 设置标志位芯片点击监听器
-        setupFlagChips()
     }
 
     /**
@@ -167,9 +164,9 @@ class AmountDisplayComponent(
                 .setAnchor(binding.typeLabel)
                 .setList(availableTypes)
                 .setSelectedValue(currentBillType)
+                .setSymbol { billMenuSymbol(it) }
                 .setOnItemClick { _, _, value ->
                     if (value != currentBillType) {
-
                         currentBillType = value
                         billInfoModel.type = value
                         updateTypeDisplay()
@@ -212,37 +209,6 @@ class AmountDisplayComponent(
     }
 
     /**
-     * 设置标志位芯片
-     */
-    private fun setupFlagChips() {
-        // 确保芯片可勾选，点击即可切换状态
-        binding.noIncomeExpenseLabel.isCheckable = true
-        binding.noBudgetLabel.isCheckable = true
-
-        binding.noIncomeExpenseLabel.setOnClickListener {
-            if (!::billInfoModel.isInitialized) return@setOnClickListener
-            // 未启用设置时忽略点击，避免与全局开关冲突
-            if (!PrefManager.billFlagNotCount) return@setOnClickListener
-            // 用户点击后同步“不计收支”标志位
-            billInfoModel.setFlag(
-                BillInfoModel.FLAG_NOT_COUNT,
-                binding.noIncomeExpenseLabel.isChecked
-            )
-        }
-
-        binding.noBudgetLabel.setOnClickListener {
-            if (!::billInfoModel.isInitialized) return@setOnClickListener
-            // 未启用设置时忽略点击，避免与全局开关冲突
-            if (!PrefManager.billFlagNotBudget) return@setOnClickListener
-            // 用户点击后同步“不计预算”标志位
-            billInfoModel.setFlag(
-                BillInfoModel.FLAG_NOT_BUDGET,
-                binding.noBudgetLabel.isChecked
-            )
-        }
-    }
-
-    /**
      * 设置费用显示（仅支出、转账显示）
      *
      * 规则（自动记账）：
@@ -271,41 +237,37 @@ class AmountDisplayComponent(
         binding.feeContainer.text = text
     }
 
-    /**
-     * 更新标志位芯片显示状态
-     */
     private fun updateFlagDisplay() {
-        if (!::billInfoModel.isInitialized) return
-        // 根据设置开关控制可见性与可用性，确保组件状态与全局配置一致
-        binding.flags.isVisible = PrefManager.billFlagNotCount || PrefManager.billFlagNotBudget
-        binding.noIncomeExpenseLabel.isVisible = PrefManager.billFlagNotCount
-        binding.noIncomeExpenseLabel.isEnabled = PrefManager.billFlagNotCount
-        binding.noBudgetLabel.isVisible = PrefManager.billFlagNotBudget
-        binding.noBudgetLabel.isEnabled = PrefManager.billFlagNotBudget
-        binding.noIncomeExpenseLabel.isChecked =
-            billInfoModel.hasFlag(BillInfoModel.FLAG_NOT_COUNT)
-        binding.noBudgetLabel.isChecked =
-            billInfoModel.hasFlag(BillInfoModel.FLAG_NOT_BUDGET)
+        val notCount = PrefManager.billFlagNotCount
+        val notBudget = PrefManager.billFlagNotBudget
+        with(binding.flags) {
+            isVisible = notCount || notBudget
+            if (!isVisible) return
+            option(R.id.no_income_expense_label, R.string.bill_flag_not_count, notCount)?.apply {
+                isChecked = billInfoModel.hasFlag(BillInfoModel.FLAG_NOT_COUNT)
+                setOnClickListener {
+                    if (PrefManager.billFlagNotCount) billInfoModel.setFlag(BillInfoModel.FLAG_NOT_COUNT, isChecked)
+                }
+            }
+            option(R.id.no_budget_label, R.string.bill_flag_not_budget, notBudget)?.apply {
+                isChecked = billInfoModel.hasFlag(BillInfoModel.FLAG_NOT_BUDGET)
+                setOnClickListener {
+                    if (PrefManager.billFlagNotBudget) billInfoModel.setFlag(BillInfoModel.FLAG_NOT_BUDGET, isChecked)
+                }
+            }
+        }
     }
-
 
     private fun updateTypeDisplay() {
         val type = if (currentBillType == BillType.Transfer && !PrefManager.featureAssetManage) {
             BillType.Expend
         } else currentBillType
         binding.typeLabel.setText(BillPresentation.typeLabel(type))
-        val symbol = when (type) {
-            BillType.Income -> R.drawable.float_add
-            BillType.Transfer -> R.drawable.float_round
-            else -> R.drawable.float_minus
-        }
-        val mark = AppCompatResources.getDrawable(context, symbol)?.mutate()
-        val size = (context.resources.displayMetrics.density * 21).toInt()
-        mark?.setBounds(0, 0, size, size)
-        val color = ContextCompat.getColor(context, BillTool.getColor(type))
-        mark?.setTint(androidx.core.graphics.ColorUtils.blendARGB(color, android.graphics.Color.WHITE, 0.52f))
+        val mark = context.billIndicator(type, 18)
+        val density = context.resources.displayMetrics.density
         val down = AppCompatResources.getDrawable(context, R.drawable.aa_down)
-        down?.setBounds(0, 0, size, size)
+        val arrow = (density * 16).toInt()
+        down?.setBounds(0, 0, arrow, arrow)
         binding.typeLabel.setCompoundDrawablesRelative(mark, null, down, null)
     }
 }

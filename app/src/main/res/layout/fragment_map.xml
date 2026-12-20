@@ -11,7 +11,7 @@
         app:liftOnScrollTargetViewId="@id/content_view"
         android:fitsSystemWindows="true">
 
-        <com.google.android.material.appbar.MaterialToolbar
+        <net.ankio.auto.ui.components.GlassToolbar
             android:id="@+id/topAppBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -27,21 +27,21 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import androidx.core.content.ContextCompat
 import androidx.core.view.doOnPreDraw
-import androidx.core.widget.ImageViewCompat
 import android.widget.ProgressBar
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import net.ankio.auto.R
+import net.ankio.auto.ui.theme.allowsGlassMotion
 import net.ankio.auto.ui.utils.BillPresentation
 import net.ankio.auto.App
 import net.ankio.auto.databinding.FloatTipBinding
 import net.ankio.auto.databinding.FloatTipLeftBinding
 import net.ankio.auto.databinding.FloatTipTopBinding
-import net.ankio.auto.http.api.BookNameAPI
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.components.IconView
 import net.ankio.auto.ui.utils.setAssetIconByName
-import net.ankio.auto.ui.utils.setCategoryIcon
+import net.ankio.auto.ui.utils.CategoryArtwork
+import net.ankio.auto.ui.utils.previewCategory
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.PrefManager
 import org.ezbook.server.db.model.BillInfoModel
@@ -179,27 +179,9 @@ class FloatingTip(
             }
         }
 
-        // 分类图标：左右布局按账单类型着色，顶部布局使用 XML 中的 colorOnPrimary
-        val logoImageView = (b.logo as? ViewGroup)?.getChildAt(0) as? ImageView
-        if (logoImageView != null) {
-            logoImageView.setImageResource(R.drawable.aa_receipt)
-            if (bill.cateName.isBlank()) return
-            if (b.categoryView == null) {
-                // 左右布局：按支出/收入类型着色
-                ImageViewCompat.setImageTintList(
-                    logoImageView,
-                    android.content.res.ColorStateList.valueOf(color)
-                )
-            }
-            App.launch(iconJob) {
-                val book = BookNameAPI.getBook(bill.bookName)
-                logoImageView.setCategoryIcon(
-                    name = bill.cateName,
-                    bookId = book.remoteId,
-                    type = bill.type.name
-                )
-            }
-        }
+        val image = (b.logo as? ViewGroup)?.getChildAt(0) as? ImageView ?: return
+        val preview = image.previewCategory(bill)
+        App.launch(iconJob) { CategoryArtwork().bind(image, bill, preview) }
     }
 
     /**
@@ -232,7 +214,8 @@ class FloatingTip(
 
         // 2) 准备计时器
         countDownTimer?.cancel()
-        val interval = if (b.countdownProgress == null) 1_000L else 100L
+        val animate = context.allowsGlassMotion()
+        val interval = if (b.countdownProgress == null || !animate) 1_000L else 100L
         countDownTimer = object : CountDownTimer(totalMillis, interval) {
             override fun onTick(millisUntilFinished: Long) {
                 val seconds = (millisUntilFinished + 999) / 1000
@@ -285,19 +268,21 @@ class FloatingTip(
         try {
             // Only the contents move. Relayout of a system window per frame is expensive.
             val view = b.root
-            val shift = 14f * density
+            val shift = if (animate) 14f * density else 0f
             view.translationX = when (position) {
                 "right" -> shift
                 "top" -> 0f
                 else -> -shift
             }
             view.translationY = if (top) -shift else 0f
-            view.alpha = 0f
+            view.alpha = if (animate) 0f else 1f
             windowManager.addView(view, params)
             view.doOnPreDraw {
                 if (active !== b) return@doOnPreDraw
-                view.animate().translationX(0f).translationY(0f).alpha(1f)
-                    .setDuration(180L).setInterpolator(DecelerateInterpolator()).start()
+                if (animate) {
+                    view.animate().translationX(0f).translationY(0f).alpha(1f)
+                        .setDuration(180L).setInterpolator(DecelerateInterpolator()).start()
+                }
                 countDownTimer?.start()
             }
         } catch (e: Exception) {

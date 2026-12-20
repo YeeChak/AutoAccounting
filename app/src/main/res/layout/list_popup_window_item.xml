@@ -12,11 +12,41 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:ellipsize="end"
-    android:maxLines="1"
-    android:padding="16dp"
-    android:textAppearance="?attr/textAppearanceBodyLarge" />
+    android:background="@drawable/aa_account_row"
+    android:gravity="center_vertical"
+    android:baselineAligned="false"
+    android:minHeight="54dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="8dp"
+    android:screenReaderFocusable="true">
+
+    <ImageView
+        android:id="@+id/symbol"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/aa_icon_tile"
+        android:importantForAccessibility="no"
+        android:padding="6dp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/label"
+        style="@style/AaPopupText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1" />
+
+    <ImageView
+        android:id="@+id/tick"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginStart="12dp"
+        android:importantForAccessibility="no"
+        android:src="@drawable/aa_tick"
+        android:visibility="gone" />
+</LinearLayout>

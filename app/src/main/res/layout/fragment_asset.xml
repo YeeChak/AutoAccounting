@@ -54,48 +54,43 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_all"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/AaChoice"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/filter_type_all"
-                    app:chipMinTouchTargetSize="0dp"
                     app:chipStrokeWidth="0dp"
                     android:checked="true" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_normal"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/AaChoice"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/type_normal"
-                    app:chipMinTouchTargetSize="0dp"
                     app:chipStrokeWidth="0dp" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_credit"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/AaChoice"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/type_credit"
-                    app:chipMinTouchTargetSize="0dp"
                     app:chipStrokeWidth="0dp" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_borrower"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/AaChoice"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/type_borrower"
-                    app:chipMinTouchTargetSize="0dp"
                     app:chipStrokeWidth="0dp" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chip_creditor"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/AaChoice"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/type_creditor"
-                    app:chipMinTouchTargetSize="0dp"
                     app:chipStrokeWidth="0dp" />
 
             </com.google.android.material.chip.ChipGroup>
@@ -116,7 +111,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="@dimen/padding_side"
-        android:importantForAccessibility="no"
+        android:contentDescription="@string/add_asset"
+        app:backgroundTint="@color/aa_accent"
+        app:tint="@color/aa_accent_ink"
         app:srcCompat="@drawable/float_add" />
 
 </net.ankio.auto.ui.components.AdaptiveCoordinatorLayout>

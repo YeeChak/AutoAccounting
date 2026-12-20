@@ -20,6 +20,8 @@ import android.view.View
 import net.ankio.auto.R
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.dialog.DateTimePickerDialog
+import net.ankio.auto.ui.utils.MenuSymbol
+import net.ankio.auto.ui.theme.TileTone
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.ui.utils.ToastUtils
 import java.text.SimpleDateFormat
@@ -74,6 +76,10 @@ object PeriodSelector {
         ListPopupUtilsGeneric.create<Period>(context)
             .setAnchor(anchorView)
             .setList(periodMap)
+            .setSymbol { period ->
+                if (period == Period.CUSTOM) MenuSymbol(R.drawable.aa_sliders, TileTone.Violet)
+                else MenuSymbol(R.drawable.aa_time)
+            }
             .setOnItemClick { _, _, period ->
                 if (period == Period.CUSTOM) {
                     showCustomRangePicker(context, currentStart, currentEnd, onSelected)

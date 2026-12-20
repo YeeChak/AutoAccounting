@@ -23,6 +23,12 @@
     <string name="tab_data_rules">数据规则</string>
     <string name="tab_category_rules">分类规则</string>
     <string name="search_rules">搜索规则</string>
+    <string name="aa_selected">已选中</string>
+    <string name="picker_currency">选择币种</string>
+    <string name="picker_refund_bill">关联原支出</string>
+    <string name="picker_reimburse_bills">选择报销账单</string>
+    <string name="picker_hours_label">小时</string>
+    <string name="picker_minutes_label">分钟</string>
     <string name="search_currency_hint">搜索币种代码或名称</string>
     <string name="title_order">账单</string>
     <string name="title_setting">设置</string>

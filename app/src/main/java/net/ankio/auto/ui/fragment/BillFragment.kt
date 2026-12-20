@@ -37,6 +37,8 @@ import net.ankio.auto.ui.dialog.BillMoreDialog
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
 import net.ankio.auto.ui.models.BillRow
 import net.ankio.auto.ui.models.billRows
+import net.ankio.auto.ui.utils.MenuSymbol
+import net.ankio.auto.ui.theme.TileTone
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.utils.BillTool
 import org.ezbook.server.constant.BillState
@@ -138,15 +140,13 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
                 getString(R.string.filter_time_month) to TimeFilterMode.MONTH,
                 getString(R.string.filter_time_all) to TimeFilterMode.ALL,
             )
-            ListPopupUtilsGeneric.create<Map.Entry<String, TimeFilterMode>>(requireContext())
+            ListPopupUtilsGeneric.create<TimeFilterMode>(requireContext())
                 .setAnchor(it)
-                .setList(
-                    filterOptions.entries.associateBy(
-                        { entry -> entry.key },
-                        { value -> value })
-                )
-                .setOnItemClick { _, _, entry ->
-                    if (entry.value == TimeFilterMode.MONTH) {
+                .setList(filterOptions)
+                .setSelectedValue(timeFilterMode)
+                .setSymbol { MenuSymbol(if (it == TimeFilterMode.MONTH) R.drawable.aa_time else R.drawable.aa_archive) }
+                .setOnItemClick { _, _, mode ->
+                    if (mode == TimeFilterMode.MONTH) {
                         showMonthPickerDialog()
                     } else {
                         timeFilterMode = TimeFilterMode.ALL
@@ -198,13 +198,22 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
             .firstOrNull { selected != null && it.value?.name == selected }?.key
             ?: getString(R.string.filter_status_all)
         binding.inputStatusButton.setOnClickListener { anchorView ->
-            ListPopupUtilsGeneric.create<Map.Entry<String, BillState?>>(requireContext())
+            ListPopupUtilsGeneric.create<BillState?>(requireContext())
                 .setAnchor(anchorView)
-                .setList(statusItems.entries.associateBy({ it.key }, { it }))
-                .setOnItemClick { _, key, entry ->
-                    updateSyncTypeFilter(entry.value)
-                    binding.inputStatusButton.isSelected = entry.value != null
-                    binding.inputStatusButton.text = if (entry.value == null) getString(R.string.filter_status_all) else key
+                .setList(statusItems)
+                .setSelectedValue(statusItems.values.firstOrNull { it?.name == syncType.singleOrNull() })
+                .setSymbol {
+                    when (it) {
+                        BillState.Synced -> MenuSymbol(R.drawable.aa_tick, TileTone.Green)
+                        BillState.Edited -> MenuSymbol(R.drawable.aa_refresh, TileTone.Amber)
+                        BillState.Wait2Edit -> MenuSymbol(R.drawable.aa_edit, TileTone.Violet)
+                        else -> MenuSymbol(R.drawable.aa_grid, TileTone.Quiet)
+                    }
+                }
+                .setOnItemClick { _, key, state ->
+                    updateSyncTypeFilter(state)
+                    binding.inputStatusButton.isSelected = state != null
+                    binding.inputStatusButton.text = if (state == null) getString(R.string.filter_status_all) else key
                     reload()
                 }
                 .show()

@@ -4,135 +4,55 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.util.AttributeSet
 import android.view.LayoutInflater
-import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.ColorInt
-import androidx.annotation.DrawableRes
-import androidx.core.widget.ImageViewCompat
-import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.view.isVisible
 import net.ankio.auto.R
 import net.ankio.auto.databinding.ComponentCategoryIconMoreBinding
-import net.ankio.auto.ui.theme.DynamicColors
-import net.ankio.auto.ui.utils.setCategoryIcon
-import org.ezbook.server.db.model.CategoryModel
-import androidx.core.view.isVisible
+import net.ankio.auto.ui.theme.TileTone
+import net.ankio.auto.ui.utils.CategoryArt
+import net.ankio.auto.ui.utils.showCategory
 
-/**
- * 分类图标 + 右下角 more 小图标
- * - 通过自定义属性或主题控制主/副背景色
- * - 封装为可复用组件，避免 include 方式的样式分散
- */
+/** A category glyph with a separate selection or disclosure badge. */
 class CategoryIconMoreView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
+    private val binding = ComponentCategoryIconMoreBinding.inflate(LayoutInflater.from(context), this)
+    private var tone: TileTone? = null
 
-    private val binding: ComponentCategoryIconMoreBinding =
-        ComponentCategoryIconMoreBinding.inflate(LayoutInflater.from(context), this)
-
-    @ColorInt
-    private var primaryColor: Int = DynamicColors.Primary
-    @ColorInt
-    private var onPrimaryColor: Int = DynamicColors.OnPrimary
-    @ColorInt
-    private var secondaryColor: Int = DynamicColors.Secondary
-
-    init {
-        parseAttributes(attrs)
-        applyColors()
-    }
-
-    private fun parseAttributes(attrs: AttributeSet?) {
-        if (attrs == null) return
-        val ta = context.obtainStyledAttributes(attrs, R.styleable.CategoryIconMoreView)
-        try {
-            val iconRes =
-                ta.getResourceId(R.styleable.CategoryIconMoreView_cim_icon, R.drawable.default_cate)
-            val moreIconRes =
-                ta.getResourceId(R.styleable.CategoryIconMoreView_cim_moreIcon, R.drawable.ic_more2)
-
-            setIcon(iconRes)
-            // 直接通过 ViewBinding 设置 more 图标，避免冗余方法
-            binding.ivMore.setImageResource(moreIconRes)
-
-            if (ta.hasValue(R.styleable.CategoryIconMoreView_cim_primaryColor)) {
-                primaryColor =
-                    ta.getColor(R.styleable.CategoryIconMoreView_cim_primaryColor, primaryColor)
-            }
-            if (ta.hasValue(R.styleable.CategoryIconMoreView_cim_secondaryColor)) {
-                secondaryColor =
-                    ta.getColor(R.styleable.CategoryIconMoreView_cim_secondaryColor, secondaryColor)
-            }
-        } finally {
-            ta.recycle()
+    internal fun bindIcon(art: CategoryArt) {
+        binding.itemImageIcon.showCategory(art, tint = false)
+        if (tone != art.symbol.tone) {
+            tone = art.symbol.tone
+            art.symbol.tone.applyBadge(binding.itemImageIcon)
         }
     }
 
-    private fun applyColors() {
-        // 背景：主图标与 more 使用同一背景色
-        tintBackground(binding.itemImageIcon, primaryColor)
-        tintBackground(binding.ivMore, context.getColor(R.color.aa_accent))
-
-        // 前景：主图标与 more 都应用前景色（可由外部传入）
-        ImageViewCompat.setImageTintList(
-            binding.itemImageIcon,
-            ColorStateList.valueOf(onPrimaryColor)
-        )
-        ImageViewCompat.setImageTintList(binding.ivMore, ColorStateList.valueOf(context.getColor(R.color.aa_accent_ink)))
+    internal fun bindAdd() {
+        tone = null
+        val image = binding.itemImageIcon
+        image.background = context.getDrawable(R.drawable.aa_icon_tile)
+        TileTone.Blue.applyTo(image)
+        image.setImageResource(R.drawable.float_add)
     }
 
-    private fun tintBackground(target: View, @ColorInt color: Int) {
-        val bg = target.background?.mutate() ?: return
-        DrawableCompat.setTint(bg, color)
-        target.background = bg
+    internal fun showSelection(selected: Boolean, expandable: Boolean) {
+        binding.ivMore.isVisible = selected || expandable
+        if (selected || expandable) {
+            binding.ivMore.setImageResource(if (selected) R.drawable.aa_tick else R.drawable.aa_down)
+        }
     }
 
-    fun setIcon(@DrawableRes resId: Int) {
-        binding.itemImageIcon.setImageResource(resId)
-    }
-
-    fun hideMore() {
-        binding.ivMore.visibility = View.GONE
-    }
-
-    fun showMore() {
-        binding.ivMore.visibility = View.VISIBLE
-    }
-
-    /**
-     * 设置分类主图标（基于分类模型）
-     */
-    fun setCategoryIcon(categoryModel: CategoryModel) {
-        binding.itemImageIcon.setCategoryIcon(categoryModel)
-    }
-
-    /**
-     * 指示右下角 more 是否可见
-     */
-    fun isMoreVisible(): Boolean {
-        return binding.ivMore.isVisible
-    }
-
-    // 不再提供 setActive，颜色应由外部传入统一控制
-
-    /**
-     * 暴露内部主图标视图，便于外部过渡/动画保持兼容
-     */
     fun getIconView(): ImageView = binding.itemImageIcon
 
-    /**
-     * 外部设置：背景色与前景色
-     * - 背景色：同时应用于主图标背景与 more 背景
-     * - 前景色：同时应用于主图标与 more 的前景（矢量）
-     */
+    /** Statistics use the same colour for the glyph and chart legend. */
     fun setColor(@ColorInt background: Int, @ColorInt foreground: Int) {
-        if (primaryColor == background && onPrimaryColor == foreground) return
-        primaryColor = background
-        secondaryColor = background
-        onPrimaryColor = foreground
-        applyColors()
+        val image = binding.itemImageIcon
+        image.backgroundTintList = ColorStateList.valueOf(background)
+        image.imageTintList = ColorStateList.valueOf(foreground)
     }
 }
 

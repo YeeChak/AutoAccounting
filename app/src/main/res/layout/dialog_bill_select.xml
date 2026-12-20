@@ -12,26 +12,29 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- 状态页组件：处理加载/空/错误/内容状态 -->
+    <include
+        android:id="@+id/picker_header"
+        layout="@layout/aa_picker_header" />
+
     <net.ankio.auto.ui.components.StatusPage
         android:id="@+id/statusPage"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:minHeight="130dp"
+        app:innerHeight="wrap_content" />
 
-    <!-- 确认按钮 -->
-    <com.google.android.material.button.MaterialButton
+    <net.ankio.auto.ui.components.GlassButton
         android:id="@+id/confirmButton"
-        style="@style/Widget.Material3.Button"
+        style="@style/AaPrimary"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/btn_height_small"
-        android:layout_marginTop="@dimen/cardPadding"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
         android:text="@string/sure_msg" />
-
 </LinearLayout>

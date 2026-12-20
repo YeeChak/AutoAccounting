@@ -198,7 +198,7 @@ class SettingFragment : BaseFragment<FragmentSettingBinding>() {
      */
     private fun applyActivationState(isActivated: Boolean, displayText: String) {
         val tone = if (isActivated) TileTone.Green else TileTone.Quiet
-        tone.applyTo(binding.proIcon)
+        tone.applyBadge(binding.proIcon)
         binding.proActivateInfo.text = displayText
     }
 

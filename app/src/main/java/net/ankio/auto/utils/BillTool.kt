@@ -36,6 +36,7 @@ import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BillInfoModel
 import org.ezbook.server.models.ResultModel
+import java.text.NumberFormat
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
@@ -49,10 +50,10 @@ object BillTool {
         val isExpenseRed = PrefManager.isExpenseRed
 
         return when (type) {
-            BillType.Expend -> if (isExpenseRed) R.color.danger else R.color.success
-            BillType.Income -> if (isExpenseRed) R.color.success else R.color.danger
-            BillType.Transfer -> R.color.info
-            else -> R.color.danger
+            BillType.Expend -> if (isExpenseRed) R.color.aa_rose else R.color.aa_good
+            BillType.Income -> if (isExpenseRed) R.color.aa_good else R.color.aa_rose
+            BillType.Transfer -> R.color.aa_accent
+            else -> R.color.aa_rose
         }
     }
 
@@ -118,6 +119,7 @@ object BillTool {
         price: Double,
         type: BillType,
         view: MaterialTextView,
+        numbers: NumberFormat,
         currencyUnit: String? = null
     ) {
         val t = getType(type)
@@ -137,7 +139,7 @@ object BillTool {
             else -> ""
         }
         view.text =
-            view.context.getString(R.string.bill_amount_format, sign, price.toString(), suffix)
+            view.context.getString(R.string.bill_amount_format, sign, numbers.format(price), suffix)
     }
 
     /**

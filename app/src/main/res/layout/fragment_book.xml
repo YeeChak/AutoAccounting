@@ -14,6 +14,7 @@
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/topAppBar"
+            style="@style/AaToolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minHeight="?attr/actionBarSize"
@@ -43,7 +44,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_margin="@dimen/padding_side"
-        android:importantForAccessibility="no"
+        android:contentDescription="@string/add_book"
+        app:backgroundTint="@color/aa_accent"
+        app:tint="@color/aa_accent_ink"
         app:srcCompat="@drawable/float_add" />
 
 </net.ankio.auto.ui.components.AdaptiveCoordinatorLayout>

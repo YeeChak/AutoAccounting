@@ -18,110 +18,86 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <FrameLayout
+    <net.ankio.auto.ui.components.BalancePanel
         android:id="@+id/amount_surface"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/aa_hero">
+        android:background="@drawable/aa_balance"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="12dp">
 
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:importantForAccessibility="no"
-            android:alpha="0.50"
-            android:scaleType="fitXY"
-            android:src="@drawable/aa_wave" />
-
-        <LinearLayout
+        <com.google.android.flexbox.FlexboxLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="9dp"
-            android:paddingBottom="12dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:baselineAligned="false"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/type_label"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="?attr/selectableItemBackground"
-                    android:drawableEnd="@drawable/aa_down"
-                    android:drawablePadding="3dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:gravity="center_vertical"
-                    android:minHeight="48dp"
-                    android:textColor="@android:color/white"
-                    android:textSize="15sp" />
-
-                <TextView
-                    android:id="@+id/fee_container"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackground"
-                    android:gravity="end|center_vertical"
-                    android:minHeight="48dp"
-                    android:textColor="#E8F1FF"
-                    android:textSize="13sp" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/amount_container"
-                android:layout_width="match_parent"
-                android:layout_height="54dp"
-                android:background="?attr/selectableItemBackground"
-                android:drawableEnd="@drawable/aa_pencil"
-                android:drawablePadding="8dp"
-                android:fontFamily="sans-serif-medium"
-                android:fontFeatureSettings="tnum"
-                android:gravity="start|center_vertical"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textColor="@android:color/white"
-                android:textSize="38sp"
-                android:textStyle="bold"
-                app:autoSizeMaxTextSize="38sp"
-                app:autoSizeMinTextSize="12sp"
-                app:autoSizeStepGranularity="1sp"
-                app:autoSizeTextType="uniform" />
+            app:alignItems="center"
+            app:flexWrap="wrap"
+            app:justifyContent="space_between">
 
             <TextView
-                android:id="@+id/convertedAmount"
-                style="@style/AaCaption"
-                android:layout_width="match_parent"
+                android:id="@+id/type_label"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#D6E7FF"
-                android:visibility="gone" />
-        </LinearLayout>
-    </FrameLayout>
+                android:background="@drawable/aa_type_glass"
+                android:paddingHorizontal="11dp"
+                android:paddingVertical="10dp"
+                android:drawableEnd="@drawable/aa_down"
+                android:drawablePadding="5dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:textColor="@android:color/white"
+                android:textSize="15sp" />
+
+            <TextView
+                android:id="@+id/fee_container"
+                android:layout_marginStart="8dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:layout_flexGrow="1"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="end|center_vertical"
+                android:breakStrategy="balanced"
+                android:minHeight="48dp"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp" />
+        </com.google.android.flexbox.FlexboxLayout>
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/amount_container"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:background="?attr/selectableItemBackground"
+            android:drawableEnd="@drawable/aa_pencil"
+            android:drawablePadding="8dp"
+            android:fontFamily="sans-serif-medium"
+            android:fontFeatureSettings="tnum"
+            android:gravity="start|center_vertical"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@android:color/white"
+            android:textSize="38sp"
+            android:textStyle="bold"
+            app:autoSizeMaxTextSize="38sp"
+            app:autoSizeMinTextSize="12sp"
+            app:autoSizeStepGranularity="1sp"
+            app:autoSizeTextType="uniform" />
+
+        <TextView
+            android:id="@+id/convertedAmount"
+            style="@style/AaCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#D6E7FF"
+            android:visibility="gone" />
+    </net.ankio.auto.ui.components.BalancePanel>
 
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/flags"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:chipSpacingHorizontal="8dp"
-        app:chipSpacingVertical="0dp">
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/no_income_expense_label"
-            style="@style/AaChoice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/bill_flag_not_count" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/no_budget_label"
-            style="@style/AaChoice"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/bill_flag_not_budget" />
-    </com.google.android.material.chip.ChipGroup>
+        app:chipSpacingVertical="0dp" />
 </LinearLayout>
 

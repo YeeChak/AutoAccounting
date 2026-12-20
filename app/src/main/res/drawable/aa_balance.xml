@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The artwork fills the content bounds without imposing a minimum card height. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/aa_hero" />
+    <item android:drawable="@drawable/aa_wave" android:gravity="fill" />
+</layer-list>

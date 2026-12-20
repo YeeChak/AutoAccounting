@@ -42,7 +42,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <com.google.android.material.button.MaterialButton
+            <net.ankio.auto.ui.components.GlassButton
                 android:id="@+id/type_button"
                 style="@style/AaFilter"
                 android:layout_width="0dp"
@@ -51,7 +51,7 @@
                 android:contentDescription="@string/filter_rule_type"
                 android:text="@string/rule_kind" />
 
-            <com.google.android.material.button.MaterialButton
+            <net.ankio.auto.ui.components.GlassButton
                 android:id="@+id/creator_button"
                 style="@style/AaFilter"
                 android:layout_width="0dp"
@@ -86,6 +86,8 @@
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/searchLayout"
                 style="@style/AaField"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 app:endIconMode="clear_text">
 
                 <com.google.android.material.textfield.TextInputEditText

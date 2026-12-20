@@ -5,4 +5,15 @@
     <!-- TagUtils 渲染标签的视图标记 -->
     <item name="tagLabelMarker" type="id" />
     <item name="account_icon_name" type="id" />
+    <item name="aa_choice_popup" type="id" />
+    <item name="chip_expend_reimbursement" type="id" />
+    <item name="chip_income_reimbursement" type="id" />
+    <item name="chip_lend" type="id" />
+    <item name="chip_expend_repayment" type="id" />
+    <item name="chip_income_repayment" type="id" />
+    <item name="chip_borrow" type="id" />
+    <item name="chip_refund" type="id" />
+    <item name="no_income_expense_label" type="id" />
+    <item name="no_budget_label" type="id" />
+    <item name="aa_category_request" type="id" />
 </resources>

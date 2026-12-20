@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <include
+        android:id="@+id/picker_header"
+        layout="@layout/aa_picker_header" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/icons"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="8dp"
+        android:scrollbars="vertical" />
+
+    <net.ankio.auto.ui.components.GlassButton
+        android:id="@+id/reset_icon"
+        style="@style/AaSecondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/aa_reset_category_icon"
+        android:visibility="gone" />
+</LinearLayout>

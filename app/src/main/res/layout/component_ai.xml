@@ -54,18 +54,16 @@
                         android:labelFor="@+id/actAiProvider"
                         android:text="@string/ai_provider_hint" />
 
-                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    <TextView
                         android:id="@id/actAiProvider"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:minHeight="47dp"
+                        android:minHeight="48dp"
                         android:padding="0dp"
-                        android:inputType="none"
                         android:gravity="center_vertical"
                         android:background="@null"
                         android:drawableEnd="@drawable/aa_down"
                         android:drawablePadding="6dp"
-                        android:dropDownWidth="260dp"
                         android:importantForAutofill="no"
                         android:saveEnabled="false"
                         android:textStyle="bold"
@@ -106,7 +104,7 @@
             <RadioGroup
                 android:id="@+id/aiProtocols"
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:padding="4dp"
                 android:background="@drawable/aa_well"
@@ -198,12 +196,14 @@
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/tilAiModel"
                             style="@style/AaField"
-                            android:layout_width="match_parent"
-                            android:layout_weight="0"
                             app:endIconMode="none">
 
                             <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                                android:popupBackground="@drawable/popup_background"
+                                android:dropDownSelector="@android:color/transparent"
+                                android:dropDownVerticalOffset="4dp"
                                 android:id="@id/actAiModel"
+                                app:simpleItemLayout="@layout/aa_dropdown_text"
                                 style="@style/AaFieldText"
                                 android:inputType="text|textNoSuggestions"
                                 android:hint="@string/ai_enter_model"
@@ -263,8 +263,6 @@
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/tilAiBaseUrl"
                             style="@style/AaField"
-                            android:layout_width="match_parent"
-                            android:layout_weight="0"
                             app:endIconMode="clear_text">
 
                             <com.google.android.material.textfield.TextInputEditText
@@ -321,8 +319,6 @@
                         <com.google.android.material.textfield.TextInputLayout
                             android:id="@+id/tilAiToken"
                             style="@style/AaField"
-                            android:layout_width="match_parent"
-                            android:layout_weight="0"
                             app:endIconMode="password_toggle">
 
                             <com.google.android.material.textfield.TextInputEditText
@@ -357,7 +353,7 @@
         android:paddingTop="10dp"
         android:paddingBottom="14dp"
         android:orientation="horizontal">
-        <com.google.android.material.button.MaterialButton
+        <net.ankio.auto.ui.components.GlassButton
             android:id="@+id/btnTestAi"
             style="@style/AaSecondary"
             android:layout_width="0dp"
@@ -369,7 +365,7 @@
             app:iconSize="19dp"
             app:iconPadding="6dp"
             app:iconGravity="textStart" />
-        <com.google.android.material.button.MaterialButton
+        <net.ankio.auto.ui.components.GlassButton
             android:id="@+id/btnSaveAi"
             style="@style/AaPrimary"
             android:layout_width="0dp"

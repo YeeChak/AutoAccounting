@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="aa_sheet_padding">20dp</dimen>
+    <dimen name="aa_menu_text">16sp</dimen>
+    <dimen name="aa_balance_radius">26dp</dimen>
+    <dimen name="aa_menu_radius">25dp</dimen>
+    <dimen name="aa_sheet_radius">30dp</dimen>
+    <style name="AaPopup" parent="@android:style/Widget.Material.ListPopupWindow">
+        <item name="android:popupElevation">12dp</item>
+        <item name="android:popupBackground">@drawable/popup_background</item>
+        <item name="android:popupEnterTransition">@null</item>
+        <item name="android:popupExitTransition">@null</item>
+        <item name="android:overlapAnchor">false</item>
+    </style>
+    <style name="AaPopupText" parent="AaHeading">
+        <item name="android:textSize">@dimen/aa_menu_text</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="AaSheetCancel" parent="AaSecondary">
+        <item name="backgroundTint">@color/aa_quiet</item>
+        <item name="android:textColor">@color/aa_secondary</item>
+    </style>
+    <style name="AaBookAction" parent="AaSheetCancel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconSize">17dp</item>
+        <item name="iconPadding">5dp</item>
+        <item name="cornerRadius">24dp</item>
+    </style>
+    <style name="AaDebtField" parent="Widget.Material3.TextInputLayout.FilledBox.ExposedDropdownMenu">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="boxBackgroundColor">@color/aa_quiet</item>
+        <item name="hintAnimationEnabled">false</item>
+        <item name="expandedHintEnabled">false</item>
+        <item name="boxStrokeWidth">0dp</item>
+        <item name="boxStrokeWidthFocused">0dp</item>
+        <item name="boxCornerRadiusTopStart">18dp</item>
+        <item name="boxCornerRadiusTopEnd">18dp</item>
+        <item name="boxCornerRadiusBottomStart">18dp</item>
+        <item name="boxCornerRadiusBottomEnd">18dp</item>
+    </style>
+    <style name="AaEditorText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/aa_field</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingHorizontal">15dp</item>
+        <item name="android:paddingVertical">13dp</item>
+        <item name="android:textColor">@color/aa_ink</item>
+        <item name="android:textColorHint">@color/aa_muted</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="AaWheelTitle" parent="AaHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">10dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:paddingHorizontal">4dp</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+    <style name="AaWheelRail">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/aa_wheel_band</item>
+        <item name="android:gravity">center</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+    <style name="AaWheelLabel" parent="AaCaption">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+    </style>
+    <style name="AaWheel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">144dp</item>
+        <item name="android:layout_weight">1</item>
+    </style>
+</resources>

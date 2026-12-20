@@ -17,7 +17,6 @@ package net.ankio.auto.ui.fragment.components
 
 import android.view.LayoutInflater
 import android.view.View
-import android.widget.ArrayAdapter
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import net.ankio.auto.R
@@ -33,6 +32,10 @@ import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
 import net.ankio.auto.ui.dialog.CategorySelectorDialog
 import net.ankio.auto.ui.dialog.DateTimePickerDialog
 import net.ankio.auto.ui.api.BaseSheetDialog
+import net.ankio.auto.ui.utils.MenuSymbol
+import net.ankio.auto.ui.theme.TileTone
+import net.ankio.auto.ui.utils.billMenuSymbol
+import org.ezbook.server.constant.BillType
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.ui.utils.ToastUtils
 import net.ankio.auto.utils.BillTool
@@ -295,7 +298,15 @@ class CategoryRuleEditComponent(
         ListPopupUtilsGeneric.create<Int>(context)
             .setAnchor(view)
             .setList(menuItems)
-            .setSelectedValue(0)
+            .setSymbol {
+                when (it) {
+                    0 -> MenuSymbol(R.drawable.aa_wallet, TileTone.Green)
+                    1 -> MenuSymbol(R.drawable.aa_time)
+                    2 -> MenuSymbol(R.drawable.aa_address, TileTone.Amber)
+                    3 -> MenuSymbol(R.drawable.aa_tag, TileTone.Violet)
+                    else -> MenuSymbol(R.drawable.aa_transfer)
+                }
+            }
             .setOnItemClick { _, _, value ->
                 handleConditionTypeSelection(element, value, view)
             }
@@ -348,7 +359,7 @@ class CategoryRuleEditComponent(
         val billTypeJS = arrayOf("type === 'Expend'", "type === 'Income'")
 
         // 直接创建菜单数据，避免不必要的类型转换
-        val menuItems = hashMapOf<String, Int>()
+        val menuItems = linkedMapOf<String, Int>()
         billTypeTexts.forEachIndexed { index, text ->
             menuItems[text] = index
         }
@@ -357,7 +368,8 @@ class CategoryRuleEditComponent(
         ListPopupUtilsGeneric.create<Int>(context)
             .setAnchor(view)
             .setList(menuItems)
-            .setSelectedValue(0)
+            .setSelectedValue(billTypeJS.indexOf(element.data["js"] as? String ?: ""))
+            .setSymbol { billMenuSymbol(if (it == 0) BillType.Expend else BillType.Income) }
             .setOnItemClick { _, key, typeIndex ->
             val conditionText = context.getString(R.string.type_pay, key)
 
@@ -438,7 +450,7 @@ class CategoryRuleEditComponent(
         val savedContent = elementData.getOrDefault("content", "").toString()
 
         // 设置匹配类型选项
-        setupMatchTypeSpinner(inputBinding, savedMatchTypeIndex)
+        inputBinding.matchMode.check(if (savedMatchTypeIndex == 1) R.id.matchRegex else R.id.matchContains)
 
         // 设置初始内容
         inputBinding.content.setText(savedContent)
@@ -470,21 +482,6 @@ class CategoryRuleEditComponent(
         }
     }
 
-    /**
-     * 设置匹配类型选择器
-     */
-    private fun setupMatchTypeSpinner(inputBinding: DialogRegexInputBinding, selectedIndex: Int) {
-        val options = arrayOf(
-            context.getString(R.string.input_contains),
-            context.getString(R.string.input_regex)
-        )
-
-        val adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, options)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-
-        inputBinding.spinner.adapter = adapter
-        inputBinding.spinner.setSelection(selectedIndex.coerceIn(0, 1))
-    }
 
     /**
      * 处理文本输入确认
@@ -495,7 +492,7 @@ class CategoryRuleEditComponent(
         conditionType: String,
         displayName: String
     ) {
-        val selectedTypeIndex = inputBinding.spinner.selectedItemPosition
+        val selectedTypeIndex = if (inputBinding.matchMode.checkedRadioButtonId == R.id.matchRegex) 1 else 0
         val content = inputBinding.content.text.toString().trim()
 
         if (content.isEmpty()) {
@@ -763,7 +760,7 @@ class CategoryRuleEditComponent(
         val inputBinding = DialogRegexInputBinding.inflate(LayoutInflater.from(context))
 
         // 隐藏匹配类型选择器
-        inputBinding.spinner.visibility = View.GONE
+        inputBinding.matchMode.visibility = View.GONE
 
         // 设置当前备注
         inputBinding.content.setText(remark)

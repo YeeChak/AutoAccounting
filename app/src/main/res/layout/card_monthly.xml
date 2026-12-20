@@ -1,183 +1,155 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<net.ankio.auto.ui.components.BalancePanel xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/income_expense_card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-
-    android:background="@drawable/aa_hero">
-
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:scaleType="fitXY"
-        android:importantForAccessibility="no"
-        android:src="@drawable/aa_wave" />
+    android:background="@drawable/aa_balance"
+    android:orientation="vertical">
 
     <LinearLayout
+        android:id="@+id/incomeExpenseLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="18dp"
+        android:paddingBottom="11dp"
+        android:background="?attr/selectableItemBackground"
         android:orientation="vertical">
 
         <LinearLayout
-            android:id="@+id/incomeExpenseLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="20dp"
-            android:paddingTop="18dp"
-            android:paddingBottom="11dp"
-            android:background="?attr/selectableItemBackground"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="match_parent"
+            android:gravity="center_vertical">
+            <TextView
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/home_month_balance"
-                    android:textSize="14sp"
-                    android:textColor="#E2EDFF" />
-                <ImageView
-                    android:id="@+id/visibilityIcon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginStart="8dp"
-                    android:src="@drawable/aa_show"
-                    android:importantForAccessibility="yes" />
-                <TextView
-                    android:id="@+id/monthStamp"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:gravity="end"
-                    android:textSize="13sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#F0F6FF" />
-            </LinearLayout>
-
-            <androidx.appcompat.widget.AppCompatTextView
-                android:id="@+id/tvNetAmount"
-                style="@style/AaAmount"
-                android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:gravity="center_vertical"
-                android:textSize="35sp"
-                android:maxLines="1"
-                app:autoSizeTextType="uniform"
-                app:autoSizeMinTextSize="16sp"
-                app:autoSizeMaxTextSize="35sp"
-                app:autoSizeStepGranularity="1sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
+                android:text="@string/home_month_balance"
+                android:textSize="14sp"
+                android:textColor="#E2EDFF" />
+            <ImageView
+                android:id="@+id/visibilityIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginStart="8dp"
+                android:src="@drawable/aa_show"
+                android:contentDescription="@string/home_hide_totals"
+                android:importantForAccessibility="yes" />
+            <TextView
+                android:id="@+id/monthStamp"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:baselineAligned="false"
-                android:layout_marginTop="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical">
-                        <ImageView
-                            android:id="@+id/ivIncomeIcon"
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:layout_marginEnd="4dp"
-                            android:importantForAccessibility="no" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="#EBF2FF"
-                            android:textSize="13sp"
-                            android:text="@string/month_income" />
-                    </LinearLayout>
-                    <androidx.appcompat.widget.AppCompatTextView
-                        android:id="@+id/tvIncomeAmount"
-                        style="@style/AaAmount"
-                        android:layout_width="match_parent"
-                        android:layout_height="30dp"
-                        android:gravity="center_vertical"
-                        android:maxLines="1"
-                        app:autoSizeTextType="uniform"
-                        app:autoSizeMinTextSize="11sp"
-                        app:autoSizeMaxTextSize="19sp"
-                        app:autoSizeStepGranularity="1sp" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="1dp"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="18dp"
-                    android:background="#44FFFFFF" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical">
-                        <ImageView
-                            android:id="@+id/ivExpenseIcon"
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:layout_marginEnd="4dp"
-                            android:importantForAccessibility="no" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textColor="#EBF2FF"
-                            android:textSize="13sp"
-                            android:text="@string/month_expense" />
-                    </LinearLayout>
-                    <androidx.appcompat.widget.AppCompatTextView
-                        android:id="@+id/tvExpenseAmount"
-                        style="@style/AaAmount"
-                        android:layout_width="match_parent"
-                        android:layout_height="30dp"
-                        android:gravity="center_vertical"
-                        android:maxLines="1"
-                        app:autoSizeTextType="uniform"
-                        app:autoSizeMinTextSize="11sp"
-                        app:autoSizeMaxTextSize="19sp"
-                        app:autoSizeStepGranularity="1sp" />
-                </LinearLayout>
-            </LinearLayout>
+                android:gravity="end"
+                android:textSize="13sp"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="#F0F6FF" />
         </LinearLayout>
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tvNetAmount"
+            style="@style/AaAmount"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:gravity="center_vertical"
+            android:textSize="35sp"
+            android:maxLines="1"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="16sp"
+            app:autoSizeMaxTextSize="35sp"
+            app:autoSizeStepGranularity="1sp" />
 
         <LinearLayout
-            android:id="@+id/bottomButtonsLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="10dp"
-            android:paddingBottom="11dp"
+            android:baselineAligned="false"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAnalysis"
-                style="@style/AaHeroAction"
-                android:text="@string/btn_bill_statistics"
-                app:icon="@drawable/aa_chart" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAiAnalysis"
-                style="@style/AaHeroAction"
-                android:text="@string/btn_ai_analysis"
-                app:icon="@drawable/aa_spark" />
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSync"
-                style="@style/AaHeroAction"
-                android:text="@string/btn_bill_sync"
-                app:icon="@drawable/aa_refresh" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/income_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawablePadding="4dp"
+                    android:gravity="center_vertical"
+                    android:textColor="#EBF2FF"
+                    android:textSize="13sp"
+                    android:text="@string/month_income" />
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/tvIncomeAmount"
+                    style="@style/AaAmount"
+                    android:layout_width="match_parent"
+                    android:layout_height="30dp"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="11sp"
+                    app:autoSizeMaxTextSize="19sp"
+                    app:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="34dp"
+                android:layout_marginEnd="18dp"
+                android:background="#44FFFFFF" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/expense_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawablePadding="4dp"
+                    android:gravity="center_vertical"
+                    android:textColor="#EBF2FF"
+                    android:textSize="13sp"
+                    android:text="@string/month_expense" />
+                <androidx.appcompat.widget.AppCompatTextView
+                    android:id="@+id/tvExpenseAmount"
+                    style="@style/AaAmount"
+                    android:layout_width="match_parent"
+                    android:layout_height="30dp"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="11sp"
+                    app:autoSizeMaxTextSize="19sp"
+                    app:autoSizeStepGranularity="1sp" />
+            </LinearLayout>
         </LinearLayout>
     </LinearLayout>
-</FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/bottomButtonsLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="10dp"
+        android:paddingBottom="11dp"
+        android:orientation="horizontal">
+        <net.ankio.auto.ui.components.GlassButton
+            android:id="@+id/btnAnalysis"
+            style="@style/AaHeroAction"
+            android:text="@string/btn_bill_statistics"
+            app:icon="@drawable/aa_chart" />
+        <net.ankio.auto.ui.components.GlassButton
+            android:id="@+id/btnAiAnalysis"
+            style="@style/AaHeroAction"
+            android:text="@string/btn_ai_analysis"
+            app:icon="@drawable/aa_spark" />
+        <net.ankio.auto.ui.components.GlassButton
+            android:id="@+id/btnSync"
+            style="@style/AaHeroAction"
+            android:text="@string/btn_bill_sync"
+            app:icon="@drawable/aa_refresh" />
+    </LinearLayout>
+</net.ankio.auto.ui.components.BalancePanel>

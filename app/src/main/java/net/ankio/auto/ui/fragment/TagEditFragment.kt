@@ -140,7 +140,7 @@ class TagEditFragment : BaseFragment<FragmentTagEditBinding>() {
             // 创建适配器，支持筛选
             groupAdapter = ArrayAdapter(
                 requireContext(),
-                android.R.layout.simple_dropdown_item_1line,
+                R.layout.aa_dropdown_text,
                 allGroups
             )
 

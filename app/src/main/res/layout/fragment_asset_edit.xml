@@ -71,6 +71,9 @@
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu">
 
                     <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:popupBackground="@drawable/popup_background"
+                        android:dropDownSelector="@android:color/transparent"
+                        android:dropDownVerticalOffset="4dp"
                         android:id="@+id/assetTypeAutoComplete"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -93,6 +96,9 @@
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense.ExposedDropdownMenu">
 
                     <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                        android:popupBackground="@drawable/popup_background"
+                        android:dropDownSelector="@android:color/transparent"
+                        android:dropDownVerticalOffset="4dp"
                         android:id="@+id/currencyAutoComplete"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

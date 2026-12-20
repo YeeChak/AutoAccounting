@@ -23,6 +23,12 @@
     <string name="tab_data_rules">Data Rules</string>
     <string name="tab_category_rules">Category Rules</string>
     <string name="search_rules">Search rules</string>
+    <string name="aa_selected">Selected</string>
+    <string name="picker_currency">Choose currency</string>
+    <string name="picker_refund_bill">Choose original expense</string>
+    <string name="picker_reimburse_bills">Choose expenses to reimburse</string>
+    <string name="picker_hours_label">Hour</string>
+    <string name="picker_minutes_label">Minute</string>
     <string name="search_currency_hint">Search currency code or name</string>
     <string name="title_order">Orders</string>
     <string name="title_setting">Settings</string>

@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import net.ankio.auto.R
 import net.ankio.auto.databinding.DialogBillSelectBinding
 import net.ankio.auto.http.api.BookBillAPI
 import net.ankio.auto.storage.Constants
@@ -61,6 +62,8 @@ class BillSelectorDialog internal constructor(
     context: android.content.Context
 ) : BaseSheetDialog<DialogBillSelectBinding>(context) {
 
+    override val contentPaddingRes = R.dimen.padding
+
     private var selectedBills: MutableList<String> = mutableListOf()
     private var billType: BillAction = BillAction.SYNC_REIMBURSE_BILL
     private var callback: (() -> Unit)? = null
@@ -98,6 +101,13 @@ class BillSelectorDialog internal constructor(
 
     override fun onViewCreated(view: View?) {
         super.onViewCreated(view)
+        binding.pickerHeader.apply {
+            pickerTitle.setText(
+                if (billType == BillAction.SYNC_REIMBURSE_BILL) R.string.picker_reimburse_bills
+                else R.string.picker_refund_bill
+            )
+            pickerClose.setOnClickListener { dismiss() }
+        }
         setupRecyclerView()
         setupConfirmButton()
         loadBillData()

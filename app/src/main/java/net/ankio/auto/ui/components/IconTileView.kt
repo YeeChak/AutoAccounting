@@ -1,7 +1,6 @@
 package net.ankio.auto.ui.components
 
 import android.content.Context
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
 import android.util.AttributeSet
@@ -37,12 +36,9 @@ class IconTileView @JvmOverloads constructor(
     }
 
     fun setIcon(@DrawableRes icon: Int, tone: TileTone) {
-        val plate = GradientDrawable().apply {
-            cornerRadius = dp(13).toFloat()
-            setColor(context.getColor(tone.surface))
-        }
+        val plate = tone.badge(context)
         val glyph = AppCompatResources.getDrawable(context, icon)?.mutate() ?: return
-        glyph.setTint(context.getColor(tone.ink))
+        glyph.setTint(android.graphics.Color.WHITE)
         val size = dp(38)
         val inset = dp(8)
         val image = LayerDrawable(arrayOf(plate, glyph)).apply {

@@ -23,7 +23,9 @@ import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterCategoryListBinding
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
-import net.ankio.auto.ui.utils.load
+import net.ankio.auto.ui.utils.LocalCategoryIcons
+import net.ankio.auto.ui.utils.art
+import com.bumptech.glide.Glide
 import org.ezbook.server.db.model.CategoryModel
 
 /** 普通分类、二级分类和图标库共用单元格。只有实际打开的面板需要创建子列表。 */
@@ -32,6 +34,8 @@ class CategorySelectorAdapter : BaseAdapter<AdapterCategoryListBinding, Category
     private var childClick: ((CategoryModel, Int) -> Unit)? = null
     private var longClick: ((CategoryModel, Int, View) -> Unit)? = null
     private var selected: CategoryModel? = null
+    private var parentName: String? = null
+    private var localIcons = LocalCategoryIcons()
     internal var grid: CategoryGrid? = null
     internal var columns = 5
 
@@ -45,6 +49,16 @@ class CategorySelectorAdapter : BaseAdapter<AdapterCategoryListBinding, Category
         selected = item
         previous?.let { indexOf(it) }?.takeIf { it >= 0 }?.let { notifyItemChanged(it, true) }
         item?.let { indexOf(it) }?.takeIf { it >= 0 }?.let { notifyItemChanged(it, true) }
+    }
+
+    internal fun refreshIcon(item: CategoryModel) {
+        val index = indexOf(item)
+        if (index >= 0) {
+            notifyItemChanged(index)
+        } else if (item.isChild()) {
+            val panel = getItems().indexOfFirst { it.isPanel() && it.remoteParentId == item.remoteParentId }
+            if (panel >= 0) notifyItemChanged(panel, item)
+        }
     }
 
     override fun getItemViewType(position: Int) = if (index(position)?.isPanel() == true) 1 else 0
@@ -75,8 +89,12 @@ class CategorySelectorAdapter : BaseAdapter<AdapterCategoryListBinding, Category
     ) {
         if (payloads.isEmpty() || holder.item !== index(position)) {
             super.onBindViewHolder(holder, position, payloads)
+        } else if (holder.item?.isPanel() == true) {
+            val children = holder.binding.root.findViewById<RecyclerView>(R.id.category_children)
+            val child = children?.adapter as? CategorySelectorAdapter ?: return
+            payloads.filterIsInstance<CategoryModel>().forEach(child::refreshIcon)
         } else {
-            updateSelection(holder.binding, holder.item === selected)
+            holder.item?.let { updateSelection(holder.binding, it) }
         }
     }
 
@@ -93,10 +111,16 @@ class CategorySelectorAdapter : BaseAdapter<AdapterCategoryListBinding, Category
         }
         binding.itemText.text = data.name
         val icon = binding.categoryIconMore
-        if (data.isAddBtn()) icon.getIconView().load(null, R.drawable.float_add) else icon.setCategoryIcon(data)
-        val hasChildren = grid?.childrenOf(data.remoteId)?.isNotEmpty() == true
-        if (hasChildren) icon.showMore() else icon.hideMore()
-        updateSelection(binding, selected === data)
+        if (data.isAddBtn()) {
+            icon.getIconView().apply {
+                setTag(R.id.aa_category_request, null)
+                Glide.with(this).clear(this)
+            }
+            icon.bindAdd()
+        } else {
+            icon.bindIcon(localIcons.art(data, parentName))
+        }
+        updateSelection(binding, data)
     }
 
     private fun bindPanel(binding: AdapterCategoryListBinding, panel: CategoryModel) {
@@ -112,17 +136,18 @@ class CategorySelectorAdapter : BaseAdapter<AdapterCategoryListBinding, Category
             list.adapter = child
         }
         adapter.select(null)
+        adapter.localIcons = localIcons
+        adapter.parentName = grid?.parents?.firstOrNull { it.remoteId == panel.remoteParentId }?.name
         adapter.replaceItems(grid?.childrenOf(panel.remoteParentId).orEmpty())
     }
 
-    private fun updateSelection(binding: AdapterCategoryListBinding, active: Boolean) {
+    private fun updateSelection(binding: AdapterCategoryListBinding, data: CategoryModel) {
+        val active = selected === data
         val context = binding.root.context
         binding.icon.isSelected = active
+        binding.icon.isActivated = active
         binding.itemText.setTextColor(context.getColor(if (active) R.color.aa_accent else R.color.aa_ink))
-        binding.categoryIconMore.setColor(
-            context.getColor(if (active) R.color.aa_accent else R.color.aa_quiet),
-            context.getColor(if (active) R.color.aa_accent_ink else R.color.aa_secondary),
-        )
+        binding.categoryIconMore.showSelection(active, grid?.childrenOf(data.remoteId)?.isNotEmpty() == true)
     }
 
     override fun areItemsSame(oldItem: CategoryModel, newItem: CategoryModel): Boolean {

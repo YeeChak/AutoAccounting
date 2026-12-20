@@ -18,6 +18,10 @@
     android:orientation="vertical">
 
     <!-- 内容容器：占据剩余空间，由内部组件自行处理滚动 -->
+    <include
+        android:id="@+id/picker_header"
+        layout="@layout/aa_picker_header" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -29,12 +33,12 @@
 
     </FrameLayout>
 
-    <com.google.android.material.button.MaterialButton
+    <net.ankio.auto.ui.components.GlassButton
         android:id="@+id/button"
-        style="@style/Widget.Material3.Button"
+        style="@style/AaPrimary"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/btn_height_small"
-        android:layout_marginTop="@dimen/cardPadding"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
         android:gravity="center|center_horizontal"
         android:text="@string/sure_msg" />
 

@@ -28,7 +28,7 @@
         app:liftOnScroll="true"
         app:liftOnScrollTargetViewId="@id/content_view">
 
-        <com.google.android.material.appbar.MaterialToolbar
+        <net.ankio.auto.ui.components.GlassToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
@@ -56,7 +56,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
-            <com.google.android.material.button.MaterialButton
+            <net.ankio.auto.ui.components.GlassButton
                 android:id="@+id/app_button"
                 style="@style/AaFilter"
                 android:layout_width="0dp"
@@ -65,7 +65,7 @@
                 android:contentDescription="@string/filter_app"
                 android:text="@string/filter_app_all" />
 
-            <com.google.android.material.button.MaterialButton
+            <net.ankio.auto.ui.components.GlassButton
                 android:id="@+id/type_button"
                 style="@style/AaFilter"
                 android:layout_width="0dp"
@@ -75,7 +75,7 @@
                 android:contentDescription="@string/filter_data_source"
                 android:text="@string/filter_source_all" />
 
-            <com.google.android.material.button.MaterialButton
+            <net.ankio.auto.ui.components.GlassButton
                 android:id="@+id/match_button"
                 style="@style/AaFilter"
                 android:layout_width="0dp"

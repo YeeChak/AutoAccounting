@@ -17,6 +17,7 @@ package net.ankio.auto.ui.adapter
 
 import android.content.Context
 import android.view.View
+import androidx.core.view.isVisible
 import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterCurrencySelectBinding
 import net.ankio.auto.ui.api.BaseAdapter
@@ -89,9 +90,17 @@ class CurrencySelectorAdapter(
                 val code = model.code
                 val checked = !selectedCodes.contains(code)
                 if (checked) selectedCodes.add(code) else selectedCodes.remove(code)
-                holder.binding.checkbox.isChecked = checked
+                holder.binding.bindSelection(checked)
             }
         }
+    }
+
+    private fun AdapterCurrencySelectBinding.bindSelection(checked: Boolean) {
+        root.isActivated = checked
+        root.isSelected = checked
+        checkbox.isVisible = singleSelectCallback == null
+        checkbox.isChecked = checked
+        selectedMark.isVisible = !checkbox.isVisible && checked
     }
 
     override fun onBindViewHolder(
@@ -108,11 +117,7 @@ class CurrencySelectorAdapter(
         binding.currencyName.text = currency?.name(context) ?: data.code
 
         // 单选模式隐藏 checkbox，多选模式显示
-        val isSingleSelect = singleSelectCallback != null
-        binding.checkbox.visibility = if (isSingleSelect) View.GONE else View.VISIBLE
-        if (!isSingleSelect) {
-            binding.checkbox.isChecked = data.code in selectedCodes
-        }
+        binding.bindSelection(data.code in selectedCodes)
 
         // 汇率显示：非本位币且 rate 有效时展示
         val showRate = baseCurrencyCode.isNotEmpty()

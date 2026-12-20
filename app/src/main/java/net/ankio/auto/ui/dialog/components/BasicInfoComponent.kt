@@ -31,7 +31,8 @@ import net.ankio.auto.ui.dialog.DateTimePickerDialog
 import net.ankio.auto.ui.dialog.TagSelectorDialog
 import net.ankio.auto.ui.utils.TagUtils
 import net.ankio.auto.ui.utils.load
-import net.ankio.auto.ui.utils.setCategoryIcon
+import net.ankio.auto.ui.utils.CategoryArtwork
+import net.ankio.auto.ui.utils.previewCategory
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.DateUtils
 import net.ankio.auto.utils.PrefManager
@@ -64,6 +65,7 @@ class BasicInfoComponent(
 ) : BaseComponent<ComponentBasicInfoBinding>(binding) {
 
     private lateinit var billInfoModel: BillInfoModel
+    private val categoryArtwork = CategoryArtwork()
 
     override fun onComponentCreate() {
         super.onComponentCreate()
@@ -86,7 +88,7 @@ class BasicInfoComponent(
         val billType = BillTool.getType(billInfoModel.type)
 
         // 更新分类显示
-        if (billType != BillType.Transfer) updateCategoryDisplay(billType)
+        if (billType != BillType.Transfer) updateCategoryDisplay()
 
         // 更新货币显示
         updateCurrencyDisplay()
@@ -114,16 +116,12 @@ class BasicInfoComponent(
     /**
      * 更新分类显示
      */
-    private fun updateCategoryDisplay(billType: BillType) {
+    private fun updateCategoryDisplay() {
         binding.category.setText(billInfoModel.cateName.ifBlank { context.getString(R.string.bill_select_category) })
-        launch {
-            val book = BookNameAPI.getBook(billInfoModel.bookName)
-            binding.category.imageView().setCategoryIcon(
-                billInfoModel.cateName,
-                book.remoteId,
-                billType.name
-            )
-        }
+        val image = binding.category.imageView()
+        val bill = billInfoModel
+        val preview = image.previewCategory(bill)
+        launch { categoryArtwork.bind(image, bill, preview) }
     }
 
     /**

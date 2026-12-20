@@ -15,19 +15,13 @@
 
 package net.ankio.auto.ui.dialog
 
-import android.app.Activity
 import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
-import androidx.fragment.app.Fragment
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.LifecycleService
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
-import net.ankio.auto.BuildConfig
 import net.ankio.auto.databinding.DialogBottomSheetBinding
 import net.ankio.auto.databinding.SettingItemInputBinding
-import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.utils.PrefManager
 
@@ -156,9 +150,17 @@ class EditorDialogBuilder internal constructor(
         editText = view.input
 
         // 预填内容与输入类型
+        binding.title.labelFor = editText.id
         editText.setText(message)
         // 调试模式下，如果为密码输入类型，则切换为明文输入类型；否则按原样设置
         editText.inputType = editorInputType(inputTypeInt)
+        if ((inputTypeInt and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER &&
+            !isPasswordInputType(inputTypeInt)
+        ) {
+            editText.textSize = 24f
+            editText.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL))
+            editText.fontFeatureSettings = "tnum"
+        }
         if (strictPassword) {
             editText.isSaveEnabled = false
             editText.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
@@ -224,6 +226,7 @@ class EditorDialogBuilder internal constructor(
             listener?.invoke(editText.text.toString())
             dismiss()
         }
+        binding.actions.visibility = View.VISIBLE
         binding.positiveButton.visibility = View.VISIBLE
         return this
     }

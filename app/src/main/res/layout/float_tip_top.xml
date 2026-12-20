@@ -85,33 +85,35 @@
                     android:textColor="@color/aa_accent" />
             </LinearLayout>
 
-            <LinearLayout
+            <com.google.android.flexbox.FlexboxLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:baselineAligned="false"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                app:alignItems="center"
+                app:dividerDrawableHorizontal="@drawable/flex_item_gap"
+                app:dividerDrawableVertical="@drawable/flex_item_gap"
+                app:flexWrap="wrap"
+                app:showDividerHorizontal="middle"
+                app:showDividerVertical="middle">
 
                 <TextView
                     android:id="@+id/category"
                     style="@style/AaCaption"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="2" />
 
                 <net.ankio.auto.ui.components.IconView
                     android:id="@+id/asset"
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
+                    app:iconSpacing="4dp"
                     app:iconTintEnabled="false"
+                    app:maxLines="2"
                     app:textColor="@color/aa_secondary"
                     app:textSize="13sp" />
-            </LinearLayout>
+            </com.google.android.flexbox.FlexboxLayout>
 
             <TextView
                 android:id="@+id/remark"

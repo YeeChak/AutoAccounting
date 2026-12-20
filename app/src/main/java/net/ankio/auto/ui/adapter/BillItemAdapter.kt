@@ -20,6 +20,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.view.isEmpty
 import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterOrderBinding
 import net.ankio.auto.databinding.AdapterOrderItemBinding
@@ -28,10 +29,11 @@ import net.ankio.auto.utils.PrefManager
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.components.IconView
+import net.ankio.auto.ui.utils.BillPresentation
 import net.ankio.auto.ui.utils.TagUtils
 import net.ankio.auto.http.api.AssetsAPI
-import net.ankio.auto.http.api.CategoryAPI
-import net.ankio.auto.ui.utils.load
+import net.ankio.auto.ui.utils.CategoryArtwork
+import net.ankio.auto.ui.utils.previewCategory
 import net.ankio.auto.ui.utils.setAccountIcon
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.DateUtils
@@ -50,6 +52,8 @@ class BillItemAdapter(
     private val grouped: Boolean = true
 ) : BaseAdapter<AdapterOrderBinding, BillRow>(if (grouped) R.layout.adapter_order else 0) {
     private val icons = BillIconCache()
+    private val categoryArtwork = CategoryArtwork()
+    private val numbers = BillPresentation.listNumbers()
 
     fun updateBill(bill: BillInfoModel) {
         // An edit dialog can outlive a search or refresh. Never modify a different row.
@@ -131,29 +135,16 @@ class BillItemAdapter(
     private fun bindBill(holder: BaseViewHolder<AdapterOrderBinding, BillRow>, data: BillInfoModel) {
         val binding = holder.binding.bill
 
-
         val context = holder.context
-        if (data.remark.isEmpty()) {
-            binding.remark.visibility = View.GONE
-        } else {
-            binding.remark.visibility = View.VISIBLE
-            binding.remark.text = data.remark
-        }
+        binding.remark.isVisible = data.remark.isNotEmpty()
+        binding.remark.text = data.remark
 
         // 标签渲染：单独封装，避免在主逻辑里塞细节
         renderTags(binding, data)
 
-
-        fun loadCategoryIcon(name: String) {
-            val image = binding.category.imageView()
-            val category = name.substringAfter("-").substringBefore("-").trim()
-            if (category.isBlank()) return
-            launchInAdapter {
-                val icon = icons.get("category:$category") { CategoryAPI.getByName(category)?.icon }
-                if (holder.item?.bill === data && !icon.isNullOrBlank()) {
-                    image.load(icon, R.drawable.default_cate)
-                }
-            }
+        val preview = binding.categoryIcon.previewCategory(data)
+        if (data.type != BillType.Transfer && data.cateName.isNotBlank()) {
+            launchInAdapter { categoryArtwork.bind(binding.categoryIcon, data, preview) }
         }
 
         fun loadAssetIcon(view: IconView, name: String) {
@@ -169,38 +160,33 @@ class BillItemAdapter(
             }
         }
 
-        binding.category.imageView().load(null, R.drawable.default_cate)
         when (data.type) {
             BillType.Expend, BillType.Income -> {
-                binding.category.setText(data.cateName.ifBlank { context.getString(R.string.bill_uncategorized) })
-                loadCategoryIcon(data.cateName)
+                binding.category.text = data.cateName.ifBlank { context.getString(R.string.bill_uncategorized) }
             }
             BillType.ExpendReimbursement, BillType.IncomeReimbursement -> {
-                binding.category.setText(context.getString(R.string.income_reimbursement_info, data.cateName))
-                loadCategoryIcon(data.cateName)
+                binding.category.text = context.getString(R.string.income_reimbursement_info, data.cateName)
             }
-            BillType.ExpendLending -> binding.category.setText(context.getString(R.string.expend_lending))
-            BillType.ExpendRepayment -> binding.category.setText(context.getString(R.string.expend_repayment_info))
-            BillType.IncomeLending -> binding.category.setText(context.getString(R.string.income_lending))
-            BillType.IncomeRepayment -> binding.category.setText(context.getString(R.string.income_repayment_info))
-            BillType.Transfer -> binding.category.setText(context.getText(R.string.float_transfer))
+            BillType.ExpendLending -> binding.category.text = context.getString(R.string.expend_lending)
+            BillType.ExpendRepayment -> binding.category.text = context.getString(R.string.expend_repayment_info)
+            BillType.IncomeLending -> binding.category.text = context.getString(R.string.income_lending)
+            BillType.IncomeRepayment -> binding.category.text = context.getString(R.string.income_repayment_info)
+            BillType.Transfer -> binding.category.setText(R.string.float_transfer)
             BillType.IncomeRefund ->
-                binding.category.setText(context.getString(R.string.income_refund_info, data.cateName))
+                binding.category.text = context.getString(R.string.income_refund_info, data.cateName)
         }
 
         val showAssets = PrefManager.featureAssetManage
         val showDestination = showAssets && data.type.showsDestination()
-        binding.accountLine.isVisible = showAssets
+        binding.accountLine.isVisible = showAssets || data.remark.isNotEmpty()
         binding.payTools1.isVisible = showAssets
-        binding.payTools2.isVisible = showDestination
-        binding.iconHeader.isVisible = showDestination
+        binding.destination.isVisible = showDestination
         if (showAssets) loadAssetIcon(binding.payTools1, data.accountNameFrom)
         if (showDestination) loadAssetIcon(binding.payTools2, data.accountNameTo)
 
-
         // 本位币不显示货币单位，仅非本位币时追加币种代码
         val currencyUnit = data.currencyCode().takeIf { it != PrefManager.baseCurrency }
-        BillTool.setTextViewPrice(data.money, data.type, binding.money, currencyUnit)
+        BillTool.setTextViewPrice(data.money, data.type, binding.money, numbers, currencyUnit)
 
         // 多币种换算显示
         val conversionText = BillTool.getConversionText(data)
@@ -212,7 +198,6 @@ class BillItemAdapter(
         }
 
         binding.date.text = DateUtils.stampToDate(data.time, "HH:mm:ss")
-
 
         binding.bookName.text = data.bookName
         val defaultBookName = context.getString(R.string.setting_default_book)
@@ -236,23 +221,22 @@ class BillItemAdapter(
         val shouldShowFlagNotBudget =
             PrefManager.billFlagNotBudget && data.hasFlag(BillInfoModel.FLAG_NOT_BUDGET)
 
-
         val statusIcon: Int
         val statusCaption: Int
         val statusColor: Int
         when (data.state) {
             BillState.Synced -> {
-                statusIcon = R.drawable.ic_sync
+                statusIcon = R.drawable.aa_synced
                 statusCaption = R.string.item_synced
                 statusColor = R.color.aa_good
             }
             BillState.Wait2Edit -> {
-                statusIcon = R.drawable.icon_edit
+                statusIcon = R.drawable.aa_edit
                 statusCaption = R.string.item_wait_edit
                 statusColor = R.color.aa_accent
             }
             BillState.Edited -> {
-                statusIcon = R.drawable.ic_no_sync
+                statusIcon = R.drawable.aa_time
                 statusCaption = R.string.item_wait_sync
                 statusColor = R.color.aa_warm
             }
@@ -268,11 +252,7 @@ class BillItemAdapter(
         binding.flagNotBudget.visibility = if (shouldShowFlagNotBudget) View.VISIBLE else View.GONE
         binding.autoRecord.visibility = if (data.auto) View.VISIBLE else View.GONE
         binding.sync.visibility = View.VISIBLE
-        if (PrefManager.autoGroup) {
-            binding.moreBills.visibility = View.VISIBLE
-        } else {
-            binding.moreBills.visibility = View.GONE
-        }
+        binding.moreBills.isVisible = PrefManager.autoGroup
 
     }
 
@@ -290,10 +270,9 @@ class BillItemAdapter(
         val tagNames = data.getTagList()
         // 统一使用标签工具渲染，保持与基础信息组件一致的风格
         binding.flexContainer.isVisible = tagNames.isNotEmpty()
-        if (tagNames.isEmpty() && binding.flexContainer.childCount == 0) return
+        if (tagNames.isEmpty() && binding.flexContainer.isEmpty()) return
         TagUtils.renderTagLabels(binding.flexContainer, tagNames, textSizeSp = 11f)
     }
-
 
     override fun areItemsSame(oldItem: BillRow, newItem: BillRow) = oldItem.bill.id == newItem.bill.id
 

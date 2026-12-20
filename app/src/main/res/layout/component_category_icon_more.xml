@@ -11,14 +11,16 @@
         android:importantForAccessibility="no"
         android:padding="9dp"
         android:scaleType="fitCenter"
-        android:src="@drawable/default_cate" />
+        android:src="@drawable/aa_category" />
 
-    <ImageView
+    <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/iv_more"
         android:layout_width="15dp"
         android:layout_height="15dp"
         android:layout_gravity="end|bottom"
         android:background="@drawable/rounded_border_2"
+        android:backgroundTint="@color/aa_accent"
+        app:tint="@color/aa_accent_ink"
         android:importantForAccessibility="no"
         android:padding="1dp"
         android:src="@drawable/aa_down"

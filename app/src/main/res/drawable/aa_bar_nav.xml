@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/aa_edge">
+    <item android:width="42dp" android:height="42dp" android:gravity="center" android:drawable="@drawable/aa_bar_glass" />
+</ripple>

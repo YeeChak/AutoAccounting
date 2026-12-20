@@ -16,12 +16,14 @@
 
 package net.ankio.auto.ui.adapter
 
-import androidx.constraintlayout.widget.ConstraintLayout
-import net.ankio.auto.R
+import android.content.res.ColorStateList
+import androidx.core.view.isVisible
+import com.google.android.material.button.MaterialButton
+import net.ankio.auto.ui.utils.billMenuSymbol
 import net.ankio.auto.databinding.AdapterBookBinding
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
-import net.ankio.auto.ui.utils.load
+import net.ankio.auto.ui.utils.loadBookCover
 import net.ankio.auto.utils.PrefManager
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BookNameModel
@@ -95,8 +97,8 @@ class BookSelectorAdapter(
             }
         }
 
-        // 调整文本垂直位置
-        adjustTextPosition(binding)
+        binding.book.clipToOutline = true
+        binding.openBook.isVisible = mode == Mode.NORMAL
     }
 
     /**
@@ -106,6 +108,16 @@ class BookSelectorAdapter(
         binding: AdapterBookBinding,
         holder: BaseViewHolder<AdapterBookBinding, BookNameModel>
     ) {
+        fun style(button: MaterialButton, type: BillType) {
+            val symbol = billMenuSymbol(type)
+            button.setIconResource(symbol.icon)
+            val color = button.context.getColor(symbol.tone.ink)
+            button.iconTint = ColorStateList.valueOf(color)
+            button.setTextColor(color)
+            button.backgroundTintList = ColorStateList.valueOf(button.context.getColor(symbol.tone.surface))
+        }
+        style(binding.income, BillType.Income)
+        style(binding.expend, BillType.Expend)
         binding.income.setOnClickListener {
             holder.item?.let { item -> onClick?.invoke(item, BillType.Income.name) }
         }
@@ -145,18 +157,6 @@ class BookSelectorAdapter(
     }
 
     /**
-     * 调整文本垂直位置
-     */
-    private fun adjustTextPosition(binding: AdapterBookBinding) {
-        val itemValue = binding.itemValue
-        val layoutParams = itemValue.layoutParams as ConstraintLayout.LayoutParams
-
-        // 如果显示按钮，文本位置向上偏移，否则居中
-        layoutParams.verticalBias = if (mode != Mode.NORMAL) 0.33f else 0.5f
-        itemValue.layoutParams = layoutParams
-    }
-
-    /**
      * 绑定数据到视图
      * 设置账本图标和名称
      *
@@ -172,18 +172,11 @@ class BookSelectorAdapter(
         val binding = holder.binding
 
         // 设置账本图标和名称
-        binding.book.load(data.icon, R.drawable.default_book)
+        binding.book.loadBookCover(data.icon)
         binding.itemValue.text = data.name
+        binding.defaultLabel.isVisible = data.name == PrefManager.defaultBook
 
-        // 编辑模式下控制设置默认按钮的可见性
-        if (mode == Mode.EDIT) {
-            val isDefaultBook = data.name == PrefManager.defaultBook
-            binding.defaultButton.visibility = if (isDefaultBook) {
-                android.view.View.GONE
-            } else {
-                android.view.View.VISIBLE
-            }
-        }
+        binding.defaultButton.isVisible = mode == Mode.EDIT && !binding.defaultLabel.isVisible
     }
 
     /**

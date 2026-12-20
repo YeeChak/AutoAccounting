@@ -1,204 +1,184 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="@dimen/padding">
+    android:orientation="vertical">
 
-    <com.google.android.material.textview.MaterialTextView
+    <TextView
         android:id="@+id/dialog_title"
+        style="@style/AaDetailTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="@dimen/padding"
-        android:textAppearance="?attr/textAppearanceHeadlineSmall"
-        android:visibility="gone"
-        tools:text="选择时间"
-        tools:visibility="visible" />
-
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/ll_date_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/one_padding"
-        android:layout_marginEnd="@dimen/one_padding"
-        android:text="@string/date"
-        android:textColor="?colorPrimary" />
-
-    <!-- 日期选择：增加上下内边距，避免“日”被裁剪 -->
-    <LinearLayout
-        android:id="@+id/ll_date"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:gravity="center"
-        android:paddingVertical="@dimen/mini_padding"
-        android:orientation="horizontal">
-
-        <NumberPicker
-            android:id="@+id/np_year"
-            android:layout_width="72dp"
-            android:layout_height="wrap_content" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:text="@string/picker_year" />
-
-        <NumberPicker
-            android:id="@+id/np_month"
-            android:layout_width="56dp"
-            android:layout_height="wrap_content" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:text="@string/picker_month" />
-
-        <NumberPicker
-            android:id="@+id/np_day"
-            android:layout_width="56dp"
-            android:layout_height="wrap_content" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/tvDay"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:includeFontPadding="true"
-            android:paddingTop="@dimen/mini_padding"
-            android:paddingBottom="@dimen/mini_padding"
-            android:text="@string/picker_day" />
-    </LinearLayout>
-
-    <!-- 结束日期标题 -->
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/ll_date_end_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/one_padding"
-        android:layout_marginTop="@dimen/one_padding"
-        android:layout_marginEnd="@dimen/one_padding"
-        android:text="@string/select_end_date"
-        android:textColor="?colorPrimary"
+        android:accessibilityHeading="true"
+        android:paddingHorizontal="4dp"
+        android:textSize="20sp"
         android:visibility="gone" />
 
-    <!-- 结束日期选择：增加上下内边距，避免“日”被裁剪 -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:overScrollMode="ifContentScrolls"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/ll_date_title"
+                style="@style/AaWheelTitle"
+                android:text="@string/date" />
+
+            <LinearLayout
+                android:id="@+id/ll_date"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/AaWheelLabel"
+                        android:labelFor="@id/np_year"
+                        android:text="@string/picker_year" />
+
+                    <TextView
+                        style="@style/AaWheelLabel"
+                        android:labelFor="@id/np_month"
+                        android:text="@string/picker_month" />
+
+                    <TextView
+                        android:id="@+id/tvDay"
+                        style="@style/AaWheelLabel"
+                        android:labelFor="@id/np_day"
+                        android:text="@string/picker_day" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/AaWheelRail">
+
+                    <NumberPicker
+                        android:id="@+id/np_year"
+                        style="@style/AaWheel" />
+
+                    <NumberPicker
+                        android:id="@+id/np_month"
+                        style="@style/AaWheel" />
+
+                    <NumberPicker
+                        android:id="@+id/np_day"
+                        style="@style/AaWheel" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/ll_date_end_title"
+                style="@style/AaWheelTitle"
+                android:text="@string/select_end_date"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/ll_date_end"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        style="@style/AaWheelLabel"
+                        android:labelFor="@id/np_year_end"
+                        android:text="@string/picker_year" />
+
+                    <TextView
+                        style="@style/AaWheelLabel"
+                        android:labelFor="@id/np_month_end"
+                        android:text="@string/picker_month" />
+
+                    <TextView
+                        android:id="@+id/tvDayEnd"
+                        style="@style/AaWheelLabel"
+                        android:labelFor="@id/np_day_end"
+                        android:text="@string/picker_day" />
+                </LinearLayout>
+
+                <LinearLayout style="@style/AaWheelRail">
+
+                    <NumberPicker
+                        android:id="@+id/np_year_end"
+                        style="@style/AaWheel" />
+
+                    <NumberPicker
+                        android:id="@+id/np_month_end"
+                        style="@style/AaWheel" />
+
+                    <NumberPicker
+                        android:id="@+id/np_day_end"
+                        style="@style/AaWheel" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tv_time"
+                style="@style/AaWheelTitle"
+                android:text="@string/date_time" />
+
+            <LinearLayout
+                android:id="@+id/l_time_select"
+                style="@style/AaWheelRail"
+                android:paddingHorizontal="24dp">
+
+                <NumberPicker
+                    android:id="@+id/np_hour"
+                    style="@style/AaWheel"
+                    android:contentDescription="@string/picker_hours_label" />
+
+                <TextView
+                    style="@style/AaHeading"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:importantForAccessibility="no"
+                    android:text="@string/picker_hour" />
+
+                <NumberPicker
+                    android:id="@+id/np_minute"
+                    style="@style/AaWheel"
+                    android:contentDescription="@string/picker_minutes_label" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
     <LinearLayout
-        android:id="@+id/ll_date_end"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:gravity="center"
-        android:paddingVertical="@dimen/mini_padding"
+        android:layout_marginTop="12dp"
+        android:baselineAligned="false"
+        android:divider="@drawable/aa_action_gap"
         android:orientation="horizontal"
-        android:visibility="gone">
+        android:showDividers="middle">
 
-        <NumberPicker
-            android:id="@+id/np_year_end"
-            android:layout_width="72dp"
-            android:layout_height="wrap_content" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:text="@string/picker_year" />
-
-        <NumberPicker
-            android:id="@+id/np_month_end"
-            android:layout_width="56dp"
-            android:layout_height="wrap_content" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:text="@string/picker_month" />
-
-        <NumberPicker
-            android:id="@+id/np_day_end"
-            android:layout_width="56dp"
-            android:layout_height="wrap_content" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/tvDayEnd"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:includeFontPadding="true"
-            android:paddingTop="@dimen/mini_padding"
-            android:paddingBottom="@dimen/mini_padding"
-            android:text="@string/picker_day" />
-    </LinearLayout>
-
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/tv_time"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/one_padding"
-        android:layout_marginEnd="@dimen/one_padding"
-        android:text="@string/date_time"
-        android:textColor="?colorPrimary" />
-    <!-- 时间选择 -->
-    <LinearLayout
-        android:id="@+id/l_time_select"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="horizontal">
-
-        <NumberPicker
-            android:id="@+id/np_hour"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-
-        <com.google.android.material.textview.MaterialTextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_marginEnd="@dimen/one_padding"
-            android:text="@string/picker_hour" />
-
-        <NumberPicker
-            android:id="@+id/np_minute"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="@dimen/btn_height_small"
-        android:layout_marginTop="@dimen/float_padding"
-        android:gravity="center"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
+        <net.ankio.auto.ui.components.GlassButton
             android:id="@+id/negativeButton"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/AaSheetCancel"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/one_padding"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/btn_cancel" />
 
-        <com.google.android.material.button.MaterialButton
+        <net.ankio.auto.ui.components.GlassButton
             android:id="@+id/positiveButton"
-            style="@style/Widget.Material3.Button"
+            style="@style/AaPrimary"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="@dimen/one_padding"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_weight="1.3"
             android:text="@string/ok" />
     </LinearLayout>
-
 </LinearLayout>

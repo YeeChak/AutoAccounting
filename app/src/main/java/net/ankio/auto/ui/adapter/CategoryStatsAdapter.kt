@@ -25,7 +25,9 @@ import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.utils.PaletteManager
 import net.ankio.auto.ui.theme.DynamicColors
-import net.ankio.auto.ui.utils.load
+import net.ankio.auto.ui.utils.CategoryArt
+import net.ankio.auto.ui.utils.CategoryIcon
+import net.ankio.auto.ui.utils.showCategory
 import java.util.Locale
 
 /**
@@ -78,7 +80,7 @@ class CategoryStatsAdapter : BaseAdapter<AdapterCategoryStatsBinding, CategorySt
      * 展开分类：插入子项到列表中
      */
     private fun expandCategory(position: Int, newParent: CategoryStatsItem) {
-        val childItems = createChildItems(newParent.children)
+        val childItems = createChildItems(newParent)
         val currentItems = getItems().toMutableList()
 
         // 替换父项为新对象（已切换展开状态）
@@ -107,10 +109,11 @@ class CategoryStatsAdapter : BaseAdapter<AdapterCategoryStatsBinding, CategorySt
     /**
      * 创建子项列表
      */
-    private fun createChildItems(children: List<CategoryItemDto>): List<CategoryStatsItem> {
-        return children.map { child ->
+    private fun createChildItems(parent: CategoryStatsItem): List<CategoryStatsItem> {
+        return parent.children.map { child ->
             CategoryStatsItem(
                 name = child.name,
+                parentName = parent.name,
                 percent = child.percent,
                 count = child.count,
                 icon = child.icon,
@@ -195,7 +198,10 @@ class CategoryStatsAdapter : BaseAdapter<AdapterCategoryStatsBinding, CategorySt
         data: CategoryStatsItem
     ) {
         // 设置分类图标（先加载图标，再着色）
-        binding.categoryIconMore.getIconView().load(data.icon, R.drawable.default_cate)
+        binding.categoryIconMore.getIconView().showCategory(
+            CategoryArt(CategoryIcon.forName(data.name, data.parentName), data.icon?.takeIf { it.isNotBlank() }),
+            tint = false
+        )
 
         val duo = PaletteManager.getColorsByLabel(holder.context, data.name)
         val emphasisColor = duo.emphasis
@@ -245,12 +251,7 @@ class CategoryStatsAdapter : BaseAdapter<AdapterCategoryStatsBinding, CategorySt
      * 设置展开状态图标
      */
     private fun setupExpansionState(binding: AdapterCategoryStatsBinding, data: CategoryStatsItem) {
-        // 设置展开图标：由组件的 more 展示
-        if (data.hasChildren && !data.isChild) {
-            binding.categoryIconMore.showMore()
-        } else {
-            binding.categoryIconMore.hideMore()
-        }
+        binding.categoryIconMore.showSelection(false, data.hasChildren && !data.isChild)
     }
 
     override fun areItemsSame(oldItem: CategoryStatsItem, newItem: CategoryStatsItem): Boolean {
@@ -273,5 +274,6 @@ data class CategoryStatsItem(
     val isChild: Boolean = false,
     val hasChildren: Boolean = false,
     val children: List<CategoryItemDto> = emptyList(),
+    val parentName: String? = null,
     var isExpanded: Boolean = false
 )

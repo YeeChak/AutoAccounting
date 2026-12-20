@@ -108,89 +108,11 @@
             app:layout_constraintTop_toTopOf="@id/transfer_from" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <LinearLayout
-        android:id="@+id/debt_account_to_person_container"
+    <ViewStub
+        android:id="@+id/debt_fields"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:baselineAligned="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <net.ankio.auto.ui.components.IconView
-            android:id="@+id/debt_account"
-            style="@style/AaReceiptRow"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            app:iconSrc="@drawable/aa_wallet" />
-
-        <ImageButton
-            android:id="@+id/debt_swap"
-            style="@style/AaSwapAccounts"
-            android:contentDescription="@string/switch_transfer_direction" />
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/debt_person_input_layout"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/float_income_debt"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp">
-
-            <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                android:id="@+id/debt_person_input"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text"
-                android:textSize="14sp" />
-        </com.google.android.material.textfield.TextInputLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/debt_person_to_account_container"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:baselineAligned="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:id="@+id/debt_person_input_layout2"
-            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/float_income_debt"
-            app:boxCornerRadiusBottomEnd="12dp"
-            app:boxCornerRadiusBottomStart="12dp"
-            app:boxCornerRadiusTopEnd="12dp"
-            app:boxCornerRadiusTopStart="12dp">
-
-            <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                android:id="@+id/debt_person_input2"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="text"
-                android:textSize="14sp" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <ImageButton
-            android:id="@+id/debt_swap2"
-            style="@style/AaSwapAccounts"
-            android:contentDescription="@string/switch_transfer_direction" />
-
-        <net.ankio.auto.ui.components.IconView
-            android:id="@+id/debt_account2"
-            style="@style/AaReceiptRow"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            app:iconSrc="@drawable/aa_wallet" />
-    </LinearLayout>
+        android:layout="@layout/component_payment_debt" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/choose_bill_button"

@@ -27,7 +27,7 @@
         app:liftOnScroll="true"
         app:liftOnScrollTargetViewId="@id/content_view">
 
-        <com.google.android.material.appbar.MaterialToolbar
+        <net.ankio.auto.ui.components.GlassToolbar
             android:id="@+id/toolbar"
             style="@style/AaToolbar"
             android:layout_width="match_parent"
@@ -73,7 +73,11 @@
                 app:layout_constraintTop_toTopOf="parent">
 
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:popupBackground="@drawable/popup_background"
+                    android:dropDownSelector="@android:color/transparent"
+                    android:dropDownVerticalOffset="4dp"
                     android:id="@+id/typeDropdown"
+                    app:simpleItemLayout="@layout/aa_dropdown_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:inputType="none"
@@ -96,7 +100,11 @@
                 app:layout_constraintTop_toTopOf="parent">
 
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                    android:popupBackground="@drawable/popup_background"
+                    android:dropDownSelector="@android:color/transparent"
+                    android:dropDownVerticalOffset="4dp"
                     android:id="@+id/creatorDropdown"
+                    app:simpleItemLayout="@layout/aa_dropdown_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:inputType="none"

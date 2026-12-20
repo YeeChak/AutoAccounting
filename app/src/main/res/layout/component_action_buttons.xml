@@ -26,12 +26,11 @@
         android:layout_marginTop="6dp"
         android:background="@color/aa_line" />
 
-    <LinearLayout
+    <com.google.android.flexbox.FlexboxLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:baselineAligned="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        app:alignItems="center"
+        app:flexWrap="wrap">
 
         <androidx.appcompat.widget.AppCompatCheckBox
             android:id="@+id/checkbox_remember_category"
@@ -42,7 +41,7 @@
             android:id="@+id/checkbox_remember_asset"
             style="@style/AaFlag"
             android:text="@string/bill_remember_account" />
-    </LinearLayout>
+    </com.google.android.flexbox.FlexboxLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -51,7 +50,7 @@
         android:baselineAligned="false"
         android:orientation="horizontal">
 
-        <com.google.android.material.button.MaterialButton
+        <net.ankio.auto.ui.components.GlassButton
             android:id="@+id/cancel_button"
             style="@style/AaSecondary"
             android:layout_width="0dp"
@@ -61,7 +60,7 @@
             android:text="@string/btn_cancel"
             android:textColor="@color/aa_secondary" />
 
-        <com.google.android.material.button.MaterialButton
+        <net.ankio.auto.ui.components.GlassButton
             android:id="@+id/confirm_button"
             style="@style/AaPrimary"
             android:layout_width="0dp"

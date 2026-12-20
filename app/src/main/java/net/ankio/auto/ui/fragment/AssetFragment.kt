@@ -26,6 +26,8 @@ import net.ankio.auto.ui.adapter.AssetSelectorAdapter
 import net.ankio.auto.ui.api.BaseFragment
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
+import net.ankio.auto.ui.utils.MenuSymbol
+import net.ankio.auto.ui.theme.TileTone
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.ui.utils.ToastUtils
 import org.ezbook.server.constant.AssetsType
@@ -185,7 +187,13 @@ class AssetFragment : BaseFragment<FragmentAssetBinding>() {
         ListPopupUtilsGeneric.create<String>(requireContext())
             .setAnchor(anchorView)
             .setList(actionMap)
-            .setSelectedValue("")
+            .setSymbol {
+                when (it) {
+                    "pin" -> MenuSymbol(R.drawable.aa_pin, TileTone.Violet)
+                    "edit" -> MenuSymbol(R.drawable.aa_edit)
+                    else -> MenuSymbol(R.drawable.aa_trash, TileTone.Rose, destructive = true)
+                }
+            }
             .setOnItemClick { _, _, value ->
                 when (value) {
                     "pin" -> adapter.togglePin(asset, binding.statusPage.contentView!!)

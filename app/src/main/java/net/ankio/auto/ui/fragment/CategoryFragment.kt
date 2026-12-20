@@ -35,9 +35,12 @@ import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.api.bindAs
 import net.ankio.auto.ui.dialog.BookSelectorDialog
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
+import net.ankio.auto.ui.dialog.CategoryIconDialog
 import net.ankio.auto.ui.fragment.components.CategoryComponent
 import net.ankio.auto.ui.utils.CategoryUtils
 import net.ankio.auto.ui.utils.DisplayUtils.dp2px
+import net.ankio.auto.ui.utils.MenuSymbol
+import net.ankio.auto.ui.theme.TileTone
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.ui.utils.ToastUtils
 import org.ezbook.server.constant.BillType
@@ -351,8 +354,7 @@ class CategoryFragment : BaseFragment<FragmentCategoryBinding>(),
             }
 
             // 设置长按回调
-            categoryComponent?.setOnCategoryLongClickListener { category, position, view ->
-                // 长按弹出编辑或删除选择对话框
+            categoryComponent?.setOnCategoryLongClickListener { category, _, view ->
                 showCategoryActionDialog(category, view)
             }
         }
@@ -390,36 +392,33 @@ class CategoryFragment : BaseFragment<FragmentCategoryBinding>(),
             findNavController().navigate(R.id.categoryEditFragment, bundle)
         }
 
-        /**
-         * 显示分类操作选择对话框（编辑或删除）
-         */
         private fun showCategoryActionDialog(category: CategoryModel, anchorView: View) {
-            val actionMap = hashMapOf<String, String>(
+            val parent = categoryComponent?.getDataItems()
+                ?.firstOrNull { it.remoteId == category.remoteParentId }?.name
+            val actions = linkedMapOf(
+                getString(R.string.aa_change_category_icon) to "icon",
                 getString(R.string.edit) to "edit",
                 getString(R.string.delete) to "delete"
             )
-
             ListPopupUtilsGeneric.create<String>(requireContext())
                 .setAnchor(anchorView)
-                .setList(actionMap)
-                .setSelectedValue("")
-                .setOnItemClick { position, key, value ->
-                    when (value) {
-                        "edit" -> {
-                        // 编辑分类 - 跳转到编辑页面
-                        navigateToCategoryEdit(
-                            categoryId = category.id,
-                            parentId = category.remoteParentId,
-                            parentCategoryName = "" // 父分类名称将在编辑页面中根据parentId动态获取
-                        )
-                    }
-
-                    "delete" -> {
-                        // 删除分类 - 显示删除确认对话框
-                        showDeleteCategoryDialog(category)
+                .setList(actions)
+                .setSymbol {
+                    when (it) {
+                        "icon" -> MenuSymbol(R.drawable.aa_category, TileTone.Violet)
+                        "delete" -> MenuSymbol(R.drawable.aa_trash, TileTone.Rose, destructive = true)
+                        else -> MenuSymbol(R.drawable.aa_edit)
                     }
                 }
-            }.toggle()
+                .setOnItemClick { _, _, value ->
+                    when (value) {
+                        "icon" -> BaseSheetDialog.create<CategoryIconDialog>(requireContext())
+                            .setCategory(category, parent) { categoryComponent?.refreshIcon(category) }
+                            .show()
+                        "edit" -> navigateToCategoryEdit(category.id, category.remoteParentId, parent.orEmpty())
+                        "delete" -> showDeleteCategoryDialog(category)
+                    }
+                }.toggle()
         }
 
         /**
