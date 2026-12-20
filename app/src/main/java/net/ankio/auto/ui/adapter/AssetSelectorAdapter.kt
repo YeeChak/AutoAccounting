@@ -202,7 +202,7 @@ class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>()
                 append("  ")
             }
             append(typeNameMapper?.invoke(data.type) ?: data.type.name)
-            if (showCurrency) append(" · ").append(data.currency.name)
+            if (showCurrency) append("  ").append(data.currency.name)
         }
     }
 
