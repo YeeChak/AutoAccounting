@@ -379,13 +379,23 @@ class SelectToSpeakService : AccessibilityService() {
         Logger.w("Accessibility service interrupted")
     }
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        disconnect()
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        disconnect()
         super.onDestroy()
         Logger.d("Accessibility service destroyed")
+    }
+
+    private fun disconnect() {
         contentChangeDebounce.cancel()
         if (instance === this) {
             connected.value = null
             page = null
+            lastContentFingerprint = null
         }
     }
 }

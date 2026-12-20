@@ -917,6 +917,7 @@
     <string name="setting_ocr_accessibility_keep_alive_summary">关闭后，每次 OCR 识别结束将自动停止无障碍服务</string>
     <string name="accessibility_service_label">自动记账OCR</string>
     <string name="accessibility_service_description">用于OCR屏幕识别：检测前台应用和截取屏幕</string>
+    <string name="ocr_accessibility_disconnected">无障碍已开启但未连接，请关闭再开启“自动记账OCR”</string>
     <string name="ocr_error_accessibility_not_ready">无障碍服务未运行，请在系统设置中开启</string>
     <string name="ocr_remember_page_title">记住此页面？</string>
     <string name="ocr_remember_page_message">是否记住此页面（%s）以便下次自动识别？</string>

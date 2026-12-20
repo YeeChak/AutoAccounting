@@ -32,6 +32,7 @@ import net.ankio.auto.service.ocr.useVisionFirst
 import net.ankio.auto.service.api.ICoreService
 import net.ankio.auto.service.api.IService
 import net.ankio.auto.service.ocr.OcrTools
+import net.ankio.auto.service.ocr.TileRecoveryTicket
 import net.ankio.auto.service.ocr.OcrViews
 import net.ankio.auto.service.ocr.PageSignature
 import net.ankio.auto.service.ocr.PageSignatureManager
@@ -117,7 +118,10 @@ class OcrService : ICoreService() {
                     fromTile = intent.getBooleanExtra(EXTRA_FROM_TILE, false),
                     clickedAt = intent.getLongExtra(EXTRA_TILE_TIME, 0L),
                 )
-                triggerOcr(trigger)
+                val repair = trigger.manual && trigger.fromTile && recoveryTicket.consume(
+                    intent.getStringExtra(EXTRA_TILE_RECOVERY), SystemClock.uptimeMillis()
+                )
+                triggerOcr(trigger, repair)
             }
         }
 
@@ -179,7 +183,7 @@ class OcrService : ICoreService() {
      * 支持多种触发方式：双击背部、Intent、磁贴等
      * 所有异常和状态通过顶部横幅展示。
      */
-    private suspend fun triggerOcr(trigger: OcrTrigger) {
+    private suspend fun triggerOcr(trigger: OcrTrigger, repair: Boolean) {
         val manual = trigger.manual
         val rememberedPackage = trigger.rememberedPackage
         if (destroyed || ocrDoing) {
@@ -202,11 +206,14 @@ class OcrService : ICoreService() {
         ocrDoing = true
         var startedCapture = false
         try {
-            if (!OcrTools.requestPermission()) {
+            if (!OcrTools.requestPermission(coreService, repair)) {
                 Logger.d("[TapBack→OCR] skip: accessibility not ready manual=$manual")
                 if (manual) ocrView.showError(
                     coreService,
-                    coreService.getString(R.string.ocr_error_accessibility_not_ready)
+                    coreService.getString(
+                        if (OcrTools.hasPermission()) R.string.ocr_accessibility_disconnected
+                        else R.string.ocr_error_accessibility_not_ready
+                    )
                 )
                 return
             }
@@ -476,6 +483,8 @@ class OcrService : ICoreService() {
         const val EXTRA_REMEMBERED_PAGE = "rememberedPagePackage"
         internal const val EXTRA_FROM_TILE = "ocrFromQuickSettingsTile"
         internal const val EXTRA_TILE_TIME = "ocrTileUptime"
+        internal const val EXTRA_TILE_RECOVERY = "ocrTileRecovery"
+        internal val recoveryTicket = TileRecoveryTicket()
 
         /** 服务启动状态 */
         var serverStarted = false

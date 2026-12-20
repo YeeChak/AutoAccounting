@@ -115,7 +115,7 @@ class IntroPagePermissionFragment : BaseIntroPageFragment<FragmentIntroPagePermi
                         },
                         onClick = {
                             lifecycleScope.launch {
-                                if (OcrTools.requestPermission()) {
+                                if (OcrTools.requestPermission(ctx, verifiedTile = false)) {
                                     refreshCardStates()
                                 }
                             }

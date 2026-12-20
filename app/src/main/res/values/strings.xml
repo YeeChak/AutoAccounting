@@ -845,6 +845,7 @@
     <string name="setting_ocr_accessibility_keep_alive_summary">When off, accessibility service stops after each OCR recognition</string>
     <string name="accessibility_service_label">Auto Accounting OCR</string>
     <string name="accessibility_service_description">Used for OCR screen recognition: detecting foreground app and taking screenshots</string>
+    <string name="ocr_accessibility_disconnected">OCR is enabled but disconnected. Toggle AutoAccounting OCR off and on in Accessibility.</string>
     <string name="ocr_error_accessibility_not_ready">Accessibility service not running, please enable it in system settings</string>
     <string name="ocr_remember_page_title">Remember this page?</string>
     <string name="ocr_remember_page_message">Remember this page (%s) for automatic recognition next time?</string>

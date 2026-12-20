@@ -63,6 +63,14 @@ flowchart TD
 
 视觉请求共用连接池，连接上限 5 秒，总时限 30 秒。文本请求连接上限 15 秒，读写超时各 5 分钟。本地 OCR 模型使用后空闲 2 分钟释放，下次使用时再加载。磁贴在截图前后读取实时窗口，切屏或锁屏会放弃该帧。
 
+### 无障碍断连与可选授权
+
+分别验证移除最近任务、进程被停止和手动关闭开关。第二种情形可用 `adb shell cmd activity stop-app net.ankio.auto` 模拟。比较 `dumpsys accessibility` 中本应用的 Enabled、Bound、Crashed 状态。不要把覆盖安装后自动恢复绑定当成磁贴重连成功，也不要在普通版本中用真实付款页测试入账。
+
+`WRITE_SECURE_SETTINGS` 可写系统安全设置，范围很广。普通识别无需授权。仅在设备所有者明确同意且确定应用签名可信时，才可通过 ADB 执行 `adb shell pm grant net.ankio.auto android.permission.WRITE_SECURE_SETTINGS`。撤销用 `adb shell pm revoke net.ankio.auto android.permission.WRITE_SECURE_SETTINGS`。
+
+此权限的唯一写入路径是 [OcrTools](../app/src/main/java/net/ankio/auto/service/ocr/OcrTools.kt) 调用 [AccessibilityRecovery](../app/src/main/java/net/ankio/auto/service/ocr/AccessibilityRecovery.kt)。系统磁贴在未连接时签发有效期 10 秒的一次性凭据。服务已开启且 800 ms 内仍未连接时，在亮屏、未锁定的前提下，只移除并恢复本应用的服务项。两次写入间重新读取服务列表以保留其他组件的更改。外部 Activity 参数、自动触发和引导页都不能单独触发这条路径。未授权时保留系统绑定等待及原有 Root / Shizuku 路径。
+
 **数据留存**。正常截图预处理不经过临时 PNG，但视觉输入仍可随 `AppDataModel.image` 保存在本地原始数据中，调试模式还可能生成带框图片。排障和导出时将图片、OCR 文本、日志及备份按敏感数据处理。关闭外部账本同步也不会关闭已启用的 AI 服务。
 
 ## 同进程调用与兼容路径

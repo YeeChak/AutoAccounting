@@ -19,6 +19,7 @@ import android.app.Application
 import android.content.ClipData
 import android.provider.Settings
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -59,7 +60,8 @@ object SystemUtils {
             application.contentResolver,
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
-        return prefString.contains("${application.packageName}/${serviceClass.name}")
+        val expected = ComponentName(application, serviceClass)
+        return prefString.split(':').any { ComponentName.unflattenFromString(it) == expected }
     }
     
 

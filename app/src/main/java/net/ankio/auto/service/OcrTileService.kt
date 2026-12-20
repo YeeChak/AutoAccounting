@@ -22,6 +22,7 @@ import android.os.SystemClock
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import net.ankio.auto.R
+import net.ankio.auto.service.ocr.OcrTools
 import net.ankio.auto.storage.Logger
 import org.ezbook.server.intent.OCRIntent
 
@@ -42,7 +43,11 @@ class OcrTileService : TileService() {
         val intent = OCRIntent().toIntent().apply {
             putExtra("manual", true)
             putExtra(OcrService.EXTRA_FROM_TILE, true)
-            putExtra(OcrService.EXTRA_TILE_TIME, SystemClock.uptimeMillis())
+            val now = SystemClock.uptimeMillis()
+            putExtra(OcrService.EXTRA_TILE_TIME, now)
+            if (!OcrTools.isServiceConnected()) {
+                putExtra(OcrService.EXTRA_TILE_RECOVERY, OcrService.recoveryTicket.issue(now))
+            }
         }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

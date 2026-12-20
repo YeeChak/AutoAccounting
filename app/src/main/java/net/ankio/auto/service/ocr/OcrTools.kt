@@ -1,9 +1,14 @@
 package net.ankio.auto.service.ocr
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Display
@@ -18,6 +23,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import net.ankio.auto.BuildConfig
 import net.ankio.auto.storage.Logger
+import net.ankio.auto.utils.PrefManager
 import net.ankio.auto.utils.SystemUtils
 import net.ankio.shell.Shell
 import kotlin.coroutines.resume
@@ -29,6 +35,8 @@ object OcrTools {
 
     private val SERVICE_CLASS = SelectToSpeakService::class.java
     private val COMPONENT_NAME = "${BuildConfig.APPLICATION_ID}/${SERVICE_CLASS.name}"
+
+    private val recovery = AccessibilityRecovery(COMPONENT_NAME)
 
     // ======================== 核心功能 ========================
 
@@ -90,14 +98,33 @@ object OcrTools {
         }
     }
 
-    /** 等待系统自动绑定，必要时通过 Root 或 Shizuku 重新绑定。 */
-    suspend fun requestPermission(): Boolean {
-        if (hasPermission()) {
-            if (isServiceConnected() || waitForServiceConnected() != null) return true
-        }
+    /** Give Android a chance to bind normally before attempting a one-off repair. */
+    suspend fun requestPermission(context: Context, verifiedTile: Boolean): Boolean {
+        val enabled = hasPermission()
+        if (enabled && isServiceConnected()) return true
+        val canRepair = enabled && verifiedTile && context.checkSelfPermission(
+            Manifest.permission.WRITE_SECURE_SETTINGS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (enabled && waitForServiceConnected(if (canRepair) 800L else 2_500L) != null) return true
 
         val attemptedRebind = try {
             withContext(Dispatchers.IO) {
+                if (canRepair) {
+                    val resolver = context.contentResolver
+                    val setting = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+                    return@withContext recovery.reconnect(
+                        allowed = {
+                            !isServiceConnected() &&
+                                context.getSystemService(PowerManager::class.java).isInteractive &&
+                                !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+                        },
+                        read = { Settings.Secure.getString(resolver, setting) },
+                        write = { Settings.Secure.putString(resolver, setting, it) },
+                    )
+                }
+                // Never undo a user disabling an always-on service. Existing on-demand
+                // Root/Shizuku installations can still enable it for a single screenshot.
+                if (!hasPermission() && (enabled || PrefManager.ocrAccessibilityKeepAlive)) return@withContext false
                 Shell(BuildConfig.APPLICATION_ID).use { shell ->
                     if (isServiceConnected() || !(shell.rootPermission() || shell.shizukuPermission())) {
                         false
