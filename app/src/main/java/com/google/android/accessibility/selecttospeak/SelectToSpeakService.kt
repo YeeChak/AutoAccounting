@@ -40,6 +40,7 @@ import net.ankio.auto.service.ocr.PageTextFingerprint
 import net.ankio.auto.service.ocr.OcrWindow
 import net.ankio.auto.service.ocr.PageSignature
 import net.ankio.auto.service.ocr.PageSignatureManager
+import net.ankio.auto.service.ocr.tileRootMatches
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.utils.PrefManager
 import net.ankio.auto.utils.Debounce
@@ -110,7 +111,8 @@ class SelectToSpeakService : AccessibilityService() {
             } ?: return null
             val bounds = Rect().also(app::getBoundsInScreen)
             if (app.id < 0 || bounds.isEmpty) return null
-            if (requireFullScreen && (content == null || !bounds.contains(content))) return null
+            val coversContent = content != null && bounds.contains(content)
+            if (requireFullScreen && !coversContent) return null
             if (content != null && !Rect.intersects(content, bounds)) return null
             val visible = content ?: bounds
             val overlay = Rect()
@@ -122,7 +124,7 @@ class SelectToSpeakService : AccessibilityService() {
             val root = rootInActiveWindow ?: return null
             try {
                 val pkg = root.packageName?.toString()?.takeIf(::filterPkg) ?: return null
-                if (root.windowId != app.id || !root.isVisibleToUser) return null
+                if (!tileRootMatches(app.id, root.windowId, root.isVisibleToUser, coversContent)) return null
                 TileTarget(this, app.id, pkg, bounds, windowRevision)
             } finally {
                 root.recycle()

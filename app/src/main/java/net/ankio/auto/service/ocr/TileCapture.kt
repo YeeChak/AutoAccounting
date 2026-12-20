@@ -5,6 +5,15 @@ import kotlinx.coroutines.delay
 private const val SHADE_MS = 500L
 private const val STABLE_MS = 80L
 
+// 调用前已确认应用窗口处于活动、聚焦且无遮挡状态。部分 WebView 会把根节点
+// 标为不可见，即使窗口铺满整个内容区。带边距的窗口仍需根节点可见。
+internal fun tileRootMatches(
+    windowId: Int,
+    rootWindowId: Int,
+    rootVisible: Boolean,
+    coversContent: Boolean,
+): Boolean = windowId >= 0 && windowId == rootWindowId && (rootVisible || coversContent)
+
 internal inline fun <T : Any> frameStillValid(locked: Boolean, expected: T?, current: () -> T?) =
     !locked && (expected == null || expected == current())
 

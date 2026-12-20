@@ -11,6 +11,23 @@ class TileCaptureTest {
     private val app = Window()
     private val start = 10_000L
 
+    @Test fun fullScreenWebViewMayReportAnInvisibleRoot() {
+        assertTrue(tileRootMatches(7, 7, rootVisible = false, coversContent = true))
+        assertTrue(tileRootMatches(7, 7, rootVisible = true, coversContent = true))
+    }
+
+    @Test fun partialWindowOrUnknownInsetsStillRequireVisibleRoot() {
+        assertFalse(tileRootMatches(7, 7, rootVisible = false, coversContent = false))
+        assertTrue(tileRootMatches(7, 7, rootVisible = true, coversContent = false))
+    }
+
+    @Test fun fullScreenCannotOverrideMissingOrStaleWindowIdentity() {
+        for (visible in listOf(false, true)) {
+            assertFalse(tileRootMatches(7, 8, visible, coversContent = true))
+            assertFalse(tileRootMatches(-1, -1, visible, coversContent = true))
+        }
+    }
+
     @Test fun rejectLockRebindAndWindowChangeDuringCapture() {
         assertTrue(frameStillValid(false, app) { app.copy() })
         assertFalse(frameStillValid(true, app) { error("locked") })
