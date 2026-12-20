@@ -4,10 +4,35 @@
     <!-- AI配置 -->
     <PreferenceCategory android:title="@string/ai_provider_group">
         <androidx.preference.Preference
-            android:icon="@drawable/ic_ai"
+            android:icon="@drawable/aa_receipt"
             android:key="aiConfig"
             android:summary="@string/setting_ai_config_summary"
             android:title="@string/setting_ai_config" />
+        <androidx.preference.Preference
+            android:icon="@drawable/aa_chart"
+            android:key="aiAnalysisConfig"
+            android:title="@string/ai_feature_analysis" />
+        <androidx.preference.Preference
+            android:icon="@drawable/aa_sliders"
+            android:key="aiMoreModels"
+            android:summary="@string/ai_more_models_summary"
+            android:title="@string/ai_more_models" />
+        <androidx.preference.Preference
+            android:icon="@drawable/aa_lens"
+            android:key="aiVisionConfig"
+            android:title="@string/ai_feature_vision" />
+        <androidx.preference.Preference
+            android:icon="@drawable/aa_tag"
+            android:key="aiCategoryConfig"
+            android:title="@string/setting_ai_category_recognition" />
+        <androidx.preference.Preference
+            android:icon="@drawable/aa_wallet"
+            android:key="aiAssetConfig"
+            android:title="@string/setting_ai_asset_mapping" />
+        <androidx.preference.Preference
+            android:icon="@drawable/aa_rules"
+            android:key="aiRuleConfig"
+            android:title="@string/ai_feature_rules" />
     </PreferenceCategory>
 
     <!-- AI功能 -->

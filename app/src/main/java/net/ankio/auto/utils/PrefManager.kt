@@ -37,7 +37,10 @@ import net.ankio.auto.storage.Logger
 import net.ankio.auto.xposed.XposedModule
 import org.ezbook.server.constant.DefaultData
 import org.ezbook.server.constant.Setting
+import org.ezbook.server.ai.AiConnection
 import org.ezbook.server.ai.AiEndpoint
+import org.ezbook.server.ai.AiFeature
+import org.ezbook.server.ai.AiProfiles
 import java.io.File
 
 
@@ -163,9 +166,19 @@ object PrefManager {
                         .onFailure { Logger.e("Cannot read setting: ${entry.key}") }
                 }
             }
+            val profiles = AiFeature.profileKeys.associateWith { getString(it, "") }
             runCatchingExceptCancel {
-                if (WorkMode.isOcrOrLSPatch()) Db.syncSettings(autoApp, values)
-                else changedSettings(SettingAPI.list(), values).forEach { SettingAPI.set(it.key, it.value) }
+                if (WorkMode.isOcrOrLSPatch()) {
+                    Db.syncSettings(autoApp, values + profiles)
+                } else {
+                    val changes = changedSettings(SettingAPI.list(), values)
+                    if (changes.any { it.key in AiConnection.keys }) {
+                        SettingAPI.setAi(values.filterKeys { it in AiConnection.keys })
+                    }
+                    changes.filterNot { it.key in AiConnection.keys }.forEach { SettingAPI.set(it.key, it.value) }
+                    // The public settings list deliberately excludes private AI profiles.
+                    SettingAPI.setAi(profiles)
+                }
             }.onFailure { Logger.e("Settings sync failed: ${it.javaClass.simpleName}") }
         }
     }
@@ -576,14 +589,15 @@ object PrefManager {
         get() = getBoolean(Setting.FEATURE_AI_AVAILABLE, DefaultData.FEATURE_AI_AVAILABLE)
         set(value) = putBoolean(Setting.FEATURE_AI_AVAILABLE, value)
 
-    /** Persist the endpoint, model and token together so recognition cannot mix two accounts. */
-    suspend fun saveAi(endpoint: AiEndpoint, token: String) = withContext(Dispatchers.IO) {
-        val values = mapOf(
-            Setting.API_PROVIDER to endpoint.protocol.id,
-            Setting.API_URI to endpoint.baseUrl,
-            Setting.API_MODEL to endpoint.model,
-            Setting.API_KEY to token
-        )
+    fun aiProfile(feature: AiFeature): String = feature.profileKey?.let { getString(it, "") }.orEmpty()
+
+    suspend fun saveAi(endpoint: AiEndpoint, token: String, feature: AiFeature = AiFeature.BOOKKEEPING) =
+        writeAi(AiProfiles.changes(feature, AiConnection(endpoint, token)))
+
+    suspend fun followBookkeepingAi(feature: AiFeature) = writeAi(AiProfiles.changes(feature, null))
+
+    /** Persist each complete connection without mixing credentials across features. */
+    private suspend fun writeAi(values: Map<String, String>) = withContext(Dispatchers.IO) {
         syncMutex.withLock {
             if (WorkMode.isOcrOrLSPatch()) Db.syncSettings(autoApp, values)
             else SettingAPI.setAi(values)

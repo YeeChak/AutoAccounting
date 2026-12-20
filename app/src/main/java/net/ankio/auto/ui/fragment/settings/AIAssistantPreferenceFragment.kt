@@ -23,6 +23,7 @@ import net.ankio.auto.ui.api.BasePreferenceFragment
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.dialog.EditorDialogBuilder
 import net.ankio.auto.utils.PrefManager
+import org.ezbook.server.ai.AiFeature
 import org.ezbook.server.constant.DefaultData
 import rikka.material.preference.MaterialSwitchPreference
 
@@ -31,6 +32,16 @@ import rikka.material.preference.MaterialSwitchPreference
  * 包含：AI配置、提示词管理、AI功能
  */
 class AIAssistantPreferenceFragment : BasePreferenceFragment() {
+
+    private val models = mapOf(
+        AiFeature.BOOKKEEPING to "aiConfig",
+        AiFeature.ANALYSIS to "aiAnalysisConfig",
+        AiFeature.VISION to "aiVisionConfig",
+        AiFeature.CATEGORY to "aiCategoryConfig",
+        AiFeature.ASSET to "aiAssetConfig",
+        AiFeature.RULE to "aiRuleConfig"
+    )
+    private var expanded = false
 
     override fun getTitleRes(): Int = R.string.setting_title_ai_assistant
 
@@ -44,11 +55,18 @@ class AIAssistantPreferenceFragment : BasePreferenceFragment() {
     override fun setupPreferences() {
         super.setupPreferences()
 
-        // AI配置入口
-        findPreference<Preference>("aiConfig")?.setOnPreferenceClickListener {
-            findNavController().navigate(R.id.aiConfigFragment)
+        models.forEach { (feature, key) ->
+            findPreference<Preference>(key)?.setOnPreferenceClickListener {
+                findNavController().configureAi(feature)
+                true
+            }
+        }
+        findPreference<Preference>("aiMoreModels")?.setOnPreferenceClickListener {
+            expanded = !expanded
+            showModels()
             true
         }
+        showModels()
 
         // AI功能总开关：仅控制可用性，不影响AI配置入口
         findPreference<MaterialSwitchPreference>("featureAiAvailable")?.setOnPreferenceChangeListener { _, newValue ->
@@ -97,8 +115,32 @@ class AIAssistantPreferenceFragment : BasePreferenceFragment() {
         updateAiFeatureDependencies()
     }
 
+    private fun showModels() {
+        val independent = mutableListOf<String>()
+        val primary = bookkeepingConnection()?.endpoint
+        models.forEach { (feature, key) ->
+            val extra = feature != AiFeature.BOOKKEEPING && feature != AiFeature.ANALYSIS
+            val stored = PrefManager.aiProfile(feature)
+            if (extra && stored.isNotEmpty()) independent.add(getString(feature.titleId))
+            findPreference<Preference>(key)?.apply {
+                isVisible = !extra || expanded
+                if (isVisible) summary = requireContext().aiModelDescription(feature, stored, primary)
+            }
+        }
+        findPreference<Preference>("aiMoreModels")?.apply {
+            setTitle(if (expanded) R.string.ai_less_models else R.string.ai_more_models)
+            summary = when {
+                expanded -> null
+                independent.isEmpty() -> getString(R.string.ai_more_models_summary)
+                else -> getString(R.string.ai_independent_models,
+                    independent.joinToString(getString(R.string.ai_more_separator)))
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        showModels()
         findPreference<Preference>("aiSummaryPrompt")?.updateAiSummaryPromptSummary()
         findPreference<Preference>("aiBillRecognitionPrompt")?.updateAiBillRecognitionPromptSummary()
         findPreference<Preference>("aiAssetMappingPrompt")?.updateAiAssetMappingPromptSummary()

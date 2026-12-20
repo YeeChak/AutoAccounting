@@ -22,7 +22,8 @@ import io.ktor.response.respond
 import io.ktor.routing.Route
 import io.ktor.routing.post
 import io.ktor.routing.route
-import org.ezbook.server.ai.AiConnection
+import org.ezbook.server.ai.AiFeature
+import org.ezbook.server.ai.AiProfiles
 import org.ezbook.server.db.Db
 import org.ezbook.server.db.model.SettingModel
 import org.ezbook.server.models.ResultModel
@@ -41,8 +42,8 @@ fun Route.settingRoutes() {
          */
         post("/get") {
             val key = call.request.queryParameters["key"] ?: ""
-            if (key.isEmpty()) {
-                call.respond(ResultModel.error(400, "key is required"))
+            if (key.isEmpty() || key in AiFeature.profileKeys) {
+                call.respond(ResultModel.error(400, "Invalid setting key"))
                 return@post
             }
 
@@ -59,8 +60,8 @@ fun Route.settingRoutes() {
          */
         post("/set") {
             val key = call.request.queryParameters["key"] ?: ""
-            if (key.isEmpty()) {
-                call.respond(ResultModel.error(400, "key is required"))
+            if (key.isEmpty() || key in AiFeature.profileKeys) {
+                call.respond(ResultModel.error(400, "Invalid setting key"))
                 return@post
             }
 
@@ -70,17 +71,17 @@ fun Route.settingRoutes() {
         }
 
         /**
-         * POST /setting/list - 获取所有设置项列表
+         * POST /setting/list - 获取常规设置，排除包含密钥的独立 AI 配置
          *
-         * @return ResultModel 包含所有设置项的列表
+         * @return ResultModel 包含常规设置项的列表
          */
         post("/list") {
-            call.respond(ResultModel.ok(Db.get().settingDao().load()))
+            call.respond(ResultModel.ok(Db.get().settingDao().load().filterNot { it.key in AiFeature.profileKeys }))
         }
 
         post("/ai") {
             val values = call.receive<Map<String, String>>()
-            if (values.keys != AiConnection.keys.toSet()) {
+            if (!AiProfiles.validUpdate(values)) {
                 call.respond(ResultModel.error(400, "Incomplete AI settings"))
                 return@post
             }

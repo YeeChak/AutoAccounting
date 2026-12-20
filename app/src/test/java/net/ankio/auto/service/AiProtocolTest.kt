@@ -6,12 +6,16 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import net.ankio.auto.http.LocalNetwork
 import okio.Buffer
 import okio.buffer
 import okio.source
+import org.ezbook.server.ai.AiConnection
 import org.ezbook.server.ai.AiEndpoint
+import org.ezbook.server.ai.AiFeature
+import org.ezbook.server.ai.AiProfiles
 import org.ezbook.server.ai.AiProtocol
 import org.ezbook.server.ai.AiProtocol.*
 import org.ezbook.server.ai.providers.ProtocolProvider
@@ -24,6 +28,13 @@ class AiProtocolTest {
     /** An isolated one-call loopback peer. Nothing contacts a model service. */
     private fun <T> exchange(
         format: AiProtocol, response: String, status: Int = 200, block: suspend (ProtocolProvider) -> T
+    ): Pair<Call, T> = loopback(response, status) { base ->
+        val endpoint = AiEndpoint.resolve(format.id, base, "fixture-model")
+        runBlocking { block(ProtocolProvider(endpoint, "local-test")) }
+    }
+
+    private fun <T> loopback(
+        response: String, status: Int = 200, block: (String) -> T
     ): Pair<Call, T> = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
         server.soTimeout = 5_000
         val task = FutureTask {
@@ -48,9 +59,36 @@ class AiProtocolTest {
         }
         Thread(task, "ai-fixture").apply { isDaemon = true }.start()
         val base = "http://127.0.0.1:${server.localPort}/gateway"
-        val endpoint = AiEndpoint.resolve(format.id, base, "fixture-model")
-        val result = runBlocking { block(ProtocolProvider(endpoint, "local-test")) }
+        val result = block(base)
         task.get(6, TimeUnit.SECONDS) to result
+    }
+
+    @Test fun concurrentAnalysisAndBookkeepingKeepTheirOwnProtocolTokenAndModel() {
+        val (receipt, second) = loopback("""{"output_text":"booked"}""") { receiptUrl ->
+            loopback("""{"content":[{"type":"text","text":"analyzed"}]}""") { reportUrl ->
+                val booking = AiConnection(AiEndpoint(RESPONSES, receiptUrl, "reader"), "stub-a")
+                val analysis = AiConnection(AiEndpoint(MESSAGES, reportUrl, "writer"), "stub-b")
+                val settings = AiProfiles.changes(AiFeature.BOOKKEEPING, booking) +
+                    AiProfiles.changes(AiFeature.ANALYSIS, analysis)
+                suspend fun send(feature: AiFeature) = AiConnection.saved(settings, emptyMap(), feature)
+                    .client().request("test", "synthetic").getOrThrow()
+                runBlocking {
+                    val first = async { send(AiFeature.BOOKKEEPING) }
+                    val second = async { send(AiFeature.ANALYSIS) }
+                    assertEquals("booked", first.await())
+                    assertEquals("analyzed", second.await())
+                }
+            }
+        }
+        val report = second.first
+        assertEquals("POST /gateway/responses HTTP/1.1", receipt.line)
+        assertEquals("Bearer stub-a", receipt.headers["authorization"])
+        assertNull(receipt.headers["x-api-key"])
+        assertEquals("reader", receipt.body["model"].asString)
+        assertEquals("POST /gateway/messages HTTP/1.1", report.line)
+        assertEquals("stub-b", report.headers["x-api-key"])
+        assertNull(report.headers["authorization"])
+        assertEquals("writer", report.body["model"].asString)
     }
 
     @Test fun chatKeepsExistingImageFormatAndEmptyBillObject() {

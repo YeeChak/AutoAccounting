@@ -68,7 +68,8 @@ object AiAPI {
         provider: String? = null,
         apiKey: String? = null,
         apiUri: String? = null,
-        model: String? = null
+        model: String? = null,
+        forRule: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
 
         return@withContext runCatchingExceptCancel {
@@ -76,6 +77,7 @@ object AiAPI {
                 "system" to systemPrompt,
                 "user" to userPrompt
             )
+            if (forRule) payload["purpose"] = "rule"
             provider?.takeIf { it.isNotEmpty() }?.let { payload["provider"] = it }
             apiKey?.takeIf { it.isNotEmpty() }?.let { payload["apiKey"] = it }
             apiUri?.takeIf { it.isNotEmpty() }?.let { payload["apiUri"] = it }

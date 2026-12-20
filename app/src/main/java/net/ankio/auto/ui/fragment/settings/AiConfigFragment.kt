@@ -16,16 +16,14 @@
 package net.ankio.auto.ui.fragment.settings
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.core.view.updatePadding
 import androidx.navigation.fragment.findNavController
-import net.ankio.auto.R
 import net.ankio.auto.databinding.FragmentAiConfigBinding
 import net.ankio.auto.ui.api.BaseFragment
 import net.ankio.auto.ui.api.bindAs
 import net.ankio.auto.ui.utils.DisplayUtils
+import org.ezbook.server.ai.AiFeature
 
 /**
  * AI配置页面 - Linus式极简设计
@@ -50,7 +48,12 @@ class AiConfigFragment : BaseFragment<FragmentAiConfigBinding>() {
         super.onViewCreated(view, savedInstanceState)
 
         // 设置标题和返回按钮
-        binding.toolbar.title = getString(R.string.setting_title_ai_config)
+        val key = arguments?.getString(AI_FEATURE_ARG) ?: AiFeature.BOOKKEEPING.name
+        val feature = AiFeature.entries.find { it.name == key } ?: run {
+            findNavController().popBackStack()
+            return
+        }
+        binding.toolbar.title = getString(feature.titleId)
         binding.toolbar.setNavigationOnClickListener {
             findNavController().popBackStack()
         }
@@ -61,7 +64,7 @@ class AiConfigFragment : BaseFragment<FragmentAiConfigBinding>() {
         )
 
         // 初始化AI配置组件
-        aiComponent = binding.aiComponentContainer.bindAs(::AiComponent)
+        aiComponent = binding.aiComponentContainer.bindAs { AiComponent(it, feature) }
     }
 
     override fun onDestroyView() {

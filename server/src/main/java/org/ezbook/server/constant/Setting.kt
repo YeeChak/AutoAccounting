@@ -118,6 +118,11 @@ object Setting {
     const val API_KEY = "api_key"                                  // API密钥
     const val API_URI: String = "api_uri"                          // API地址
     const val API_MODEL: String = "api_model"                      // API模型
+    const val AI_PROFILE_ANALYSIS = "ai_profile_analysis"
+    const val AI_PROFILE_VISION = "ai_profile_vision"
+    const val AI_PROFILE_CATEGORY = "ai_profile_category"
+    const val AI_PROFILE_ASSET = "ai_profile_asset"
+    const val AI_PROFILE_RULE = "ai_profile_rule"
 
     // -------- 提示词管理 --------
     const val AI_BILL_RECOGNITION_PROMPT: String = "ai_bill_recognition_prompt" // 自定义AI账单识别Prompt

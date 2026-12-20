@@ -35,10 +35,21 @@
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
 
+        <net.ankio.auto.ui.components.SettingItemView
+            android:id="@+id/analysisAi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_horizontal_margin"
+            android:layout_marginVertical="8dp"
+            android:background="@drawable/aa_panel"
+            app:settingIcon="@drawable/aa_spark"
+            app:settingTitle="@string/ai_feature_analysis" />
+
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
             android:id="@+id/swipe_refresh_layout"
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
             <net.ankio.auto.ui.components.StatusPage
                 android:id="@+id/status_page"

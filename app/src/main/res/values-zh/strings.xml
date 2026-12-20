@@ -344,7 +344,34 @@
     <string name="server_error_btn_ok">我知道了</string>
     <string name="setting_load_success">成功加载自动记账后显示通知</string>
     <string name="setting_title_ai_config">AI 配置</string>
-    <string name="setting_ai_config">AI 配置</string>
+    <string name="setting_ai_config">记账 AI</string>
+    <string name="ai_feature_analysis">分析 AI</string>
+    <string name="ai_feature_vision">图片识别</string>
+    <string name="ai_feature_rules">规则生成</string>
+    <string name="ai_more_models">更多功能</string>
+    <string name="ai_less_models">收起更多功能</string>
+    <string name="ai_more_models_summary">图片识别、自动分类、账户匹配、规则生成</string>
+    <string name="ai_independent_models">已单独设置：%1$s</string>
+    <string name="ai_mode_follow">跟随记账</string>
+    <string name="ai_mode_custom">独立配置</string>
+    <string name="ai_linked_model">跟随记账 · %1$s</string>
+    <string name="ai_linked_platform">当前使用记账 AI</string>
+    <string name="ai_no_connection">尚未配置</string>
+    <string name="ai_invalid_profile">配置不完整，点此重新设置</string>
+    <string name="ai_follow_explanation">记账 AI 变更后，这里会自动跟随。</string>
+    <string name="ai_follow_missing">还没有可用的记账 AI。可以先设置记账 AI，也可以直接为此功能独立配置。</string>
+    <string name="ai_usage_analysis">生成报告时，会向此服务发送收支汇总、上期对比和账单样本。</string>
+    <string name="ai_usage_vision">直接识别图片时，会向此服务发送支付截图和候选分类。请使用支持图片输入的模型。</string>
+    <string name="ai_usage_category">自动分类时，会向此服务发送账单信息和可选分类。</string>
+    <string name="ai_usage_asset">匹配账户时，会向此服务发送账单信息和可选账户名称。</string>
+    <string name="ai_usage_rule">生成或优化规则时，会向此服务发送账单样本和已有的正则表达式。</string>
+    <string name="ai_follow_empty_reset">记账 AI 尚未配置，改为跟随后此功能将暂时无法使用 AI。</string>
+    <string name="ai_follow_reset">保存后将清除这项独立配置，改用记账 AI。其他功能不受影响。</string>
+    <string name="ai_follow_button">改用记账 AI</string>
+    <string name="ai_follow_saved">已改用记账 AI</string>
+    <string name="ai_only_this_feature">仅用于%1$s，不影响其他功能。</string>
+    <string name="ai_primary_hint">账单识别和跟随记账的功能使用此配置。</string>
+    <string name="ai_more_separator">、</string>
     <string name="setting_ai_config_summary">平台、接口格式、模型与密钥</string>
     <string name="setting_ai_feature_available">启用 AI</string>
     <string name="setting_ai_feature_available_summary">控制下方识别与分析功能</string>
@@ -817,7 +844,7 @@
 
     <!-- WebDAV 相关字符串 -->
 <!-- AI Summary 相关字符串 -->
-    <string name="ai_summary_title">AI分析</string><!-- 分析任务状态 -->
+    <string name="ai_summary_title">AI 分析</string><!-- 分析任务状态 -->
     <string name="analysis_status_pending">待处理</string>
     <string name="analysis_status_processing">分析中</string>
     <string name="analysis_status_completed">已完成</string>

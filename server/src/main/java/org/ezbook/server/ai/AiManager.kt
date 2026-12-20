@@ -39,22 +39,27 @@ class AiManager private constructor() {
         )
     }
 
-    private suspend fun provider(params: Map<String, String>): ProtocolProvider {
-        if (params.containsKey("apiKey")) return AiConnection.draft(params).client()
-        val settings = Db.get().settingDao().loadKeys(AiConnection.keys).associate { it.key to it.value }
-        return AiConnection.saved(settings, params).client()
+    internal suspend fun connection(
+        feature: AiFeature,
+        params: Map<String, String> = emptyMap()
+    ): AiConnection {
+        if (params.containsKey("apiKey")) return AiConnection.draft(params)
+        val settings = Db.get().settingDao().loadKeys(feature.readKeys).associate { it.key to it.value }
+        return AiConnection.saved(settings, params, feature)
     }
 
-    suspend fun getAvailableModels(params: Map<String, String>) = provider(params).getAvailableModels()
+    suspend fun getAvailableModels(params: Map<String, String>) =
+        connection(AiFeature.BOOKKEEPING, params).client().getAvailableModels()
 
     suspend fun request(
         system: String,
         user: String,
         params: Map<String, String> = emptyMap(),
         image: String = "",
+        feature: AiFeature = AiFeature.BOOKKEEPING,
         onChunk: ((String) -> Unit)? = null
     ): Result<String> = runCatchingExceptCancel {
-        provider(params).request(system, user, image, onChunk).getOrThrow()
+        connection(feature, params).client().request(system, user, image, onChunk).getOrThrow()
     }
 
     companion object {
@@ -64,8 +69,25 @@ class AiManager private constructor() {
 }
 
 /** The key never participates in toString, preset lookup or model suggestions. */
-class AiConnection(val endpoint: AiEndpoint, private val key: String) {
-    fun client() = ProtocolProvider(endpoint, key)
+class AiConnection(
+    val endpoint: AiEndpoint,
+    val apiKey: String,
+    private val legacyName: String? = null
+) {
+    /** Label the bill with the service that actually handled the request. */
+    fun sourceName(): String {
+        return legacyName ?: when (endpoint.preset) {
+            AiPreset.QWEN -> "千问AI平台"
+            AiPreset.BAILIAN -> "阿里云百炼"
+            AiPreset.OPENAI -> "OpenAI"
+            AiPreset.ANTHROPIC -> "Anthropic"
+            AiPreset.DEEPSEEK -> "DeepSeek"
+            AiPreset.GEMINI -> "Gemini"
+            AiPreset.CUSTOM -> "自定义 AI"
+        }
+    }
+
+    fun client() = ProtocolProvider(endpoint, apiKey)
 
     companion object {
         val keys = listOf(Setting.API_PROVIDER, Setting.API_URI, Setting.API_MODEL, Setting.API_KEY)
@@ -77,10 +99,21 @@ class AiConnection(val endpoint: AiEndpoint, private val key: String) {
             return AiConnection(endpoint, params["apiKey"].orEmpty())
         }
 
-        fun saved(settings: Map<String, String>, params: Map<String, String>): AiConnection {
+        fun saved(
+            settings: Map<String, String>,
+            params: Map<String, String>,
+            feature: AiFeature = AiFeature.BOOKKEEPING
+        ): AiConnection {
             // A stored credential can only be used against the already configured service.
             require(params["apiUri"].isNullOrBlank() && params["model"].isNullOrBlank()) {
                 "Custom settings require an API key"
+            }
+            feature.profileKey?.let { key ->
+                val custom = AiProfiles.decode(settings[key])
+                if (custom != null) {
+                    require(params["provider"].isNullOrBlank()) { "Custom settings require an API key" }
+                    return custom
+                }
             }
             val saved = AiEndpoint.resolve(
                 settings[Setting.API_PROVIDER].orEmpty(), settings[Setting.API_URI].orEmpty(),
@@ -92,7 +125,13 @@ class AiConnection(val endpoint: AiEndpoint, private val key: String) {
                 require(saved.preset.supports(protocol)) { "Unsupported protocol" }
                 saved.switchTo(protocol)
             }
-            return AiConnection(endpoint, settings[Setting.API_KEY].orEmpty())
+            val legacyName = settings[Setting.API_PROVIDER]?.takeIf { it.isNotBlank() && AiProtocol.find(it) == null }
+            return AiConnection(endpoint, settings[Setting.API_KEY].orEmpty(), legacyName)
         }
     }
 }
+
+// Network exceptions can contain URLs, header values or raw provider data.
+internal fun Throwable.publicAiMessage(): String =
+    message?.takeIf { it.matches(Regex("AI HTTP [0-9]{3}")) }
+        ?: if (this is java.io.InterruptedIOException) "AI request timed out" else "AI request failed"

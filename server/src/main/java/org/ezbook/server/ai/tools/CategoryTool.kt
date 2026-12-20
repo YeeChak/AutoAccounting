@@ -15,6 +15,7 @@
 
 package org.ezbook.server.ai.tools
 
+import org.ezbook.server.ai.AiFeature
 import org.ezbook.server.ai.AiManager
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.constant.DataType
@@ -82,7 +83,7 @@ Input:
         ServerLog.d("调用AI进行分类匹配...")
 
         val response = runCatchingExceptCancel {
-            val resp = AiManager.getInstance().request(prompt, user).getOrThrow()
+            val resp = AiManager.getInstance().request(prompt, user, feature = AiFeature.CATEGORY).getOrThrow()
             if (resp.isEmpty()) {
                 // AI 无返回
                 ServerLog.d("AI分类返回空响应")

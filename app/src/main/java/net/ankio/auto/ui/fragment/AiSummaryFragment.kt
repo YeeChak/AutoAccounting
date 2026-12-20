@@ -17,7 +17,6 @@ package net.ankio.auto.ui.fragment
 
 import android.os.Bundle
 import android.view.View
-import androidx.core.os.bundleOf
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.Job
@@ -30,8 +29,9 @@ import net.ankio.auto.ui.api.BasePageFragment
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.components.WrapContentLinearLayoutManager
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
-import net.ankio.auto.ui.dialog.DateTimePickerDialog
-import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
+import net.ankio.auto.ui.fragment.settings.aiModelDescription
+import net.ankio.auto.ui.fragment.settings.configureAi
+import org.ezbook.server.ai.AiFeature
 import net.ankio.auto.ui.utils.ToastUtils
 import net.ankio.auto.utils.PeriodSelector
 import java.util.*
@@ -119,7 +119,13 @@ class AiSummaryFragment : BasePageFragment<AnalysisTaskModel, FragmentAiSummaryB
     /**
      * 设置UI组件
      */
+    override fun onResume() {
+        super.onResume()
+        binding.analysisAi.setDesc(requireContext().aiModelDescription(AiFeature.ANALYSIS))
+    }
+
     private fun setupUI() {
+        binding.analysisAi.setOnClickListener { findNavController().configureAi(AiFeature.ANALYSIS) }
         // 设置创建任务按钮
         binding.fabCreate.setOnClickListener {
             PeriodSelector.show(requireContext(), it) { start, end, label ->
@@ -180,7 +186,7 @@ class AiSummaryFragment : BasePageFragment<AnalysisTaskModel, FragmentAiSummaryB
      * 导航到详情页面
      */
     private fun navigateToDetail(taskId: Long) {
-        val bundle = bundleOf("task_id" to taskId)
+        val bundle = Bundle(1).apply { putLong("task_id", taskId) }
         findNavController().navigate(R.id.analysisDetailFragment, bundle)
     }
 

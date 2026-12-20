@@ -24,7 +24,9 @@ import io.ktor.routing.Route
 import io.ktor.routing.get
 import io.ktor.routing.post
 import io.ktor.routing.route
+import org.ezbook.server.ai.AiFeature
 import org.ezbook.server.ai.AiManager
+import org.ezbook.server.ai.publicAiMessage
 import org.ezbook.server.models.ResultModel
 import org.ezbook.server.tools.runCatchingExceptCancel
 
@@ -50,10 +52,11 @@ fun Route.aiApiRoutes() {
         post("/request") {
             val body = call.receive<Map<String, String>>()
             manager.request(
-                body["system"].orEmpty(), body["user"].orEmpty(), body, body["image"].orEmpty()
+                body["system"].orEmpty(), body["user"].orEmpty(), body, body["image"].orEmpty(),
+                feature = AiFeature.forRequest(body)
             ).fold(
                 onSuccess = { call.respond(ResultModel.ok(it)) },
-                onFailure = { call.respond(ResultModel.error(500, it.publicMessage())) }
+                onFailure = { call.respond(ResultModel.error(500, it.publicAiMessage())) }
             )
         }
 
@@ -63,21 +66,17 @@ fun Route.aiApiRoutes() {
                 write("data: [START]\n\n")
                 flush()
                 manager.request(
-                    body["system"].orEmpty(), body["user"].orEmpty(), body, body["image"].orEmpty()
+                    body["system"].orEmpty(), body["user"].orEmpty(), body, body["image"].orEmpty(),
+                    feature = AiFeature.forRequest(body)
                 ) { chunk ->
                     write("data: " + chunk.lines().joinToString("\ndata: ") + "\n\n")
                     flush()
                 }.fold(
                     onSuccess = { write("data: [DONE]\n\n") },
-                    onFailure = { write("event: error\ndata: ${it.publicMessage()}\n\n") }
+                    onFailure = { write("event: error\ndata: ${it.publicAiMessage()}\n\n") }
                 )
                 flush()
             }
         }
     }
 }
-
-// Network exceptions can contain URLs, header values or raw provider data.
-private fun Throwable.publicMessage(): String =
-    message?.takeIf { it.matches(Regex("AI HTTP [0-9]{3}")) }
-        ?: if (this is java.io.InterruptedIOException) "AI request timed out" else "AI request failed"

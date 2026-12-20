@@ -17,7 +17,9 @@ package org.ezbook.server.ai.tools
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
+import org.ezbook.server.ai.AiFeature
 import org.ezbook.server.ai.AiManager
+import org.ezbook.server.ai.publicAiMessage
 import org.ezbook.server.constant.DefaultData
 import org.ezbook.server.log.ServerLog
 import org.ezbook.server.tools.SettingUtils
@@ -81,10 +83,10 @@ Input:
 
         // 解析 AI 响应为 JSON，如失败则记录错误并返回空
         return runCatchingExceptCancel {
-            val resp = AiManager.getInstance().request(prompt, user).getOrThrow()
+            val resp = AiManager.getInstance().request(prompt, user, feature = AiFeature.ASSET).getOrThrow()
             Gson().fromJson(resp, JsonObject::class.java)
         }
-            .onFailure { ServerLog.e("AI资产匹配JSON解析失败：${it.message}", it) }
+            .onFailure { ServerLog.e("AI资产匹配失败：${it.publicAiMessage()}") }
             .getOrNull()
     }
 }

@@ -17,6 +17,7 @@ package org.ezbook.server.ai.tools
 
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import org.ezbook.server.ai.AiFeature
 import org.ezbook.server.ai.AiManager
 import org.ezbook.server.db.Db
 import org.ezbook.server.db.model.BillInfoModel
@@ -24,7 +25,6 @@ import org.ezbook.server.constant.BillType
 import org.ezbook.server.constant.DataType
 import org.ezbook.server.constant.DefaultData
 import org.ezbook.server.tools.DateUtils
-import org.ezbook.server.log.ServerLog
 import org.ezbook.server.tools.SettingUtils
 import org.ezbook.server.tools.removeMarkdown
 import org.ezbook.server.tools.withTransferFeeConvention
@@ -85,8 +85,8 @@ $rawDataBlock
         """.trimIndent()
 
         return runCatchingExceptCancel {
-            val resp = AiManager.getInstance().request(prompt, user, image = image)
-            val data = resp.getOrThrow()
+            val connection = AiManager.getInstance().connection(AiFeature.recognition(image))
+            val data = connection.client().request(prompt, user, image).getOrThrow()
 
             val bill = data.removeMarkdown()
             // 提取 timeText 并转换为时间戳（毫秒）。为空或解析失败则为 0。
@@ -101,9 +101,8 @@ $rawDataBlock
             if (ts > 0) billInfoModel.time = ts
             if (billInfoModel.money < 0) billInfoModel.money = -billInfoModel.money
             if (billInfoModel.money == 0.0) return@runCatchingExceptCancel null
+            billInfoModel.ruleName = "${connection.sourceName()} 生成"
             billInfoModel
-        }.onFailure {
-            ServerLog.e("AI分析结果解析失败: $it", it)
         }
     }
 }

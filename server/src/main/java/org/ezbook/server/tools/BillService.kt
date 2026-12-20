@@ -23,6 +23,7 @@ import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.ezbook.server.Server
+import org.ezbook.server.ai.publicAiMessage
 import org.ezbook.server.ai.tools.BillTool
 import org.ezbook.server.ai.tools.CategoryTool
 import org.ezbook.server.constant.BillState
@@ -460,7 +461,6 @@ class BillService(
                     null to null
                 } else {
                     bill.apply {
-                        ruleName = "${SettingUtils.aiSourceName()} 生成"
                         state = BillState.Wait2Edit
                         this.app = app
                         ServerLog.d("AI parsed: type=$type, money=$money, shop=$shopName")
@@ -468,8 +468,9 @@ class BillService(
                 }
             },
             onFailure = { e ->
-                ServerLog.e("AI analysis failed: ${e.message}", e)
-                null to (e.message ?: "Unknown error")
+                val message = e.publicAiMessage()
+                ServerLog.e("AI analysis failed: $message")
+                null to message
             }
         )
     }

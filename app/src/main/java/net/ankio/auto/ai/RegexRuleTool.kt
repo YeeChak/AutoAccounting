@@ -104,7 +104,7 @@ object RegexRuleTool {
         }
 
         // 调用AI生成规则，链式处理结果
-        return AiAPI.request(SYSTEM_PROMPT, userInput)
+        return AiAPI.request(SYSTEM_PROMPT, userInput, forRule = true)
             .getOrNull()
             ?.replace("```json", "")
             ?.replace("```", "")

@@ -23,7 +23,9 @@ import io.ktor.routing.post
 import io.ktor.routing.route
 import kotlinx.coroutines.delay
 import org.ezbook.server.Server
+import org.ezbook.server.ai.AiFeature
 import org.ezbook.server.ai.AiManager
+import org.ezbook.server.ai.publicAiMessage
 import org.ezbook.server.constant.AnalysisTaskStatus
 import org.ezbook.server.db.Db
 import org.ezbook.server.db.model.AnalysisTaskModel
@@ -212,7 +214,9 @@ $dataSummary
         dao.updateProgress(taskId, 50)
 
         // 调用AI生成分析报告
-        val aiResult = AiManager.getInstance().request(SettingUtils.aiSummaryPrompt(), userInput)
+        val aiResult = AiManager.getInstance().request(
+            SettingUtils.aiSummaryPrompt(), userInput, feature = AiFeature.ANALYSIS
+        )
         ServerLog.d("AI请求已返回，ID: $taskId, success=${aiResult.isSuccess}")
 
         if (aiResult.isSuccess) {
@@ -236,7 +240,7 @@ $dataSummary
                 error("AI返回内容为空")
             }
         } else {
-            error("AI分析失败: ${aiResult.exceptionOrNull()?.message}")
+            error("AI分析失败: ${aiResult.exceptionOrNull()?.publicAiMessage()}")
         }
 
     }.onFailure { e ->
