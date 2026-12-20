@@ -17,6 +17,7 @@ package net.ankio.auto.ui.fragment.settings
 
 import android.text.InputType
 import androidx.navigation.fragment.findNavController
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
 import net.ankio.auto.R
@@ -57,7 +58,7 @@ class InteractionPreferenceFragment : BasePreferenceFragment() {
         }
 
         // 浮窗位置设置 - 添加变化监听器，同步更新摘要
-        findPreference<rikka.preference.SimpleMenuPreference>("floatGravityPosition")?.apply {
+        findPreference<ListPreference>("floatGravityPosition")?.apply {
             updateFloatGravitySummary(this)
             setOnPreferenceChangeListener { _, newValue ->
                 updateFloatGravitySummary(this, newValue as? String)
@@ -66,7 +67,7 @@ class InteractionPreferenceFragment : BasePreferenceFragment() {
         }
 
         // 提醒位置设置 - 添加变化监听器，同步更新摘要
-        findPreference<rikka.preference.SimpleMenuPreference>("toastPosition")?.apply {
+        findPreference<ListPreference>("toastPosition")?.apply {
             updateToastPositionSummary(this)
             setOnPreferenceChangeListener { _, newValue ->
                 updateToastPositionSummary(this, newValue as? String)
@@ -97,10 +98,10 @@ class InteractionPreferenceFragment : BasePreferenceFragment() {
         super.onResume()
         findPreference<Preference>("floatTimeoutOff")?.updateSummary()
         // 更新位置设置的摘要显示
-        findPreference<rikka.preference.SimpleMenuPreference>("floatGravityPosition")?.let {
+        findPreference<ListPreference>("floatGravityPosition")?.let {
             updateFloatGravitySummary(it)
         }
-        findPreference<rikka.preference.SimpleMenuPreference>("toastPosition")?.let {
+        findPreference<ListPreference>("toastPosition")?.let {
             updateToastPositionSummary(it)
         }
 
@@ -145,7 +146,7 @@ class InteractionPreferenceFragment : BasePreferenceFragment() {
      * @param position 位置值，如果为null则从PrefManager读取
      */
     private fun updateFloatGravitySummary(
-        preference: rikka.preference.SimpleMenuPreference,
+        preference: ListPreference,
         position: String? = null
     ) {
         val currentPosition = position ?: PrefManager.floatGravityPosition
@@ -163,7 +164,7 @@ class InteractionPreferenceFragment : BasePreferenceFragment() {
      * @param position 位置值，如果为null则从PrefManager读取
      */
     private fun updateToastPositionSummary(
-        preference: rikka.preference.SimpleMenuPreference,
+        preference: ListPreference,
         position: String? = null
     ) {
         val currentPosition = position ?: PrefManager.toastPosition

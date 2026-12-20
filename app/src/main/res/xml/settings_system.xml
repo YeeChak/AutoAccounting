@@ -4,7 +4,7 @@
     <!-- 外观设置 -->
     <PreferenceCategory android:title="@string/setting_category_appearance">
         <!-- 语言 -->
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="SYSTEM"
             android:icon="@drawable/setting2_icon_language"
             android:key="language"
@@ -20,7 +20,7 @@
             android:summary="@string/settings_system_theme_color"
             android:title="@string/settings_system_theme_color" />
 
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="MATERIAL_DEFAULT"
             android:dependency="followSystemAccent"
             android:entries="@array/color_texts"
@@ -30,7 +30,7 @@
             android:summary="%s"
             android:title="@string/settings_theme_color" />
 
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="-1"
             android:entries="@array/theme_texts"
             android:entryValues="@array/theme_values"
@@ -62,7 +62,7 @@
             android:summary="@string/setting_auto_check_rule_update_summary"
             android:title="@string/setting_auto_check_rule_update" />
 
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="stable"
             android:entries="@array/update_channel_texts"
             android:entryValues="@array/update_channel_values"

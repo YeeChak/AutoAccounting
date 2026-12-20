@@ -17,6 +17,7 @@ package net.ankio.auto.ui.fragment.settings
 
 import android.text.TextUtils
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceDataStore
 import net.ankio.auto.R
@@ -35,7 +36,6 @@ import rikka.core.util.ResourceUtils
 import rikka.html.text.HtmlCompat
 import rikka.material.app.LocaleDelegate
 import rikka.material.preference.MaterialSwitchPreference
-import rikka.preference.SimpleMenuPreference
 import java.util.Locale
 
 /**
@@ -76,7 +76,7 @@ class SystemPreferenceFragment : BasePreferenceFragment() {
      * 设置语言选择偏好
      */
     private fun setupLanguagePreference() {
-        findPreference<SimpleMenuPreference>("language")?.let {
+        findPreference<ListPreference>("language")?.let {
             val userLocale = autoApp.getLocale(PrefManager.language)
             val entries = buildList {
                 for (lang in LangList.LOCALES) {
@@ -108,7 +108,7 @@ class SystemPreferenceFragment : BasePreferenceFragment() {
     /**
      * 设置语言偏好的摘要显示
      */
-    private fun setLanguageSummary(preference: SimpleMenuPreference, userLocale: Locale) {
+    private fun setLanguageSummary(preference: ListPreference, userLocale: Locale) {
         if (preference.value == "SYSTEM") {
             preference.summary = getString(rikka.core.R.string.follow_system)
         } else {
@@ -138,7 +138,7 @@ class SystemPreferenceFragment : BasePreferenceFragment() {
      */
     private fun setupThemePreferences() {
         // 深色主题模式设置
-        findPreference<SimpleMenuPreference>("darkTheme")?.setOnPreferenceChangeListener { _, newValue ->
+        findPreference<ListPreference>("darkTheme")?.setOnPreferenceChangeListener { _, newValue ->
             val newMode = (newValue as String).toInt()
             if (PrefManager.darkTheme != newMode) {
                 AppCompatDelegate.setDefaultNightMode(newMode)
@@ -161,7 +161,7 @@ class SystemPreferenceFragment : BasePreferenceFragment() {
         }
 
         // 主题颜色设置
-        findPreference<SimpleMenuPreference>("themeColor")?.setOnPreferenceChangeListener { _, _ ->
+        findPreference<ListPreference>("themeColor")?.setOnPreferenceChangeListener { _, _ ->
             activity?.recreate()
             true
         }
@@ -171,7 +171,7 @@ class SystemPreferenceFragment : BasePreferenceFragment() {
      * 设置更新渠道偏好显示
      */
     private fun setupAppChannelPreference() {
-        findPreference<SimpleMenuPreference>("appChannel")?.let { preference ->
+        findPreference<ListPreference>("appChannel")?.let { preference ->
             // 获取当前值对应的显示文本
             val currentValue = PrefManager.appChannel
             val entryValues = preference.entryValues

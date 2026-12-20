@@ -3,7 +3,7 @@
 
     <!-- 提醒设置 -->
     <PreferenceCategory android:title="@string/setting_category_notification_settings">
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="bottom"
             android:entries="@array/toast_position_texts"
             android:entryValues="@array/toast_position_values"
@@ -103,7 +103,7 @@
 
     <!-- 记账小面板 -->
     <PreferenceCategory android:title="@string/setting_category_float_badge">
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="right"
             android:entries="@array/float_position_texts"
             android:entryValues="@array/float_position_values"
@@ -119,7 +119,7 @@
             android:summary="%s"
             android:title="@string/setting_float_badge_timeout" />
 
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="POP_EDIT_WINDOW"
             android:entries="@array/float_click_texts"
             android:entryValues="@array/float_click_values"
@@ -128,7 +128,7 @@
             android:summary="%s"
             android:title="@string/setting_float_timeout_action" />
 
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="POP_EDIT_WINDOW"
             android:entries="@array/float_click_texts"
             android:entryValues="@array/float_click_values"
@@ -137,7 +137,7 @@
             android:summary="%s"
             android:title="@string/setting_float_click" />
 
-        <rikka.preference.SimpleMenuPreference
+        <net.ankio.auto.ui.components.GlassMenuPreference
             android:defaultValue="NO_ACCOUNT"
             android:entries="@array/float_click_texts"
             android:entryValues="@array/float_click_values"
