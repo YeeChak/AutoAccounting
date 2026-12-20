@@ -34,6 +34,17 @@ import org.ezbook.server.models.ResultModel
  */
 fun Route.categoryRoutes() {
     route("/category") {
+        // 一次返回同一账本和交易类型的所有层级，保留原有按 id 的显示顺序。
+        get("/tree") {
+            val book = call.request.queryParameters["book"].orEmpty()
+            val type = call.request.queryParameters["type"].orEmpty()
+            if (type.isEmpty()) {
+                call.respond(ResultModel.error(400, "type is empty"))
+                return@get
+            }
+            call.respond(ResultModel.ok(Db.get().categoryDao().loadByBookAndType(book, type)))
+        }
+
         /**
          * GET /category/list - 获取分类列表
          * 根据账本和类型获取对应的分类数据

@@ -131,9 +131,7 @@ class CategoryEditFragment : BaseFragment<FragmentCategoryEditBinding>() {
 
         // 初始化适配器，只使用基本的图标选择功能 - 链式调用配置
         iconAdapter = CategorySelectorAdapter()
-            .editMode(false) // 不使用编辑模式的复杂功能
             .onItemClick { item, _, _, _ -> onIconSelected(item) }
-            .onItemChildClick { _, _ -> } // 不使用子项点击
 
         recyclerView.adapter = iconAdapter
     }
@@ -283,4 +281,4 @@ class CategoryEditFragment : BaseFragment<FragmentCategoryEditBinding>() {
             }
         }
     }
-} 
+}

@@ -16,6 +16,11 @@
 package net.ankio.auto.ui.fragment
 
 import android.os.Bundle
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.addCallback
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.view.View
 import android.text.Editable
 import android.text.TextWatcher
@@ -35,6 +40,7 @@ import net.ankio.auto.ui.adapter.DataRuleAdapter
 import net.ankio.auto.ui.api.BasePageFragment
 import net.ankio.auto.ui.components.WrapContentLinearLayoutManager
 import net.ankio.auto.ui.models.RailMenuItem
+import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.utils.PackageManagerCompat
 import org.ezbook.server.db.model.RuleModel
 
@@ -42,7 +48,7 @@ import org.ezbook.server.db.model.RuleModel
  * 数据规则页面Fragment
  *
  * 该Fragment是RuleManageFragment的子页面，负责展示和管理数据规则，包括：
- * - 左侧应用列表展示
+ * - 横向应用列表展示
  * - 规则筛选（规则类型、创建者）
  * - 搜索功能
  * - 规则管理功能
@@ -52,6 +58,7 @@ import org.ezbook.server.db.model.RuleModel
 class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBinding>() {
     override val loadOnCreate = false
     private var railJob: Job? = null
+    private var searchBack: OnBackPressedCallback? = null
 
     /** 当前选中的应用包名 */
     var app: String = ""
@@ -65,19 +72,7 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
     /** 搜索关键词 */
     var searchData = ""
 
-    /**
-     * 应用信息数据类 - 统一的数据结构，消除双重维护
-     * 按照Linus的"好品味"原则：一个数据结构解决一个问题
-     */
-    data class AppInfo(
-        val packageName: String,
-        val name: String,
-        val lastUpdate: Long,
-        val icon: android.graphics.drawable.Drawable
-    )
-
-    /** 应用列表 - 单一数据源，消除索引转换的特殊情况 */
-    private var appList = emptyList<AppInfo>()
+    private var appList = emptyList<RailMenuItem>()
 
     /**
      * 加载数据的主要方法
@@ -107,37 +102,17 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
      */
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setUpLeftData()
         setupFilterButtons()
         setUpSearch()
         setupSearchToggle()
-        refreshLeftData()
-    }
-
-    /**
-     * 设置左侧应用列表数据
-     * 消除索引转换 - 直接使用数组索引，无特殊情况
-     */
-    private fun setUpLeftData() {
-        binding.leftList.setOnItemSelectedListener { menuItem ->
-            page = 1
-            // Linus式简化：无需索引转换，直接使用数组位置
-            val index = menuItem.id - 1
-            if (index in appList.indices) {
-                app = appList[index].packageName
-                Logger.d("Selected app: $app (${appList[index].name})")
-                reload()
-            } else {
-                Logger.w("Invalid app selection index: $index, list size: ${appList.size}")
-            }
-        }
+        refreshApps()
     }
 
     override fun onReturnToView() {
-        if (railJob?.isActive != true) refreshLeftData()
+        if (railJob?.isActive != true) refreshApps()
     }
 
-    private fun refreshLeftData() {
+    private fun refreshApps() {
         railJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val pm = requireContext().packageManager
@@ -153,7 +128,7 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
                         val icon = runCatching { pm.getApplicationIcon(info) }.getOrNull() ?: return@mapNotNull null
                         // Rasterize adaptive launcher icons at the actual display size, outside the draw pass.
                         val thumbnail = runCatching { icon.toBitmap(size, size).toDrawable(res) }.getOrDefault(icon)
-                        AppInfo(name, pm.getApplicationLabel(info).toString(), pkg.lastUpdateTime, thumbnail)
+                        RailMenuItem(name, pm.getApplicationLabel(info).toString(), pkg.lastUpdateTime, thumbnail)
                     }
                 }
                 // Returning to the tab should keep the selected app and avoid rebuilding
@@ -162,26 +137,37 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
                     reloadSilently()
                     return@launch
                 }
-                val selected = apps.indexOfFirst { it.packageName == app }.coerceAtLeast(0)
-                binding.leftList.clear()
                 appList = apps
-                apps.forEachIndexed { index, info ->
-                    binding.leftList.addMenuItem(RailMenuItem(index + 1, info.icon, info.name))
+                binding.leftList.showApps(apps, app) { packageName ->
+                    page = 1
+                    app = packageName
+                    reload()
                 }
-                if (!binding.leftList.selectItem(selected)) {
+                if (apps.isEmpty()) {
                     app = ""
                     statusPage.showEmpty()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Logger.e("Error refreshing left data", e)
+                Logger.e("Error refreshing rule apps", e)
                 statusPage.showError()
             }
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        searchBack?.isEnabled = binding.filterSearchContainer.displayedChild == 1
+    }
+
+    override fun onPause() {
+        searchBack?.isEnabled = false
+        super.onPause()
+    }
+
     override fun onDestroyView() {
+        searchBack = null
         appList = emptyList()
         super.onDestroyView()
     }
@@ -190,70 +176,41 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
      * 设置过滤按钮：类型、创建者
      */
     private fun setupFilterButtons() {
-        setupTypeButton()
-        setupCreatorButton()
-    }
-
-    /**
-     * 配置“类型”筛选按钮：全部/通知/数据/OCR
-     */
-    private fun setupTypeButton() {
-        val labels = resources.getStringArray(R.array.rule_type_options)
-        binding.typeButton.text = labels[0]
-
-        val items = linkedMapOf(
-            labels[0] to "",
-            labels[1] to "NOTICE",
-            labels[2] to "DATA",
-            labels[3] to "OCR"
-        )
-
-        // 统一风格：点击主按钮弹出菜单
-        binding.typeButton.setOnClickListener { anchorView ->
-            net.ankio.auto.ui.utils.ListPopupUtilsGeneric.create<String>(requireContext())
-                .setAnchor(anchorView)
-                .setList(items)
-                .setOnItemClick { _, key, value ->
-                    type = value
-                    binding.typeButton.text = key
-                    Logger.d("Rule type filter updated: type='$type'")
-                    reload()
-                }
-                .show()
+        fun filter(
+            button: TextView, label: Int, description: Int,
+            options: Int, values: List<String>, current: String, onChange: (String) -> Unit
+        ) {
+            val labels = resources.getStringArray(options)
+            val items = labels.zip(values).toMap()
+            var selected = current
+            fun render() {
+                val index = values.indexOf(selected).coerceAtLeast(0)
+                button.text = if (index == 0) getString(label) else labels[index]
+                button.isSelected = index != 0
+                button.contentDescription = getString(R.string.rule_filter_value, getString(description), labels[index])
+            }
+            render()
+            button.setOnClickListener { anchor ->
+                ListPopupUtilsGeneric.create<String>(requireContext())
+                    .setAnchor(anchor)
+                    .setList(items)
+                    .setSelectedValue(selected)
+                    .setOnItemClick { _, _, value ->
+                        if (value != selected) {
+                            selected = value
+                            onChange(value)
+                            render()
+                            reload()
+                        }
+                    }.show()
+            }
         }
+        filter(binding.typeButton, R.string.rule_kind, R.string.filter_rule_type,
+            R.array.rule_type_options, listOf("", "NOTICE", "DATA", "OCR"), type) { type = it }
+        filter(binding.creatorButton, R.string.rule_origin, R.string.filter_creator,
+            R.array.creator_options, listOf("", "user", "system"), creator) { creator = it }
     }
 
-    /**
-     * 配置“创建者”筛选按钮：全部/用户/系统
-     */
-    private fun setupCreatorButton() {
-        val labels = resources.getStringArray(R.array.creator_options)
-        binding.creatorButton.text = labels[0]
-
-        val items = linkedMapOf(
-            labels[0] to "",
-            labels[1] to "user",
-            labels[2] to "system"
-        )
-
-        // 统一风格：点击主按钮弹出菜单
-        binding.creatorButton.setOnClickListener { anchorView ->
-            net.ankio.auto.ui.utils.ListPopupUtilsGeneric.create<String>(requireContext())
-                .setAnchor(anchorView)
-                .setList(items)
-                .setOnItemClick { _, key, value ->
-                    creator = value
-                    binding.creatorButton.text = key
-                    Logger.d("Creator filter updated: creator='$creator'")
-                    reload()
-                }
-                .show()
-        }
-    }
-
-    /**
-     * 设置搜索功能 - 简化的文本监听器
-     */
     private fun setUpSearch() {
         binding.searchEditText.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -272,19 +229,29 @@ class RuleDataPageFragment : BasePageFragment<RuleModel, FragmentRuleDataPageBin
      * 搜索切换：点击筛选行中的搜索按钮，切换到搜索框；点击返回按钮切换回过滤行
      */
     private fun setupSearchToggle() {
-        // 搜索按钮：切换到搜索框
+        val field = binding.searchEditText
+        val ime = WindowInsetsControllerCompat(requireActivity().window, field)
+        val back = requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, false) {
+            binding.searchBackButton.performClick()
+        }
+        searchBack = back
         binding.searchButton.setOnClickListener {
             binding.filterSearchContainer.displayedChild = 1
-            binding.searchEditText.requestFocus()
+            back.isEnabled = true
+            field.requestFocus()
+            ime.show(WindowInsetsCompat.Type.ime())
         }
-
-        // 返回按钮：切换回过滤行
         binding.searchBackButton.setOnClickListener {
+            back.isEnabled = false
+            ime.hide(WindowInsetsCompat.Type.ime())
+            field.clearFocus()
             binding.filterSearchContainer.displayedChild = 0
-            // 清空搜索内容并重新加载
-            if (searchData.isNotEmpty()) {
-                binding.searchEditText.setText("")
-            }
+            if (searchData.isNotEmpty()) field.setText("")
+        }
+        if (searchData.isNotEmpty()) {
+            binding.filterSearchContainer.displayedChild = 1
+            back.isEnabled = true
+            field.setText(searchData)
         }
     }
 }

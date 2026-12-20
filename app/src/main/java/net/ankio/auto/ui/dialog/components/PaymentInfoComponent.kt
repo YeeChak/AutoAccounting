@@ -400,7 +400,14 @@ class PaymentInfoComponent(
         // 根据账单类型设置资产过滤：资金账户选择限制为普通资产+信用账户
         // 欠款人/债主通过下拉选择，不在资产选择器中
         val filter = listOf(AssetsType.NORMAL, AssetsType.CREDIT)
+        val title = when {
+            billInfoModel.type != BillType.Transfer -> R.string.bill_select_account
+            isFirstAccount -> R.string.picker_from
+            else -> R.string.picker_to
+        }
+        val current = if (isFirstAccount) billInfoModel.accountNameFrom else billInfoModel.accountNameTo
         dialog.setFilter(filter)
+            .setCurrentAccount(current, title)
             .setCallback { selectedAsset ->
                 // 更新账户名称
                 updateAccountName(isFirstAccount, selectedAsset.name)

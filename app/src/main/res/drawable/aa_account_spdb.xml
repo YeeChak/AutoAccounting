@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- orzFly/payment-webfont-cn (CC0-1.0) · adapted for Android. See assets/licenses/account-icons.txt -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="40dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFF" android:strokeColor="#130F2544" android:strokeWidth="1.4"
+        android:pathData="M50 1a49 49 0 1,1 0 98a49 49 0 1,1 0,-98Z" />
+    <path android:fillColor="#122C72"
+        android:pathData="M28.9 43C34.7 38 41 38.4 43.2 38.8C42 36.4 37.6 28.9 27.7 28.9C18.6 28.9 12.5 36.9 12.5 44.5V72.3C12.5 74 13.8 75.1 13.8 75.1L21.9 81.3C21.9 81.3 23.6 82.7 23.6 80.6V55.3C23.6 55.2 23.5 55 23.5 54.6C23.5 52.8 24 47.2 28.9 43L28.9 43Z" />
+    <path android:fillColor="#122C72"
+        android:pathData="M87.5 27.7C87.5 26 86.2 24.9 86.2 24.9L78.1 18.7C78.1 18.7 76.5 17.3 76.5 19.4C76.5 26.5 76.4 44.3 76.4 44.3C76.5 44.3 76.5 44.6 76.5 44.9C76.5 46.8 76 52.4 71.1 56.6C65.3 61.6 59 61.1 56.8 60.8C58 63.2 62.4 70.7 72.3 70.7C81.4 70.7 87.5 62.6 87.5 55.1C87.5 55.1 87.5 40.7 87.5 27.7L87.5 27.7Z" />
+    <path android:fillColor="#122C72"
+        android:pathData="M61.6 42.4 61.9 42.2C66.7 38.3 72.5 38.6 74.5 38.9C73.7 36.6 70.2 29 59.8 29C53.9 29 50.1 32.1 47.9 34.8C45.3 37.9 44.7 41.5 44.5 43.4C43.7 52.5 38.9 56.8 38.3 57.3C33 61.7 27.4 61.1 25.5 60.7C26.4 63.1 30.2 70.9 40.5 70.6C44.6 70.5 48.3 68.9 51.3 65.8C54.7 62.4 55.4 57.2 55.6 55.6C56.3 47.9 60 43.8 61.6 42.4L61.6 42.4Z" />
+</vector>

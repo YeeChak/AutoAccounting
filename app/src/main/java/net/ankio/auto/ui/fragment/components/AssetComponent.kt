@@ -69,6 +69,10 @@ class AssetComponent(
         this.onAssetLongClick = callback
     }
 
+    fun setCurrentAccount(name: String) {
+        adapter.currentName = name
+    }
+
     override fun onComponentCreate() {
         super.onComponentCreate()
         setupRecyclerView()

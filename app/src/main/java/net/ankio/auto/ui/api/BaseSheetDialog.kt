@@ -317,7 +317,7 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
         }
     }
 
-    private var padding = R.dimen.cardPadding2
+    protected open val contentPaddingRes: Int = R.dimen.cardPadding2
 
 
     /**
@@ -337,7 +337,7 @@ abstract class BaseSheetDialog<VB : ViewBinding> :
             orientation = LinearLayout.VERTICAL
 
             // 设置内边距
-            val padding = resources.getDimensionPixelSize(this@BaseSheetDialog.padding)
+            val padding = resources.getDimensionPixelSize(contentPaddingRes)
             setPadding(padding, padding, padding, padding)
         }
     }

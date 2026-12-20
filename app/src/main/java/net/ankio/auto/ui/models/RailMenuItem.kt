@@ -17,4 +17,9 @@ package net.ankio.auto.ui.models
 
 import android.graphics.drawable.Drawable
 
-data class RailMenuItem(val id: Int, val icon: Drawable, val text: String)
+internal data class RailMenuItem(
+    val packageName: String,
+    val name: String,
+    val lastUpdate: Long,
+    val icon: Drawable,
+)

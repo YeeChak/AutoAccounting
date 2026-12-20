@@ -32,6 +32,7 @@ import net.ankio.auto.ui.utils.TagUtils
 import net.ankio.auto.http.api.AssetsAPI
 import net.ankio.auto.http.api.CategoryAPI
 import net.ankio.auto.ui.utils.load
+import net.ankio.auto.ui.utils.setAccountIcon
 import net.ankio.auto.utils.BillTool
 import net.ankio.auto.utils.DateUtils
 import org.ezbook.server.constant.BillState
@@ -158,12 +159,12 @@ class BillItemAdapter(
         fun loadAssetIcon(view: IconView, name: String) {
             view.setText(name)
             val image = view.imageView()
-            image.load(null, R.drawable.default_asset)
+            image.setAccountIcon(name)
             if (name.isBlank()) return
             launchInAdapter {
                 val icon = icons.get("asset:$name") { AssetsAPI.getByName(name)?.icon }
                 if (holder.item?.bill === data && !icon.isNullOrBlank()) {
-                    image.load(icon, R.drawable.default_asset)
+                    image.setAccountIcon(name, icon)
                 }
             }
         }

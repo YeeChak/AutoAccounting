@@ -7,8 +7,9 @@
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
-        app:liftOnScroll="true"
+        android:background="?android:attr/colorBackground"
+        app:elevation="0dp"
+        app:liftOnScroll="false"
         app:liftOnScrollTargetViewId="@id/content_view"
         android:fitsSystemWindows="true">
 
@@ -22,13 +23,15 @@
             app:navigationIcon="@drawable/aa_back"
             app:title="@string/title_category" />
 
-        <com.google.android.material.tabs.TabLayout
-            android:id="@+id/tab_layout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+        <FrameLayout
+            android:id="@+id/tab_frame"
             android:visibility="gone"
-            app:tabMode="fixed"
-            app:tabGravity="fill" />
+            style="@style/AaTabsFrame">
+
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/tab_layout"
+                style="@style/AaTabs" />
+        </FrameLayout>
 
     </com.google.android.material.appbar.AppBarLayout>
 

@@ -19,8 +19,11 @@ import android.net.Uri
 import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import net.ankio.auto.autoApp
+import net.ankio.auto.constant.WorkMode
 import net.ankio.auto.http.LocalNetwork
 import net.ankio.auto.storage.Logger
+import org.ezbook.server.db.Db
 import org.ezbook.server.tools.runCatchingExceptCancel
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.CategoryModel
@@ -30,6 +33,22 @@ import org.ezbook.server.db.model.CategoryModel
  * 包括获取分类列表、根据名称获取分类以及更新分类数据
  */
 object CategoryAPI {
+
+    /** 选择器只在打开或刷新时查一次，滚动和展开时不再访问数据库。 */
+    suspend fun tree(bookID: String, type: BillType): List<CategoryModel> = withContext(Dispatchers.IO) {
+        if (WorkMode.isOcrOrLSPatch()) {
+            return@withContext Db.localCategories(autoApp, bookID, type.name)
+        }
+        val path = "category/tree?book=${Uri.encode(bookID)}&type=$type"
+        val rows = runCatchingExceptCancel {
+            LocalNetwork.get<List<CategoryModel>>(path).getOrThrow().data
+        }.getOrNull()
+        if (rows != null) return@withContext rows
+
+        // 兼容尚未升级的独立服务。只读取旧接口，不能把分类集合写回去。
+        val parents = list(bookID, type, "-1")
+        parents + parents.flatMap { list(bookID, type, it.remoteId) }
+    }
 
     /**
      * 获取指定账本、类型和父分类下的分类列表
@@ -47,7 +66,7 @@ object CategoryAPI {
 
         return@withContext runCatchingExceptCancel {
             val resp =
-                LocalNetwork.get<List<CategoryModel>>("category/list?book=$bookID&type=$type&parent=$parent")
+                LocalNetwork.get<List<CategoryModel>>("category/list?book=${Uri.encode(bookID)}&type=$type&parent=${Uri.encode(parent)}")
                     .getOrThrow()
             resp.data ?: emptyList()
         }.getOrElse {

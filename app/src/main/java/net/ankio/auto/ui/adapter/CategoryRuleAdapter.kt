@@ -30,7 +30,7 @@ import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
-import net.ankio.auto.ui.theme.DynamicColors
+import androidx.core.view.isVisible
 import org.ezbook.server.db.model.CategoryRuleModel
 
 /** Keep a private row pool because the listeners belong to this adapter. */
@@ -64,9 +64,6 @@ class CategoryRuleAdapter(
 
     override fun onInitViewHolder(holder: BaseViewHolder<AdapterRuleBinding, CategoryRuleModel>) {
         val binding = holder.binding
-
-        // 设置卡片背景色
-        binding.groupCard.setCardBackgroundColor(DynamicColors.SurfaceColor1)
 
         // 卡片点击事件：批量模式下用于选择，普通模式无操作
         binding.groupCard.setOnClickListener {
@@ -111,6 +108,7 @@ class CategoryRuleAdapter(
         binding.selectionCheckbox.setOnClickListener {
             val item = holder.item ?: return@setOnClickListener
             toggleSelection(item.id)
+            updateSelectionUI(binding, item.id)
         }
     }
 
@@ -120,55 +118,46 @@ class CategoryRuleAdapter(
         position: Int
     ) {
         val binding = holder.binding
+        binding.autoCreate.isVisible = data.creator != "user"
+        binding.categoryMark.isVisible = !isSelectionMode
+        binding.selectionCheckbox.isVisible = isSelectionMode
+        binding.editRule.isVisible = !isSelectionMode
+        binding.deleteData.isVisible = !isSelectionMode
+        updateSelectionUI(binding, data.id)
 
-        // 显示自动创建标识
-        binding.autoCreate.visibility = if (data.creator == "user") {
-            View.GONE
-        } else {
-            View.VISIBLE
+        if (binding.rulePreview.tag == data.element) return
+        val context = binding.root.context
+        val preview = CategoryRulePreview.parse(data.element)
+        val category = preview?.category?.takeIf { it.isNotBlank() } ?: context.getString(R.string.unknown)
+        binding.ruleCategory.text = category
+        binding.ruleBook.text = preview?.book
+        binding.ruleBook.isVisible = !preview?.book.isNullOrBlank()
+        binding.editRule.contentDescription = context.getString(R.string.rule_action_edit, category)
+        binding.deleteData.contentDescription = context.getString(R.string.rule_action_remove, category)
+        binding.selectionCheckbox.contentDescription = context.getString(R.string.rule_choose_category, category)
+        binding.ruleNote.isVisible = !preview?.remark.isNullOrBlank()
+        if (binding.ruleNote.isVisible) {
+            binding.ruleNote.text = context.getString(R.string.rule_note, preview?.remark)
         }
-
-        // 批量选择模式UI控制
-        if (isSelectionMode) {
-            binding.selectionCheckbox.visibility = View.VISIBLE
-            binding.selectionCheckbox.isChecked = selectedIds.contains(data.id)
-            binding.editRule.visibility = View.GONE
-            binding.deleteData.visibility = View.GONE
-            // 选中状态的背景高亮
-            binding.groupCard.alpha = if (selectedIds.contains(data.id)) 0.85f else 1.0f
-        } else {
-            binding.selectionCheckbox.visibility = View.GONE
-            binding.editRule.visibility = View.VISIBLE
-            binding.deleteData.visibility = View.VISIBLE
-            binding.groupCard.alpha = 1.0f
-        }
-
-        // The editor builds a view for each character. A read-only row needs one text layout.
-        with(binding.rulePreview) {
-            if (tag == data.element) return
-            val preview = CategoryRulePreview.parse(data.element)
-            val highlight = DynamicColors.Primary
-            text = if (preview == null) context.getString(R.string.unknown) else buildSpannedString {
-                append(context.getString(R.string.if_condition_true))
-                for (condition in preview.conditions) {
-                    when (condition.join) {
-                        CategoryRulePreview.Join.AND -> append(context.getString(R.string.and))
-                        CategoryRulePreview.Join.OR -> append(context.getString(R.string.or))
-                        null -> Unit
+        binding.rulePreview.isVisible = preview != null
+        binding.rulePreview.text = when {
+            preview == null -> null
+            preview.conditions.isEmpty() -> context.getString(R.string.rule_conditions_any)
+            else -> buildSpannedString {
+                val operator = context.getColor(R.color.aa_accent)
+                color(operator) { append(context.getString(R.string.rule_match_prefix)) }
+                for ((index, condition) in preview.conditions.withIndex()) {
+                    val join = when (condition.join) {
+                        CategoryRulePreview.Join.AND -> R.string.and
+                        CategoryRulePreview.Join.OR -> R.string.or
+                        null -> null
                     }
-                    color(highlight) { append(" ").append(condition.text).append(" ") }
-                }
-                append(context.getString(R.string.condition_result_book))
-                color(highlight) { append(" ").append(preview.book) }
-                append(context.getString(R.string.condition_result_category))
-                color(highlight) { append(" ").append(preview.category) }
-                append(context.getString(R.string.condition_result_remark))
-                color(highlight) {
-                    append(" ").append(preview.remark.ifEmpty { context.getString(R.string.remark_empty) })
+                    if (index > 0 && join != null) color(operator) { append(" ").append(context.getString(join)) }
+                    append(" ").append(condition.text)
                 }
             }
-            tag = data.element
         }
+        binding.rulePreview.tag = data.element
     }
 
     override fun areItemsSame(oldItem: CategoryRuleModel, newItem: CategoryRuleModel): Boolean {
@@ -195,8 +184,11 @@ class CategoryRuleAdapter(
      * 更新选中状态UI
      */
     private fun updateSelectionUI(binding: AdapterRuleBinding, id: Long) {
-        binding.selectionCheckbox.isChecked = selectedIds.contains(id)
-        binding.groupCard.alpha = if (selectedIds.contains(id)) 0.85f else 1.0f
+        val selected = isSelectionMode && selectedIds.contains(id)
+        binding.selectionCheckbox.isChecked = selected
+        binding.groupCard.setCardBackgroundColor(binding.root.context.getColor(
+            if (selected) R.color.aa_tint else R.color.aa_surface
+        ))
     }
 
     /**

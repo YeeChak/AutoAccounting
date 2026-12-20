@@ -173,7 +173,7 @@ class CategoryFragment : BaseFragment<FragmentCategoryBinding>(),
      */
     private fun initializeCategoryTabs(book: BookNameModel) {
         // 显示Tab与ViewPager
-        binding.tabLayout.visibility = View.VISIBLE
+        binding.tabFrame.visibility = View.VISIBLE
         binding.viewPager.visibility = View.VISIBLE
 
         // 解绑旧Mediator与Adapter

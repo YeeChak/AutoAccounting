@@ -19,7 +19,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.navigation.findNavController
-import com.google.android.material.color.MaterialColors
+import androidx.core.view.isVisible
 import com.google.gson.Gson
 import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterDataRuleBinding
@@ -118,6 +118,13 @@ class DataRuleAdapter(
 
         // 设置规则名称
         binding.ruleName.text = data.name
+        val context = binding.root.context
+        binding.enable.contentDescription = context.getString(R.string.rule_enable_label, data.name)
+        binding.autoRecord.contentDescription = context.getString(R.string.rule_auto_label, data.name)
+        if (!isSystemRule) {
+            binding.editButton.contentDescription = context.getString(R.string.rule_action_edit, data.name)
+            binding.deleteButton.contentDescription = context.getString(R.string.rule_action_remove, data.name)
+        }
 
         // 设置规则类型标签 - 简单的TextView，清晰地告诉用户这是什么类型的规则
         binding.ruleType.setText(if (isSystemRule) R.string.rule_type_cloud else R.string.rule_type_local)
@@ -126,7 +133,9 @@ class DataRuleAdapter(
         setDataTypeTag(binding, data.type)
 
         // 设置规则描述 - 优先使用数据库中的description字段，否则智能生成
-        binding.ruleDescription.text = generateRuleDescription(data)
+        val hint = generateRuleDescription(data)
+        binding.ruleDescription.isVisible = hint != null
+        if (hint != null) binding.ruleDescription.setText(hint)
 
         // 设置启用开关
         binding.enable.setOnCheckedChangeListener(null) // 先移除监听器避免触发
@@ -179,65 +188,22 @@ class DataRuleAdapter(
      * @param type 数据类型（app/notice/ocr）
      */
     private fun setDataTypeTag(binding: AdapterDataRuleBinding, type: String) {
-
-        when (type.lowercase()) {
-            "data" -> {
-                binding.dataType.text = fragment.getString(R.string.data_type_app)
-            }
-
-            "notice" -> {
-                binding.dataType.text = fragment.getString(R.string.data_type_notice)
-            }
-
-            "ocr" -> {
-                binding.dataType.text = fragment.getString(R.string.data_type_ocr)
-            }
-
-            else -> {
-                // 未知类型，使用默认样式
-                binding.dataType.text = ""
-            }
+        val label = when (type.lowercase()) {
+            "data" -> R.string.data_type_app
+            "notice" -> R.string.data_type_notice
+            "ocr" -> R.string.data_type_ocr
+            else -> null
         }
+        binding.dataType.isVisible = label != null
+        if (label != null) binding.dataType.setText(label)
     }
 
-    /**
-     * 生成规则描述文本
-     * 根据规则类型和应用包名智能生成带有使用提示的描述
-     *
-     * 数据结构驱动：无论是系统规则还是用户规则，都使用相同的生成逻辑
-     * 消除特殊情况：本地规则和云规则享受相同的描述生成能力
-     *
-     * @param rule 规则模型
-     * @return 描述文本
-     */
-    private fun generateRuleDescription(rule: RuleModel): String {
-        val ruleType = rule.type.lowercase()
-        val appPackage = rule.app
-
-
-        val description = when {
-            // 微信相关规则 - 提示关注公众号
-            appPackage.contains("com.tencent.mm") -> {
-                fragment.getString(R.string.rule_desc_wechat_notice, rule.name)
-            }
-
-            // 支付宝规则 - 提示保持后台运行
-            appPackage.contains("com.eg.android.AlipayGphone") -> {
-                fragment.getString(R.string.rule_desc_alipay_app, rule.name)
-            }
-
-            appPackage.contains("com.android.phone") -> {
-                fragment.getString(R.string.rule_desc_sms_hint, rule.name)
-            }
-            // 其他通知类规则 - 提示授权通知权限
-            ruleType == "notice" -> {
-                fragment.getString(R.string.rule_desc_other_notice, rule.name)
-            }
-            // 默认描述
-            else -> ""
-        }
-
-        return description
+    private fun generateRuleDescription(rule: RuleModel): Int? = when {
+        rule.type.equals("ocr", true) -> null
+        rule.app.contains("com.tencent.mm") && rule.type.equals("notice", true) -> R.string.rule_desc_wechat_notice
+        rule.app.contains("com.eg.android.AlipayGphone") -> R.string.rule_desc_alipay_app
+        rule.app.contains("com.android.phone") -> R.string.rule_desc_sms_hint
+        rule.type.equals("notice", true) -> R.string.rule_desc_other_notice
+        else -> null
     }
-
 }

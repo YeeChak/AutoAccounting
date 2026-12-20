@@ -78,6 +78,9 @@ object Db {
     suspend fun localCategory(context: Context, name: String, book: String, type: String) =
         withLocalDatabase(context) { it.categoryDao().getByName(book.ifEmpty { null }, type.ifEmpty { null }, name) }
 
+    suspend fun localCategories(context: Context, book: String, type: String) =
+        withLocalDatabase(context) { it.categoryDao().loadByBookAndType(book, type) }
+
     /**
      * 初始化数据库
      */

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- orzFly/payment-webfont-cn (CC0-1.0) · adapted for Android. See assets/licenses/account-icons.txt -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="40dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFFF" android:strokeColor="#130F2544" android:strokeWidth="1.4"
+        android:pathData="M50 1a49 49 0 1,1 0 98a49 49 0 1,1 0,-98Z" />
+    <path android:fillColor="#C70016"
+        android:pathData="M50 12.5C29.3 12.5 12.5 29.3 12.5 50C12.5 70.8 29.3 87.5 50 87.5C70.8 87.5 87.5 70.8 87.5 50C87.5 29.3 70.8 12.5 50 12.5ZM50 18.3C67.5 18.3 81.7 32.5 81.7 50C81.7 67.5 67.5 81.7 50 81.7C32.5 81.7 18.3 67.5 18.3 50C18.3 32.5 32.5 18.3 50 18.3ZM29.9 29.8V47.1H41.4V52.9H29.9V70.2H48.6V64.4H35.7V58.6H47.2V41.3H35.7V35.6H48.6V29.8H29.9V29.8ZM51.6 29.8V35.6H64.4V41.3H53V58.6H64.4V64.4H51.6V70.2H70.2V52.9H58.7V47.1H70.2V29.8H51.6V29.8Z" />
+</vector>

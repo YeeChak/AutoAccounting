@@ -30,7 +30,7 @@ class CategoryIconMoreView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
     private val binding: ComponentCategoryIconMoreBinding =
-        ComponentCategoryIconMoreBinding.inflate(LayoutInflater.from(context), this, true)
+        ComponentCategoryIconMoreBinding.inflate(LayoutInflater.from(context), this)
 
     @ColorInt
     private var primaryColor: Int = DynamicColors.Primary
@@ -38,8 +38,6 @@ class CategoryIconMoreView @JvmOverloads constructor(
     private var onPrimaryColor: Int = DynamicColors.OnPrimary
     @ColorInt
     private var secondaryColor: Int = DynamicColors.Secondary
-    @ColorInt
-    private var onSecondaryColor: Int = DynamicColors.OnSecondary
 
     init {
         parseAttributes(attrs)
@@ -75,14 +73,14 @@ class CategoryIconMoreView @JvmOverloads constructor(
     private fun applyColors() {
         // 背景：主图标与 more 使用同一背景色
         tintBackground(binding.itemImageIcon, primaryColor)
-        tintBackground(binding.ivMore, primaryColor)
+        tintBackground(binding.ivMore, context.getColor(R.color.aa_accent))
 
         // 前景：主图标与 more 都应用前景色（可由外部传入）
         ImageViewCompat.setImageTintList(
             binding.itemImageIcon,
             ColorStateList.valueOf(onPrimaryColor)
         )
-        ImageViewCompat.setImageTintList(binding.ivMore, ColorStateList.valueOf(onSecondaryColor))
+        ImageViewCompat.setImageTintList(binding.ivMore, ColorStateList.valueOf(context.getColor(R.color.aa_accent_ink)))
     }
 
     private fun tintBackground(target: View, @ColorInt color: Int) {
@@ -130,10 +128,10 @@ class CategoryIconMoreView @JvmOverloads constructor(
      * - 前景色：同时应用于主图标与 more 的前景（矢量）
      */
     fun setColor(@ColorInt background: Int, @ColorInt foreground: Int) {
+        if (primaryColor == background && onPrimaryColor == foreground) return
         primaryColor = background
         secondaryColor = background
         onPrimaryColor = foreground
-        onSecondaryColor = foreground
         applyColors()
     }
 }

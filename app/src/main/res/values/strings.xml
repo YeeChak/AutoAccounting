@@ -298,10 +298,10 @@
     <string name="data_type_app">Data</string>
     <string name="data_type_notice">Notification</string>
     <string name="data_type_ocr">OCR</string>
-    <string name="rule_desc_wechat_notice">%1$s - Follow the official account to receive notifications</string>
-    <string name="rule_desc_alipay_app">%1$s - Keep Alipay running in background for data capture</string>
-    <string name="rule_desc_sms_hint">%1$s - Enable SMS notifications from your bank</string>
-    <string name="rule_desc_other_notice">%1$s - Grant notification access or set scope to Android System</string>
+    <string name="rule_desc_wechat_notice">Follow the relevant WeChat official account to receive alerts.</string>
+    <string name="rule_desc_alipay_app">Keep Alipay running in the background to receive data.</string>
+    <string name="rule_desc_sms_hint">Enable transaction alerts by SMS with your bank.</string>
+    <string name="rule_desc_other_notice">Allow notification access or include Android System in the scope.</string>
 
     <string name="item_search">Search…</string>
     <string name="item_purchase">Purchase</string>
@@ -1218,4 +1218,22 @@
     <string name="filter_match_all">Match</string>
     <string name="bill_more_actions">Related bills</string>
     <string name="bill_status_label">Sync status</string>
+    <string name="category_fallback_other">Other</string>
+    <string name="picker_from">Transfer from</string>
+    <string name="picker_to">Transfer to</string>
+    <string name="picker_confirm_category">Use %1$s</string>
+    <string name="picker_order_hint">Hold an account to pin it. Drag the handle to reorder.</string>
+    <string name="picker_marked_account">Current account</string>
+    <string name="rule_origin">Source</string>
+    <string name="rule_kind">Type</string>
+    <string name="rule_enable_label">Enable %1$s</string>
+    <string name="rule_action_edit">Edit %1$s</string>
+    <string name="rule_action_remove">Delete %1$s</string>
+    <string name="rule_auto_label">Auto-record %1$s</string>
+    <string name="rule_filter_value">%1$s, %2$s</string>
+    <string name="rules_new">New rule</string>
+    <string name="rule_conditions_any">Always matches</string>
+    <string name="rule_match_prefix">When</string>
+    <string name="rule_choose_category">Select %1$s</string>
+    <string name="rule_note">Note: %1$s</string>
 </resources>

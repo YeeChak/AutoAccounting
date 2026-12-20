@@ -45,6 +45,8 @@ class CategorySelectorDialog internal constructor(
     context: android.content.Context
 ) : BaseSheetDialog<DialogCategorySelectBinding>(context) {
 
+    override val contentPaddingRes = R.dimen.padding
+
     private lateinit var categoryComponent: CategoryComponent
 
     private var book: String = ""
@@ -92,6 +94,10 @@ class CategorySelectorDialog internal constructor(
         super.onViewCreated(view)
 
         // 使用bindAs创建CategoryComponent实例
+        binding.pickerHeader.apply {
+            pickerTitle.setText(R.string.bill_select_category)
+            pickerClose.setOnClickListener { dismiss() }
+        }
         categoryComponent = binding.category.bindAs()
 
         // 设置账本信息
@@ -101,6 +107,9 @@ class CategorySelectorDialog internal constructor(
         categoryComponent.setOnCategorySelectedListener { parent, child ->
             parentCategory = parent
             childCategory = child
+            val name = listOfNotNull(parent?.name, child?.name).joinToString(" / ")
+            binding.button.text = if (name.isBlank()) ctx.getString(R.string.sure_msg)
+            else ctx.getString(R.string.picker_confirm_category, name)
         }
 
         binding.button.setOnClickListener {

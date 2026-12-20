@@ -1,99 +1,71 @@
 package net.ankio.auto.ui.components
 
 import android.content.Context
-import android.graphics.Color
-import android.graphics.Typeface
 import android.util.AttributeSet
-import android.view.Gravity
 import android.view.LayoutInflater
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import androidx.appcompat.widget.AppCompatImageView
-import androidx.core.view.setPadding
-import net.ankio.auto.R
+import android.view.MotionEvent
+import android.view.ViewGroup
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import net.ankio.auto.databinding.CustomNavigationRailItemBinding
 import net.ankio.auto.ui.models.RailMenuItem
-import net.ankio.auto.ui.theme.DynamicColors
 
+/** 横向应用选择条，只创建可见区域需要的按钮。 */
 class CustomNavigationRail @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
-) : LinearLayout(context, attrs, defStyleAttr) {
-
-    private val scrollView = ScrollView(context)
-    private val internalLayout = LinearLayout(context)
-    private var onItemSelectedListener: ((RailMenuItem) -> Unit)? = null
-    private var selectedView: View? = null
-
+) : RecyclerView(context, attrs, defStyleAttr) {
     init {
-        orientation = VERTICAL
-        scrollView.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
-        internalLayout.orientation = VERTICAL
-        internalLayout.gravity = Gravity.CENTER_HORIZONTAL
-        internalLayout.setPadding(dp(8))
-        scrollView.addView(internalLayout)
-        addView(scrollView)
+        layoutManager = LinearLayoutManager(context, HORIZONTAL, false)
+        itemAnimator = null
     }
 
-    fun clear() {
-        internalLayout.removeAllViews()    // 清空所有 item 视图
-        selectedView = null                // 清空选中项
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+            (canScrollHorizontally(-1) || canScrollHorizontally(1))) {
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        return super.onInterceptTouchEvent(event)
     }
 
+    internal fun showApps(items: List<RailMenuItem>, current: String, onSelect: (String) -> Unit) {
+        val index = items.indexOfFirst { it.packageName == current }.coerceAtLeast(0)
+        adapter = Apps(items, index, onSelect)
+        if (items.isNotEmpty()) {
+            scrollToPosition(index)
+            onSelect(items[index].packageName)
+        }
+    }
 
-    fun addMenuItem(item: RailMenuItem) {
-        val view = LayoutInflater.from(context)
-            .inflate(R.layout.custom_navigation_rail_item, internalLayout, false)
-        val iconView = view.findViewById<AppCompatImageView>(R.id.iconView)
-        val textView = view.findViewById<TextView>(R.id.textView)
+    private class Button(val row: CustomNavigationRailItemBinding) : ViewHolder(row.root)
 
-        iconView.setImageDrawable(item.icon)
-        textView.text = item.text
+    private inner class Apps(
+        val items: List<RailMenuItem>,
+        var selected: Int,
+        val onSelect: (String) -> Unit,
+    ) : Adapter<Button>() {
+        override fun getItemCount() = items.size
 
-        val defaultColor = DynamicColors.OnPrimaryContainer
-        val selectedColor = DynamicColors.OnSecondaryContainer
-
-        // iconView.setColorFilter(defaultColor)
-        textView.setTextColor(defaultColor)
-
-        view.setOnClickListener {
-            // 清除之前选中项的状态
-            selectedView?.apply {
-                setBackgroundColor(Color.TRANSPARENT)
-
-                findViewById<TextView>(R.id.textView)?.apply {
-                    setTextColor(defaultColor)
-                    setTypeface(null, Typeface.NORMAL) // 取消加粗
-                }
-                // 可选：图标颜色恢复
-                // findViewById<ImageView>(R.id.iconView)?.setColorFilter(defaultColor)
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Button {
+            val row = CustomNavigationRailItemBinding.inflate(LayoutInflater.from(context), parent, false)
+            val holder = Button(row)
+            row.root.setOnClickListener {
+                val index = holder.bindingAdapterPosition
+                if (index == NO_POSITION || index == selected) return@setOnClickListener
+                val previous = selected
+                selected = index
+                notifyItemChanged(previous)
+                notifyItemChanged(index)
+                smoothScrollToPosition(index)
+                onSelect(items[index].packageName)
             }
-
-            // 设置当前选中项样式
-            view.setBackgroundResource(R.drawable.rail_selected_bg)
-
-            view.findViewById<TextView>(R.id.textView)?.apply {
-                setTextColor(selectedColor)
-                setTypeface(null, Typeface.BOLD) // 加粗
-            }
-
-            // 可选：图标颜色高亮
-            // view.findViewById<ImageView>(R.id.iconView)?.setColorFilter(selectedColor)
-
-            selectedView = view
-            onItemSelectedListener?.invoke(item)
+            return holder
         }
 
-        internalLayout.addView(view)
+        override fun onBindViewHolder(holder: Button, position: Int) {
+            val app = items[position]
+            holder.row.iconView.setImageDrawable(app.icon)
+            holder.row.textView.text = app.name
+            holder.row.root.isSelected = position == selected
+        }
     }
-
-    fun setOnItemSelectedListener(listener: (RailMenuItem) -> Unit) {
-        onItemSelectedListener = listener
-    }
-
-
-    fun selectItem(index: Int): Boolean =
-        internalLayout.getChildAt(index)?.callOnClick() == true
-
-    private fun dp(px: Int): Int = (px * resources.displayMetrics.density).toInt()
 }

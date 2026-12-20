@@ -19,6 +19,8 @@ import android.app.Activity
 import android.view.View
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleService
+import androidx.annotation.StringRes
+import net.ankio.auto.R
 import net.ankio.auto.databinding.ComponentAssetBinding
 import net.ankio.auto.ui.api.BaseSheetDialog
 import net.ankio.auto.ui.api.bindAs
@@ -47,9 +49,18 @@ class AssetsSelectorDialog private constructor(
     context: android.content.Context
 ) : BaseSheetDialog<ComponentAssetBinding>(context) {
 
+    override val contentPaddingRes = R.dimen.padding
+
     private var filter: List<AssetsType> = emptyList()
     private var callback: ((AssetsModel) -> Unit)? = null
     private lateinit var assetComponent: AssetComponent
+    private var selectedName = ""
+    @StringRes private var titleRes = R.string.bill_select_account
+
+    fun setCurrentAccount(name: String, @StringRes title: Int) = apply {
+        selectedName = name
+        titleRes = title
+    }
 
     /**
      * 设置资产类型过滤
@@ -74,6 +85,12 @@ class AssetsSelectorDialog private constructor(
 
     override fun onViewCreated(view: View?) {
         super.onViewCreated(view)
+        binding.pickerHeader.apply {
+            root.visibility = View.VISIBLE
+            pickerTitle.setText(titleRes)
+            pickerClose.setOnClickListener { dismiss() }
+        }
+        binding.orderHint.visibility = View.VISIBLE
         setupAssetComponent()
     }
 
@@ -83,6 +100,7 @@ class AssetsSelectorDialog private constructor(
     private fun setupAssetComponent() {
         // 使用bindAs扩展函数创建AssetComponent实例
         assetComponent = binding.bindAs()
+        assetComponent.setCurrentAccount(selectedName)
 
         // 设置资产选择回调
         assetComponent.setOnAssetSelectedListener { asset ->

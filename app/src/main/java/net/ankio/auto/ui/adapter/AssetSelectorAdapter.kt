@@ -19,7 +19,10 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
 import androidx.core.view.isVisible
+import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterAssetListBinding
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
@@ -38,6 +41,7 @@ import org.ezbook.server.db.model.AssetsModel
  */
 class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>() {
 
+    internal var currentName = ""
     private val order = LocalAssetOrder()
     private var touchHelper: ItemTouchHelper? = null
 
@@ -186,15 +190,20 @@ class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>()
         binding.ivAssetIcon.setAssetIcon(data)
 
         // 设置资产名称
+        val current = currentName.isNotBlank() && data.name == currentName
+        binding.root.isActivated = current
+        binding.currentAccount.isVisible = current
         binding.tvAssetName.text = data.name
-        binding.pinnedLabel.isVisible = isPinned(data)
-
-        // 显示类型标签
-        binding.tvTypeLabel.text = typeNameMapper?.invoke(data.type) ?: data.type.name
-
-        // 显示货币标签
-        binding.tvCurrencyLabel.isVisible = showCurrency
-        binding.tvCurrencyLabel.text = data.currency.name
+        binding.assetDetails.text = buildSpannedString {
+            if (isPinned(data)) {
+                color(holder.context.getColor(R.color.aa_accent)) {
+                    append(holder.context.getString(R.string.asset_pinned))
+                }
+                append("  ")
+            }
+            append(typeNameMapper?.invoke(data.type) ?: data.type.name)
+            if (showCurrency) append(" · ").append(data.currency.name)
+        }
     }
 
     /**
@@ -202,7 +211,7 @@ class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>()
      * 用于 DiffUtil 计算差异
      */
     override fun areItemsSame(oldItem: AssetsModel, newItem: AssetsModel): Boolean {
-        return oldItem.id == newItem.id
+        return oldItem === newItem || (oldItem.id > 0 && oldItem.id == newItem.id)
     }
 
     /**

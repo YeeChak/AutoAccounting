@@ -17,8 +17,6 @@ package net.ankio.auto.ui.fragment
 
 import android.os.Bundle
 import android.view.View
-import androidx.core.view.doOnLayout
-import androidx.core.view.updatePadding
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -228,24 +226,13 @@ class CategoryRulePageFragment :
         setupAddButton()
         setupBatchDeleteButton()
         setupBatchToolbar()
-        positionActions()
+        showActions()
     }
 
-    /** Leave enough scroll range for the last edit button and the first checkbox. */
-    private fun positionActions() {
-        val list = binding.statusPage.contentView!!
-        val batch = isBatchDeleteMode
-        binding.batchToolbar.visibility = if (batch) View.VISIBLE else View.GONE
-        binding.bottomButtonGroup.visibility = if (batch) View.GONE else View.VISIBLE
-        val actions = if (batch) binding.batchToolbar else binding.bottomButtonGroup
-        actions.doOnLayout {
-            if (it.visibility != View.VISIBLE) return@doOnLayout
-            list.clipToPadding = false
-            list.updatePadding(
-                top = if (batch) it.bottom else 0,
-                bottom = if (batch) 0 else (it.parent as View).height - it.top
-            )
-        }
+    private fun showActions() {
+        binding.batchToolbar.visibility = if (isBatchDeleteMode) View.VISIBLE else View.GONE
+        binding.ruleActions.visibility = if (isBatchDeleteMode) View.GONE else View.VISIBLE
+        if (isBatchDeleteMode) updateBatchDeleteUI(categoryRuleAdapter.selectedIds.size)
     }
 
     override fun onReturnToView() {
@@ -304,7 +291,7 @@ class CategoryRulePageFragment :
         isBatchDeleteMode = true
         categoryRuleAdapter.isSelectionMode = true
 
-        positionActions()
+        showActions()
 
         // 禁用拖拽排序
         itemTouchHelper.attachToRecyclerView(null)
@@ -319,7 +306,7 @@ class CategoryRulePageFragment :
         isBatchDeleteMode = false
         categoryRuleAdapter.isSelectionMode = false
 
-        positionActions()
+        showActions()
 
         // 恢复拖拽排序
         val recyclerView = binding.statusPage.contentView!!
@@ -338,7 +325,7 @@ class CategoryRulePageFragment :
 
         // 更新全选按钮文本
         val totalCount = categoryRuleAdapter.itemCount
-        binding.selectAllButton.text = if (selectedCount == totalCount) {
+        binding.selectAllButton.text = if (totalCount > 0 && selectedCount == totalCount) {
             getString(R.string.cancel_select_all)
         } else {
             getString(R.string.select_all)

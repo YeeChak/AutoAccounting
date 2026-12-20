@@ -12,99 +12,101 @@
   ~  See the License for the specific language governing permissions and
   ~   limitations under the License.
   -->
-
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/groupCard"
-    style="?attr/materialCardViewElevatedStyle"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginTop="@dimen/padding"
-    android:layout_marginStart="@dimen/padding"
-    android:layout_marginEnd="@dimen/padding"
-    app:cardBackgroundColor="?attr/colorSurfaceContainer"
-    app:cardCornerRadius="@dimen/radius"
-    app:cardElevation="0dp">
+    style="@style/AaRuleCard">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <!-- 批量选择复选框 -->
-        <com.google.android.material.checkbox.MaterialCheckBox
-            android:id="@+id/selectionCheckbox"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="@dimen/padding"
-            android:visibility="gone" />
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="14dp">
 
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_margin="@dimen/padding"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/rulePreview"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:padding="@dimen/padding"
-                android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
-                android:lineSpacingExtra="3dp"
-                android:textColor="?attr/colorOnSurface" />
-
-        <LinearLayout
-            android:id="@+id/status_bar"
             android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginLeft="@dimen/padding"
-            android:layout_marginRight="@dimen/padding"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            android:gravity="center_vertical">
+            <ImageView
+                android:id="@+id/category_mark"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/aa_icon_tile"
+                android:backgroundTint="@color/aa_tint"
+                android:importantForAccessibility="no"
+                android:padding="9dp"
+                android:src="@drawable/aa_category"
+                app:tint="@color/aa_accent" />
 
-            <com.google.android.material.chip.Chip
-                android:id="@+id/auto_create"
-                style="@style/Widget.Material3.Chip.Filter.Elevated"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:checked="true"
-                android:enabled="false"
-                android:text="@string/auto_create"
-                app:ensureMinTouchTargetSize="true" />
+            <com.google.android.material.checkbox.MaterialCheckBox
+                android:id="@+id/selectionCheckbox"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:visibility="gone" />
 
-            <View
+            <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/rule_category"
+                    style="@style/AaHeading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <TextView
+                    android:id="@+id/rule_book"
+                    style="@style/AaCaption"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp" />
+            </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
-
                 android:id="@+id/editRule"
-                style="?attr/materialIconButtonFilledTonalStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                    android:contentDescription="@string/edit"
-                    app:icon="@drawable/icon_edit"
-
-                tools:ignore="RelativeOverlap" />
-
+                style="@style/AaIconButton"
+                android:contentDescription="@string/rule_edit_rule"
+                app:icon="@drawable/aa_pencil"
+                app:iconTint="@color/aa_accent" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/deleteData"
-                style="?attr/materialIconButtonFilledStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-
-                    android:contentDescription="@string/delete"
-                    app:icon="@drawable/icon_delete" />
+                style="@style/AaIconButton"
+                android:contentDescription="@string/delete_rule_title"
+                app:icon="@drawable/aa_trash" />
         </LinearLayout>
 
-        </LinearLayout>
+        <TextView
+            android:id="@+id/rulePreview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:layout_marginEnd="6dp"
+            android:lineSpacingExtra="3dp"
+            android:textColor="@color/aa_ink"
+            android:textSize="14sp" />
 
+        <TextView
+            android:id="@+id/rule_note"
+            style="@style/AaCaption"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:layout_marginEnd="6dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/auto_create"
+            style="@style/AaMeta"
+            android:layout_marginTop="8dp"
+            android:text="@string/auto_create" />
     </LinearLayout>
-
 </com.google.android.material.card.MaterialCardView>

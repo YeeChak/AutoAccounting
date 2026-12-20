@@ -135,8 +135,7 @@ suspend fun ImageView.setCategoryIcon(
  * @param assetsModel 资产数据模型
  */
 fun ImageView.setAssetIcon(assetsModel: AssetsModel) {
-    val icon = assetsModel.icon
-    this.load(icon, R.drawable.default_asset)
+    setAccountIcon(assetsModel.name, assetsModel.icon)
 }
 
 /**
@@ -152,7 +151,24 @@ fun ImageView.setAssetIcon(uri: String) {
  * @param name 资产名称
  */
 suspend fun ImageView.setAssetIconByName(name: String) {
-    val asset = AssetsAPI.getByName(name)
-    val icon = asset?.icon ?: ""
-    this.load(icon, R.drawable.default_asset)
+    setAccountIcon(name)
+    if (name.isBlank()) return
+    val icon = AssetsAPI.getByName(name)?.icon
+    if (!icon.isNullOrBlank() && getTag(R.id.account_icon_name) == name) {
+        setAccountIcon(name, icon)
+    }
+}
+
+/** Bind immediately, then let an explicitly chosen icon take precedence. */
+internal fun ImageView.setAccountIcon(name: String, icon: String? = null) {
+    setTag(R.id.account_icon_name, name)
+    val bundled = icon?.let(AccountIcons::bundled)
+    if (icon.isNullOrBlank() || bundled != null) {
+        // An older remote icon must not replace this row after recycling.
+        Glide.with(this).clear(this)
+        setImageResource(bundled ?: AccountIcons.forName(name))
+        return
+    }
+    val fallback = AccountIcons.forName(name)
+    Glide.with(this).load(icon).placeholder(fallback).error(fallback).into(this)
 }

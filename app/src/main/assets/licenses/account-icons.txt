@@ -1,0 +1,18 @@
+AutoAccounting account icons
+
+Bank symbols
+Source: orzFly/payment-webfont-cn, selection.json
+https://github.com/orzfly/payment-webfont-cn
+Git blob 42d57a9f9461f3f8a18d579eae77b32a8104046b
+License: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+Symbols: icbc, abchina, boc, ccb, cmbchina, bankcomm, psbc, cncb, spd, qilu.
+The symbols are extracted from the wordmarks and simplified, recolored, centered and scaled for Android.
+
+WeChat Pay and Alipay
+Source: Remix Icon v4.6.0, icons/Logos/wechat-pay-fill.svg and alipay-fill.svg
+https://github.com/Remix-Design/RemixIcon/tree/v4.6.0
+Copyright Remix Design and contributors. Apache License, Version 2.0 (see RemixIcon-Apache-2.0.txt).
+Converted to Android VectorDrawable, recolored and scaled with a circular background.
+
+Brand names and logos belong to their respective owners. They identify accounts locally and
+do not imply any association with or endorsement by those organizations.

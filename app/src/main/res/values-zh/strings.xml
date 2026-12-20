@@ -295,10 +295,10 @@
     <string name="data_type_app">数据</string>
     <string name="data_type_notice">通知</string>
     <string name="data_type_ocr">OCR</string>
-    <string name="rule_desc_wechat_notice">%1$s - 需关注对应的公众号以接收通知</string>
-    <string name="rule_desc_alipay_app">%1$s - 需保持支付宝后台运行以抓取数据</string>
-    <string name="rule_desc_sms_hint">%1$s - 需开通银行短信提醒服务</string>
-    <string name="rule_desc_other_notice">%1$s - 需授权通知权限或设置作用域为安卓系统</string>
+    <string name="rule_desc_wechat_notice">关注对应的公众号，才能收到交易通知。</string>
+    <string name="rule_desc_alipay_app">允许支付宝在后台运行，以便获取交易数据。</string>
+    <string name="rule_desc_sms_hint">请先开通银行短信提醒。</string>
+    <string name="rule_desc_other_notice">允许通知访问，或将作用域设为安卓系统。</string>
 
     <string name="title_category_map">分类映射</string>
     <string name="add_category_map">添加分类映射：%s</string>
@@ -1182,4 +1182,22 @@
     <string name="filter_match_all">匹配状态</string>
     <string name="bill_more_actions">关联账单</string>
     <string name="bill_status_label">同步状态</string>
+    <string name="category_fallback_other">其他</string>
+    <string name="picker_from">选择转出账户</string>
+    <string name="picker_to">选择转入账户</string>
+    <string name="picker_confirm_category">确认 · %1$s</string>
+    <string name="picker_order_hint">长按置顶，拖动右侧手柄排序</string>
+    <string name="picker_marked_account">当前账户</string>
+    <string name="rule_origin">来源</string>
+    <string name="rule_kind">类型</string>
+    <string name="rule_enable_label">启用%1$s</string>
+    <string name="rule_action_edit">编辑%1$s</string>
+    <string name="rule_action_remove">删除%1$s</string>
+    <string name="rule_auto_label">自动记录%1$s</string>
+    <string name="rule_filter_value">%1$s，%2$s</string>
+    <string name="rules_new">新建规则</string>
+    <string name="rule_conditions_any">始终匹配</string>
+    <string name="rule_match_prefix">当</string>
+    <string name="rule_choose_category">选中%1$s</string>
+    <string name="rule_note">备注 · %1$s</string>
 </resources>
