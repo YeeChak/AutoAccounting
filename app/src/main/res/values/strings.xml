@@ -960,6 +960,7 @@
 <!-- AI Summary 相关字符串 -->
     <string name="ai_summary_title">AI Analysis</string><!-- Statistics page -->
     <string name="stat_title">Statistics</string>
+    <string name="stat_date_range">Select date range</string>
 <!-- JS Editor UI Strings -->
     <string name="js_executing">Executing…</string>
     <string name="js_execution_result">Execution Result</string>

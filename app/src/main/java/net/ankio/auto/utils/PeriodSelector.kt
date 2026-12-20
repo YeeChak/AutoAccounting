@@ -64,6 +64,19 @@ object PeriodSelector {
         currentEnd: Long = 0L,
         onSelected: (startTime: Long, endTime: Long, label: String) -> Unit
     ) {
+        val current = if (currentStart == 0L && currentEnd == 0L) null
+        else PeriodData(Period.CUSTOM, currentStart, currentEnd, "")
+        showPeriod(context, anchorView, current) {
+            onSelected(it.startTime, it.endTime, it.displayName)
+        }
+    }
+
+    fun showPeriod(
+        context: Context,
+        anchorView: View,
+        current: PeriodData?,
+        onSelected: (PeriodData) -> Unit
+    ) {
         val periodMap = mapOf(
             context.getString(R.string.period_last_week) to Period.LAST_WEEK,
             context.getString(R.string.period_last_30_days) to Period.LAST_30_DAYS,
@@ -76,17 +89,19 @@ object PeriodSelector {
         ListPopupUtilsGeneric.create<Period>(context)
             .setAnchor(anchorView)
             .setList(periodMap)
+            .apply { current?.let { setSelectedValue(it.type) } }
             .setSymbol { period ->
                 if (period == Period.CUSTOM) MenuSymbol(R.drawable.aa_sliders, TileTone.Violet)
                 else MenuSymbol(R.drawable.aa_time)
             }
             .setOnItemClick { _, _, period ->
                 if (period == Period.CUSTOM) {
-                    showCustomRangePicker(context, currentStart, currentEnd, onSelected)
+                    showCustomRangePicker(
+                        context, current?.startTime ?: 0L, current?.endTime ?: 0L
+                    ) { start, end, label -> onSelected(PeriodData(period, start, end, label)) }
                     return@setOnItemClick
                 }
-                val periodData = calculatePeriodData(context, period)
-                onSelected(periodData.startTime, periodData.endTime, periodData.displayName)
+                onSelected(calculatePeriodData(context, period))
             }
             .show()
     }

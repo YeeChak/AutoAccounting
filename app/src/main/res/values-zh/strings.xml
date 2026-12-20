@@ -847,6 +847,7 @@
 
     <!-- 统计页面 -->
     <string name="stat_title">统计</string>
+    <string name="stat_date_range">选择统计时间</string>
 
     <!-- 周期选择 -->
     <string name="period_last_week">最近一周</string>

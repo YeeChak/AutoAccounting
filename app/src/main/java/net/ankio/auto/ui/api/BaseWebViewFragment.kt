@@ -75,7 +75,7 @@ abstract class BaseWebViewFragment<VB : ViewBinding> : BaseFragment<VB>() {
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    if (!isWebViewReady) {
+                    if (!isWebViewReady && uiReady() && view === getWebView()) {
                         isWebViewReady = true
                         injectMaterialColors()
                         onWebViewReady()
@@ -153,16 +153,19 @@ abstract class BaseWebViewFragment<VB : ViewBinding> : BaseFragment<VB>() {
             })();
         """.trimIndent()
 
-        getWebView().evaluateJavascript(js) {
+        val webView = getWebView()
+        webView.evaluateJavascript(js) {
             // 颜色注入并渲染后显示 WebView
-            getWebView().visibility = View.VISIBLE
+            if (uiReady() && webView === getWebView()) webView.visibility = View.VISIBLE
         }
         Logger.d("[BaseWebView] Material 3 颜色已注入")
     }
 
     override fun onDestroyView() {
+        isWebViewReady = false
         try {
             getWebView().apply {
+                webViewClient = WebViewClient()
                 stopLoading()
                 loadDataWithBaseURL(null, "", "text/html", "utf-8", null)
                 clearHistory()

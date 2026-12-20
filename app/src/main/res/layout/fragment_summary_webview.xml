@@ -17,12 +17,13 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/aa_canvas"
     android:fitsSystemWindows="true">
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/colorSurface"
+        android:background="@color/aa_canvas"
         app:liftOnScroll="true"
         app:liftOnScrollTargetViewId="@id/webView"
         android:fitsSystemWindows="true">
@@ -35,6 +36,9 @@
             android:tag="back_button"
             app:menu="@menu/summary_menu"
             app:navigationIcon="@drawable/aa_back"
+            app:subtitleCentered="true"
+            app:subtitleTextAppearance="@style/AaCaption"
+            app:subtitleTextColor="@color/aa_secondary"
             app:title="@string/stat_title" />
 
     </com.google.android.material.appbar.AppBarLayout>
@@ -47,6 +51,8 @@
 
         <WebView
             android:id="@+id/webView"
+            android:background="@color/aa_canvas"
+            android:saveEnabled="false"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
 

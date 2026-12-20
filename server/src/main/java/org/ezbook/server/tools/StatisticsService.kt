@@ -26,8 +26,6 @@ import kotlin.math.abs
  */
 object StatisticsService {
 
-    private const val DAYS_IN_MONTH = 31L
-    private const val DAYS_IN_YEAR = 365L
     /**
      * 为WebView生成完整的消费分析数据
      * 返回Map格式，供summary.html使用
@@ -38,18 +36,16 @@ object StatisticsService {
         period: String
     ): Map<String, Any?> {
         val dao = Db.get().billInfoDao()
-        val periodDays = ((endTime - startTime) / (24L * 3600_000L)).coerceAtLeast(1)
+        val window = SummaryPeriod(startTime, endTime)
+        val periodDays = window.days
 
         // 查询本期数据
-        val totalIncome = dao.getMonthlyIncome(startTime, endTime)
-        val totalExpense = dao.getMonthlyExpense(startTime, endTime)
+        val totalIncome = dao.getMonthlyIncome(startTime, window.endExclusive)
+        val totalExpense = dao.getMonthlyExpense(startTime, window.endExclusive)
         val netIncome = totalIncome - totalExpense
 
-        // 查询上期数据（用于同比）
-        val duration = endTime - startTime
-        val prevStart = startTime - duration
-        val prevIncome = dao.getMonthlyIncome(prevStart, startTime)
-        val prevExpense = dao.getMonthlyExpense(prevStart, startTime)
+        val prevIncome = dao.getMonthlyIncome(window.previousStart, window.previousEndExclusive)
+        val prevExpense = dao.getMonthlyExpense(window.previousStart, window.previousEndExclusive)
 
         // 查询分类统计（查询后删掉父类，仅保留子类；无子类则保留原分类）
         val expenseCategoryRows = dao.getExpenseCategoryStats(startTime, endTime)
@@ -59,6 +55,9 @@ object StatisticsService {
             .map { it.copy(cateName = it.cateName.removeParent()) }
         val incomeCategories = incomeCategoryRows
             .map { it.copy(cateName = it.cateName.removeParent()) }
+
+        // 退款单没有原支出的分类，分类和消费规律都使用退款前的支出。
+        val grossExpense = expenseCategories.sumOf { it.amount }
 
         // 查询商户统计
         val topMerchants = dao.getExpenseShopStats(startTime, endTime).take(20)
@@ -80,7 +79,10 @@ object StatisticsService {
         val dailyIncomeFreq = if (periodDays > 0) totalIncomeCount / periodDays.toDouble() else 0.0
 
         // 收支趋势（服务端预聚合）
-        val trendData = buildTrendData(startTime, endTime, periodDays)
+        val trendData = window.trend(
+            if (window.daily) dao.getSimpleDailyTrend(startTime, endTime)
+            else dao.getSimpleMonthlyTrend(startTime, endTime)
+        )
 
         // 24小时消费分布（服务端预聚合）
         val hourStats = buildHourStats(startTime, endTime)
@@ -102,20 +104,20 @@ object StatisticsService {
 
         // 分类洞察（服务端预计算）
         val categoryInsight =
-            buildCategoryInsight(expenseCategories, incomeCategories, totalExpense, totalIncome)
+            buildCategoryInsight(expenseCategories, incomeCategories, grossExpense, totalIncome)
 
         // 消费洞察（服务端预计算）
         val insights = buildInsightsData(
             startTime,
             endTime,
             expenseCategories,
-            totalExpense,
+            grossExpense,
             netIncome,
             totalIncome,
             periodDays
         )
 
-        // 构建数据结构（与summary.html的defaultData格式一致）
+        // 供本地统计页使用，仅返回汇总数据。
         return mapOf(
             "period" to period,
             "periodDays" to periodDays,
@@ -132,7 +134,7 @@ object StatisticsService {
                 mapOf(
                     "category" to it.cateName,
                     "amount" to it.amount,
-                    "percentage" to if (totalExpense > 0) (it.amount / totalExpense * 100) else 0.0,
+                    "percentage" to if (grossExpense > 0) (it.amount / grossExpense * 100) else 0.0,
                     "count" to it.count,
                     "avgPerDay" to (it.amount / periodDays)
                 )
@@ -203,52 +205,9 @@ object StatisticsService {
      * 计算同比变化百分比文本
      */
     private fun formatChange(current: Double, last: Double): String {
-        if (last == 0.0) return if (current > 0) "+100%" else "0%"
-        val change = ((current - last) / last * 100)
+        if (last == 0.0) return if (current == 0.0) "0%" else "—"
+        val change = ((current - last) / abs(last) * 100)
         return String.format(Locale.US, "%+.1f%%", change)
-    }
-
-    /**
-     * 构建趋势数据（按日/按月/按年）
-     */
-    private suspend fun buildTrendData(
-        startTime: Long,
-        endTime: Long,
-        periodDays: Long
-    ): Map<String, Any?> {
-        val dao = Db.get().billInfoDao()
-
-        return when {
-            periodDays > DAYS_IN_YEAR -> {
-                val monthly = dao.getSimpleMonthlyTrend(startTime, endTime)
-                val yearMap = mutableMapOf<String, Pair<Double, Double>>()
-                monthly.forEach { row ->
-                    val year = row.day.take(4)
-                    val current = yearMap[year] ?: (0.0 to 0.0)
-                    yearMap[year] = current.first + row.income!! to current.second + row.expense!!
-                }
-                val labels = yearMap.keys.sorted()
-                val incomes = labels.map { yearMap[it]?.first ?: 0.0 }
-                val expenses = labels.map { yearMap[it]?.second ?: 0.0 }
-                mapOf("labels" to labels, "incomes" to incomes, "expenses" to expenses)
-            }
-
-            periodDays > DAYS_IN_MONTH -> {
-                val monthly = dao.getSimpleMonthlyTrend(startTime, endTime)
-                val labels = monthly.map { it.day }
-                val incomes = monthly.map { it.income }
-                val expenses = monthly.map { it.expense }
-                mapOf("labels" to labels, "incomes" to incomes, "expenses" to expenses)
-            }
-
-            else -> {
-                val daily = dao.getSimpleDailyTrend(startTime, endTime)
-                val labels = daily.map { it.day }
-                val incomes = daily.map { it.income }
-                val expenses = daily.map { it.expense }
-                mapOf("labels" to labels, "incomes" to incomes, "expenses" to expenses)
-            }
-        }
     }
 
     /**
@@ -422,7 +381,7 @@ object StatisticsService {
                 mapOf(
                     "name" to cat.cateName,
                     "value" to (cat.amount * 1.5),
-                    "color" to colors[abs(cat.cateName.hashCode()) % colors.size]
+                    "color" to colors[cat.cateName.hashCode().mod(colors.size)]
                 )
             )
         }
@@ -544,8 +503,8 @@ object StatisticsService {
         val avgFreq = if (periodDays > 0) totalExpenseCount / periodDays.toDouble() else 0.0
 
         when {
-            savingsRate > 30 -> tags.add(mapOf("text" to "储蓄达人", "class" to "tag-success"))
-            savingsRate < 10 -> tags.add(mapOf("text" to "月光族", "class" to "tag-danger"))
+            totalIncome > 0 && savingsRate > 30 -> tags.add(mapOf("text" to "储蓄达人", "class" to "tag-success"))
+            totalIncome > 0 && savingsRate < 10 -> tags.add(mapOf("text" to "结余率低于 10%", "class" to "tag-danger"))
         }
 
         when {

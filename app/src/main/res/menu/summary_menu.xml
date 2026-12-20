@@ -16,12 +16,13 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
         android:id="@+id/action_privacy_mode"
-        android:icon="@drawable/ic_visibility"
-        android:showAsAction="ifRoom"
-        android:title="@string/setting_privacy" />
+        android:icon="@drawable/aa_show"
+        android:title="@string/home_hide_totals"
+        android:iconTint="@color/aa_ink"
+        android:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_filter_period"
-        android:icon="@drawable/ic_date_range"
-        android:showAsAction="ifRoom"
-        android:title="@string/period_custom_range" />
+        android:icon="@drawable/aa_calendar"
+        android:title="@string/stat_date_range"
+        android:showAsAction="ifRoom" />
 </menu>
