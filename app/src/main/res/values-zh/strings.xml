@@ -703,8 +703,6 @@
     <string name="setting_category_prompt_management">提示词管理</string>
     <string name="setting_category_advanced_features_settings">高级功能</string>
     <string name="setting_category_app_info">应用信息</string>
-    <string name="setting_category_community">交流社区</string>
-    <string name="setting_category_author">作者信息</string>
 
     <!-- 更新设置 -->
     <string name="setting_auto_check_app_update">自动检查应用更新</string>
@@ -953,11 +951,6 @@
     <string name="canary_warning_confirm">我了解</string>
     <string name="canary_warning_enable_debug">启用调试模式</string>
 
-    <!-- 帮助文档提醒（与「关于 → 官网」同一链接） -->
-    <string name="help_doc_reminder_title">阅读使用文档</string>
-    <string name="help_doc_reminder_message">建议先阅读官方用户手册，了解工作模式与记账配置后再使用本应用。</string>
-    <string name="help_doc_reminder_positive">查看文档</string>
-    <string name="help_doc_reminder_negative">稍后</string>
 
     <!-- JS编辑器相关 -->
     <string name="js_executing">执行中…</string>
@@ -1037,7 +1030,7 @@
     <string name="setting_desc_system">外观、更新与高级选项</string>
 
     <string name="setting_title_about">关于应用</string>
-    <string name="setting_desc_about">版本信息、社区与作者</string>
+    <string name="setting_desc_about">版本、源代码与开源许可</string>
 
     <!-- Pro激活相关 -->
     <string name="pro_rule_update_plan">规则更新计划</string>
@@ -1051,18 +1044,7 @@
 
     <!-- 关于应用相关 -->
     <string name="setting_open_source_code">源代码</string>
-    <string name="setting_official_website">官网</string>
     <string name="setting_activation_code">激活记录</string>
-    <string name="setting_update_log">更新日志</string>
-    <string name="setting_forum">论坛</string>
-    <string name="setting_qq_group">QQ群</string>
-    <string name="setting_telegram">Telegram</string>
-    <string name="setting_author_blog">博客</string>
-    <string name="setting_author_github">Github</string>
-    <string name="setting_author_contact">联系方式</string>
-    <string name="setting_author_coolapk">酷安</string>
-    <string name="setting_author_wechat">微信公众号</string>
-    <string name="setting_author_bilibili">哔哩哔哩</string>
 
     <!-- 规则编辑器 -->
     <string name="rule_parse_form_failed">解析表单数据失败</string>
@@ -1200,4 +1182,6 @@
     <string name="rule_match_prefix">当</string>
     <string name="rule_choose_category">选中%1$s</string>
     <string name="rule_note">备注 · %1$s</string>
+    <string name="setting_license">开源许可</string>
+    <string name="setting_project_credit">GPL-3.0 · 基于 AutoAccountingOrg/AutoAccounting</string>
 </resources>

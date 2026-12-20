@@ -77,7 +77,7 @@ object AppUpdateHelper {
         val update = withIO {
             val json = AppAPI.lastVer()
             try {
-                VersionUtils.fromJSON(json)
+                VersionUtils.fromJSON(json, includeLog = false)
             } catch (_: NullPointerException) {
                 val channel = PrefManager.appChannel
                 CacheManager.remove("app_version_${channel}")
@@ -105,7 +105,7 @@ object AppUpdateHelper {
         val update = withIO {
             val json = AppAPI.lastVer()
             try {
-                VersionUtils.fromJSON(json)
+                VersionUtils.fromJSON(json, includeLog = false)
             } catch (_: NullPointerException) {
                 val channel = PrefManager.appChannel
                 CacheManager.remove("app_version_${channel}")
@@ -137,4 +137,4 @@ object AppUpdateHelper {
                 .show()
         }
     }
-} 
+}

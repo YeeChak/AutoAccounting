@@ -36,7 +36,7 @@
             app:layout_constraintEnd_toStartOf="@+id/update"
             app:layout_constraintStart_toEndOf="@+id/name"
             app:layout_constraintTop_toTopOf="parent"
-            tools:text="1.0.2 long version name  long version name  long version name long version name long version name long version name long version name long version name" />
+            tools:text="新增转账识别规则" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/update"
@@ -63,20 +63,18 @@
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <ScrollView
+        android:id="@+id/update_details"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/one_padding"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/date">
+        android:visibility="gone"
+        tools:visibility="visible">
 
         <TextView
             android:id="@+id/updateInfo"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-
-            tools:text="xxxxx更新日志xxxxxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志xxxxx更新日志" />
+            tools:text="新增转账识别规则" />
     </ScrollView>
 
 </LinearLayout>

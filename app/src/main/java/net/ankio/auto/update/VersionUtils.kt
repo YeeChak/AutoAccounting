@@ -55,10 +55,10 @@ object VersionUtils {
     }
 
 
-    fun fromJSON(jsonObject: JsonObject?): UpdateModel? {
+    fun fromJSON(jsonObject: JsonObject?, includeLog: Boolean = true): UpdateModel? {
         if (jsonObject == null) return null
         return UpdateModel(
-            jsonObject.get("log").asString,
+            if (includeLog) jsonObject.get("log").asString else "",
             jsonObject.get("date").asString,
             jsonObject.get("version").asString,
             // downloadUrl 仅应用更新接口返回（规则接口没有），缺失时安全降级为空串

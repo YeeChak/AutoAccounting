@@ -20,7 +20,6 @@ import com.google.gson.JsonObject
 import net.ankio.auto.http.GitHubAPI
 import net.ankio.auto.utils.DateUtils
 import net.ankio.auto.utils.PrefManager
-import org.markdownj.MarkdownProcessor
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -45,7 +44,7 @@ object AppAPI {
      * - 缓存30分钟，避免频繁请求服务器
      * - 网络请求失败时仍返回缓存数据（如果存在）
      *
-     * 返回的 JSON 形如 `{version, date, log, downloadUrl}`，由 [net.ankio.auto.update.VersionUtils.fromJSON] 解析。
+     * 返回的 JSON 形如 `{version, date, downloadUrl}`，由 [net.ankio.auto.update.VersionUtils.fromJSON] 解析。
      *
      * @param forceRefresh 是否强制刷新缓存（用于强制更新场景）
      */
@@ -79,7 +78,6 @@ object AppAPI {
     /**
      * 把 GitHub Release 映射成更新对话框所需的结构。
      *
-     * - `log`：Release body 是 Markdown，转成 HTML 供 UpdateDialog 渲染
      * - `date`：`published_at`（UTC）格式化为本地时间
      * - `downloadUrl`：APK 资源地址，经镜像加速封装后下载更快
      */
@@ -92,7 +90,6 @@ object AppAPI {
         return JsonObject().apply {
             addProperty("version", release.getAsString("tag_name"))
             addProperty("date", formatDate(release.getAsString("published_at")))
-            addProperty("log", MarkdownProcessor().markdown(release.getAsString("body")))
             addProperty(
                 "downloadUrl",
                 if (githubUrl.isNullOrEmpty()) "" else GitHubAPI.mirrorUrl(githubUrl)

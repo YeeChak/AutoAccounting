@@ -1042,14 +1042,6 @@ object PrefManager {
         get() = getString("bill_export_token", "")
         set(value) = putString("bill_export_token", value.trim())
 
-    /**
-     * 是否已通过应用内入口打开过帮助文档（与「关于 → 官网」同一地址）。
-     * 为 true 时首页不再弹出阅读文档提醒。
-     */
-    var helpDocumentationOpened: Boolean
-        get() = getBoolean("help_documentation_opened", false)
-        set(value) = putBoolean("help_documentation_opened", value)
-
     // -------- 更新渠道常量 --------
     /** 更新渠道：稳定版（正常发布的版本，对应 GitHub 非预发布 Release） */
     const val CHANNEL_STABLE = "stable"

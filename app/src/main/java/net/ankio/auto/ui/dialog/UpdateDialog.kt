@@ -16,6 +16,7 @@
 package net.ankio.auto.ui.dialog
 
 import android.view.View
+import androidx.core.view.isVisible
 import net.ankio.auto.databinding.DialogUpdateBinding
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.api.BaseSheetDialog
@@ -25,7 +26,7 @@ import rikka.html.text.toHtml
 /**
  * 更新对话框
  *
- * 用于显示应用或规则的更新信息，包括版本号、更新日志和更新操作
+ * 显示版本和日期，仅在规则有变更说明时展开详情。
  *
  * 使用方式：
  * ```kotlin
@@ -94,7 +95,8 @@ class UpdateDialog internal constructor(
     private fun updateUI() {
         updateModel?.let { model ->
             binding.version.text = model.version
-            binding.updateInfo.text = model.log.toHtml()
+            binding.updateDetails.isVisible = model.log.isNotBlank()
+            binding.updateInfo.text = model.log.takeIf { it.isNotBlank() }?.toHtml()
             binding.date.text = model.date
         }
 

@@ -774,11 +774,6 @@
     <string name="canary_warning_confirm">I understand</string>
     <string name="canary_warning_enable_debug">Enable Debug Mode</string>
 
-    <!-- Help documentation reminder (same URL as About → Official Website) -->
-    <string name="help_doc_reminder_title">Read the documentation</string>
-    <string name="help_doc_reminder_message">We recommend reading the official guide first to learn about work modes and bookkeeping setup.</string>
-    <string name="help_doc_reminder_positive">Open docs</string>
-    <string name="help_doc_reminder_negative">Later</string>
 
     <!-- 设置项标题和摘要 -->
     <string name="setting_auto_group">Automatic deduplication</string>
@@ -951,8 +946,6 @@
     <string name="setting_category_prompt_management">Prompt Management</string>
     <string name="setting_category_advanced_features_settings">Advanced Features</string>
     <string name="setting_category_app_info">App Info</string>
-    <string name="setting_category_community">Community</string>
-    <string name="setting_category_author">Author Info</string>
 
     <!-- 保留的旧字符串（兼容性） -->
 
@@ -1056,7 +1049,7 @@
     <string name="setting_desc_system">Appearance, updates and advanced options</string>
 
     <string name="setting_title_about">About App</string>
-    <string name="setting_desc_about">Version, community and credits</string>
+    <string name="setting_desc_about">Version, source code and license</string>
 
     <!-- Pro Activation Related -->
     <string name="pro_rule_update_plan">Rule Update Plan</string>
@@ -1070,31 +1063,10 @@
 
     <!-- About App Related -->
     <string name="setting_open_source_code">Open Source</string>
-    <string name="setting_open_source_code_url" translatable="false">https://github.com/AutoAccountingOrg/AutoAccounting</string>
-    <string name="setting_official_website">Official Website</string>
-    <string name="setting_official_website_url" translatable="false">https://ez-book.org</string>
+    <string name="setting_open_source_code_url" translatable="false">https://github.com/YeeChak/AutoAccounting</string>
+    <string name="setting_project_name" translatable="false">YeeChak/AutoAccounting</string>
     <string name="setting_activation_code">Activation Code</string>
     <string name="setting_activation_code_url" translatable="false">https://license.ez-book.org/search</string>
-    <string name="setting_update_log">Update Log</string>
-    <string name="setting_update_log_url" translatable="false">https://github.com/AutoAccountingOrg/AutoAccounting/releases</string>
-    <string name="setting_forum">Forum</string>
-    <string name="setting_forum_url" translatable="false">https://forum.ez-book.org</string>
-    <string name="setting_qq_group">QQ Group</string>
-    <string name="setting_qq_group_url" translatable="false">https://qm.qq.com/q/dnM8WvrpTO</string>
-    <string name="setting_telegram">Telegram</string>
-    <string name="setting_telegram_url" translatable="false">https://t.me/qianji_auto</string>
-    <string name="setting_author_blog">Blog</string>
-    <string name="setting_author_blog_url" translatable="false">https://ankio.net</string>
-    <string name="setting_author_github">Github</string>
-    <string name="setting_author_github_url" translatable="false">https://github.com/AnkioTomas</string>
-    <string name="setting_author_contact">Contact</string>
-    <string name="setting_author_contact_url" translatable="false">mailto:ankio@ankio.net</string>
-    <string name="setting_author_coolapk">Coolapk</string>
-    <string name="setting_author_coolapk_url" translatable="false">http://www.coolapk.com/u/1503334</string>
-    <string name="setting_author_wechat">WeChat Official Account</string>
-    <string name="setting_author_wechat_name" translatable="false">Ankio</string>
-    <string name="setting_author_bilibili">Bilibili</string>
-    <string name="setting_author_bilibili_url" translatable="false">https://space.bilibili.com/442001950</string>
 
     <!-- Rule Editor -->
     <string name="rule_parse_form_failed">Failed to parse form data</string>
@@ -1236,4 +1208,6 @@
     <string name="rule_match_prefix">When</string>
     <string name="rule_choose_category">Select %1$s</string>
     <string name="rule_note">Note: %1$s</string>
+    <string name="setting_license">Open-source license</string>
+    <string name="setting_project_credit">GPL-3.0 · Based on AutoAccountingOrg/AutoAccounting</string>
 </resources>
