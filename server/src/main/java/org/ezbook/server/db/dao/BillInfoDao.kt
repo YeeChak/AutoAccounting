@@ -35,6 +35,20 @@ import org.ezbook.server.db.model.stat.HeatmapStatsModel
 
 @Dao
 interface BillInfoDao {
+    @Query("""
+        SELECT accountNameFrom FROM BillInfoModel
+        WHERE groupId = -1 AND state IN ('Edited', 'Synced') AND id != :currentId
+          AND bookName = :book AND type = :type AND (:category IS NULL OR cateName = :category)
+          AND accountNameFrom IN (
+              SELECT name FROM AssetsModel
+              WHERE type IN ('NORMAL', 'CREDIT') AND currency = :currency AND TRIM(name) != ''
+          )
+        ORDER BY time DESC, id DESC LIMIT 1
+    """)
+    suspend fun lastUsedAccount(
+        book: String, type: BillType, currency: String, currentId: Long, category: String?
+    ): String?
+
     @Insert
     suspend fun insert(billInfo: BillInfoModel): Long
 

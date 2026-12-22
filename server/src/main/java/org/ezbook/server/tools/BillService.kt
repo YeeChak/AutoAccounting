@@ -299,6 +299,13 @@ class BillService(
                     billInfo
                 }
                 if (parentBill != null) categorize(finalBill, dataType, useAi = !localOnly)
+                if (!analysisParams.fromAppData) {
+                    finalBill.fillMissingAccount { category ->
+                        db.billInfoDao().lastUsedAccount(
+                            finalBill.bookName, finalBill.type, finalBill.currencyCode(), finalBill.id, category
+                        )
+                    }
+                }
                 if (finalBill.remark.isEmpty()) {
                     finalBill.remark = BillManager.getRemark(finalBill, context)
                 }
