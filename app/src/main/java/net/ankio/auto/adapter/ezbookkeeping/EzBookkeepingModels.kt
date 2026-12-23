@@ -5,6 +5,7 @@ internal const val ACCOUNT_TYPE_MULTI_SUB = 2
 internal const val CAT_TYPE_INCOME = 1
 internal const val CAT_TYPE_EXPENSE = 2
 internal const val CAT_TYPE_TRANSFER = 3
+internal const val TX_TYPE_ADJUSTMENT = 1
 internal const val TX_TYPE_INCOME = 2
 internal const val TX_TYPE_EXPENSE = 3
 internal const val TX_TYPE_TRANSFER = 4
@@ -15,7 +16,11 @@ data class EzAccount(
     val id: String, val name: String, val parentId: String, val category: Int,
     val type: Int, val currency: String, val displayOrder: Int = 0, val hidden: Boolean = false,
     val subAccounts: List<EzAccount>? = null,
+    val balance: String? = null, val isLiability: Boolean = false,
+    val creditCycle: EzCreditCycle? = null,
 )
+data class EzCreditCycle(val due: String, val nextDue: String, val billed: String, val unbilled: String)
+
 data class EzCategory(
     val id: String, val name: String, val parentId: String, val type: Int,
     val displayOrder: Int = 0, val hidden: Boolean = false, val subCategories: List<EzCategory>? = null,
@@ -28,7 +33,7 @@ data class EzTransactionCreateRequest(
     val type: Int, val categoryId: String, val time: Long, val utcOffset: Int,
     val sourceAccountId: String, val sourceAmount: Long, val destinationAccountId: String? = null,
     val destinationAmount: Long? = null, val hideAmount: Boolean = false, val tagIds: List<String>? = null,
-    val comment: String, val clientSessionId: String,
+    val comment: String, val clientSessionId: String, val expectedBalance: String? = null,
 )
 data class EzTransactionCategoryRef(val id: String? = null, val name: String? = null)
 data class EzTransactionItem(

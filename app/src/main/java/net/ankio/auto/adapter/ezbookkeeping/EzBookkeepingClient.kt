@@ -65,7 +65,9 @@ class EzBookkeepingClient(httpClient: OkHttpClient = OkHttpClient.Builder()
 
     fun addTransaction(config: EzBookkeepingConfig, data: EzTransactionCreateRequest): EzTransactionResponse =
         request<EzTransactionResponse>(
-            config, "transactions/add.json", CreateBody(gson.toJson(data))
+            config,
+            if (data.expectedBalance == null) "transactions/add.json" else "accounts/adjust_balance.json",
+            CreateBody(gson.toJson(data))
         ).also {
             if (it.id.isNullOrBlank()) throw EzBookkeepingException.Unconfirmed()
         }

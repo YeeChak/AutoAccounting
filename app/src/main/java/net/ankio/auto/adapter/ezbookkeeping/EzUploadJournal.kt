@@ -36,7 +36,8 @@ internal object EzUploadJournal {
 internal data class UploadReview(val record: UploadRecord, val existingId: String?)
 
 internal fun EzTransactionItem.verifyRemote(expectedId: String, part: EzTransactionCreateRequest) {
-    if (id != expectedId || type != part.type || time != part.time || sourceAccountId != part.sourceAccountId ||
+    if ((part.type == TX_TYPE_ADJUSTMENT && comment != part.comment) ||
+        id != expectedId || type != part.type || time != part.time || sourceAccountId != part.sourceAccountId ||
         sourceAmount != part.sourceAmount || (categoryId ?: category?.id) != part.categoryId ||
         (type == TX_TYPE_TRANSFER && (destinationAccountId != part.destinationAccountId ||
             destinationAmount != part.destinationAmount))
@@ -50,19 +51,26 @@ internal fun guardedUpload(
     verify: (String, EzTransactionCreateRequest) -> Unit,
     add: (EzTransactionCreateRequest) -> String,
 ): RemoteLink {
-    val prior = record?.link ?: history
+    var prior = record?.link ?: history
     val plan = uploadPlan(main, fee)
     if (record != null && (record.link != null || record.attempt != null) &&
         (record.ticket != ticket || record.plan != plan || (history != null && history != record.link))
     ) throw EzBookkeepingException.Conflict()
     if (review != null && (record?.attempt == null || record != review.record)) throw EzBookkeepingException.Conflict()
     if (record?.attempt != null && review == null) throw EzBookkeepingException.Unconfirmed()
+    // A saved single transfer may acquire a discount later. Never replace or resend its principal.
+    if (fee?.type == TX_TYPE_ADJUSTMENT && prior != null && prior.feeId == null &&
+        prior.planKey == uploadPlan(main, null) && main.type == TX_TYPE_TRANSFER &&
+        fee.sourceAccountId == main.destinationAccountId && record?.attempt == null && record?.link == null
+    ) {
+        prior = prior.copy(planKey = plan)
+    }
     if (prior != null) {
         if (prior.planKey != plan || prior.scope != ticket.scope || prior.billId != ticket.id)
             throw EzBookkeepingException.Conflict()
         verify(prior.remoteId, main)
         prior.feeId?.let { verify(it, fee ?: throw EzBookkeepingException.Conflict()) }
-        if (history == null) save(prior)
+        if (history != prior) save(prior)
     }
     var current = UploadRecord(ticket, prior, plan = plan)
     var resolution = review

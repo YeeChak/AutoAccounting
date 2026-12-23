@@ -37,7 +37,6 @@
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="@dimen/screen_horizontal_margin"
             android:layout_marginTop="4dp"
-            android:layout_marginBottom="10dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
@@ -57,6 +56,32 @@
                 android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:text="@string/filter_status_all" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/screen_horizontal_margin"
+            android:layout_marginBottom="10dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <net.ankio.auto.ui.components.GlassButton
+                android:id="@+id/input_account_button"
+                style="@style/AaFilter"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/filter_account_all" />
+
+            <net.ankio.auto.ui.components.GlassButton
+                android:id="@+id/input_type_button"
+                style="@style/AaFilter"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="@string/filter_source_all" />
         </LinearLayout>
 
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout

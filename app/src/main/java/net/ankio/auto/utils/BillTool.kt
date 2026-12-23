@@ -297,7 +297,7 @@ object BillTool {
                     }
                     return@launchIO
                 }
-                if (!adapter.isLocalApp()) bill.id = savedId
+                if (bill.id == 0L || !adapter.isLocalApp()) bill.id = savedId
                 // The remote adapter serializes uploads. Let the overlay handle the next bill immediately.
                 released = adapter is net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
                 val early = released

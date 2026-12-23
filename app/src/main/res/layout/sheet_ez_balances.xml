@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/aa_panel"
+    android:paddingTop="6dp">
+
+    <View android:layout_width="36dp" android:layout_height="4dp"
+        android:layout_gravity="center_horizontal" android:background="@color/aa_well" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="60dp"
+        android:paddingStart="20dp" android:paddingEnd="8dp" android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView style="@style/AaHeading" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:textSize="20sp" android:text="@string/ezb_balances" />
+        <Button android:id="@+id/manage" style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content" android:layout_height="48dp"
+            android:text="@string/ezb_manage_assets" />
+        <ImageButton android:id="@+id/refresh" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/aa_refresh"
+            android:contentDescription="@string/ezb_bal_refresh" />
+        <ImageButton android:id="@+id/close" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless" android:src="@drawable/aa_close"
+            android:contentDescription="@string/close" />
+    </LinearLayout>
+
+    <androidx.core.widget.NestedScrollView android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:clipToPadding="false"
+        android:paddingHorizontal="16dp" android:paddingBottom="32dp">
+        <LinearLayout android:id="@+id/rows" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" />
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

@@ -15,6 +15,12 @@
 
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/item_manual_bill"
+        android:icon="@drawable/float_add"
+        android:iconTint="@color/aa_ink"
+        android:title="@string/manual_bill"
+        android:showAsAction="always" />
+    <item
         android:id="@+id/action_search"
         android:icon="@drawable/aa_lens"
         android:iconTint="@color/aa_ink"

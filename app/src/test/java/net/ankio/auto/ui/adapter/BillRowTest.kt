@@ -1,6 +1,7 @@
 package net.ankio.auto.ui.adapter
 
 import net.ankio.auto.ui.models.OrderGroup
+import net.ankio.auto.ui.models.accountNames
 import net.ankio.auto.ui.models.billRows
 import org.ezbook.server.constant.BillType
 import org.ezbook.server.db.model.BillInfoModel
@@ -8,6 +9,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BillRowTest {
+    @Test fun accountFilterIncludesBothTransferEndsAndIgnoresHiddenDestinations() {
+        val transfer = BillInfoModel(id = 1, type = BillType.Transfer, accountNameFrom = "A", accountNameTo = "B")
+        val expense = BillInfoModel(id = 2, type = BillType.Expend, accountNameFrom = "A", accountNameTo = "旧值")
+        val days = listOf(OrderGroup("12-19", listOf(transfer, expense, BillInfoModel())))
+        assertEquals(setOf("A", "B"), days.accountNames())
+        assertEquals(listOf(1L, 2L), days.billRows("A").map { it.bill.id })
+        assertEquals(transfer, days.billRows("B").single().bill)
+        assertTrue(days.billRows("旧值").isEmpty())
+        assertEquals(transfer, days.billRows(type = BillType.Transfer).single().bill)
+    }
+
+    @Test fun combinedFiltersGroupSubtypesAndRebuildDayBoundaries() {
+        val refund = BillInfoModel(type = BillType.IncomeRefund, accountNameFrom = "A")
+        val repayment = BillInfoModel(type = BillType.ExpendRepayment, accountNameFrom = "A")
+        val days = listOf(day("12-20", 4), OrderGroup("12-19", listOf(refund, repayment, refund.copy(accountNameFrom = "B"))))
+        val row = days.billRows("A", BillType.Expend).single()
+        assertSame(repayment, row.bill)
+        assertEquals("12-19", row.heading)
+        assertTrue(row.last)
+        assertSame(refund, days.billRows("A", BillType.Income).single().bill)
+        assertTrue(days.billRows("B", BillType.Expend).isEmpty())
+    }
+
     private fun day(date: String, vararg ids: Long) =
         OrderGroup(date, ids.map { BillInfoModel(id = it) })
 

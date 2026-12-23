@@ -3,7 +3,7 @@ package net.ankio.auto.adapter.ezbookkeeping
 import net.ankio.auto.R
 import org.ezbook.server.constant.BillState
 
-internal data class UploadStatus(val messages: List<Int>, val review: UploadRecord? = null)
+internal data class UploadStatus(val messages: List<Int>, val review: UploadRecord? = null, val discountLink: RemoteLink? = null)
 
 internal fun uploadStatus(
     state: BillState, ticket: PendingUpload, record: UploadRecord?, history: RemoteLink?,
@@ -18,7 +18,11 @@ internal fun uploadStatus(
     }
     val active = record?.takeIf { it.ticket == ticket }
     if (active?.attempt != null) {
-        val message = if (active.link == null) R.string.ezb_status_review_main else R.string.ezb_status_review_fee
+        val message = when {
+            active.link == null -> R.string.ezb_status_review_main
+            active.plan?.startsWith("discount:") == true -> R.string.ezb_discount_review
+            else -> R.string.ezb_status_review_fee
+        }
         return UploadStatus(listOf(message), active)
     }
     val link = active?.link ?: history
@@ -26,6 +30,7 @@ internal fun uploadStatus(
     if (link != null) {
         messages += when {
             link.planKey == null -> R.string.ezb_status_conflict
+            link.feeId == null && link.planKey.startsWith("discount:") -> R.string.ezb_discount_pending
             link.feeId == null && !link.planKey.startsWith("single:") -> R.string.ezb_status_partial
             else -> R.string.ezb_status_confirmed
         }

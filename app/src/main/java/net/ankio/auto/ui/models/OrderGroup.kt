@@ -16,6 +16,9 @@
 package net.ankio.auto.ui.models
 
 import org.ezbook.server.db.model.BillInfoModel
+import net.ankio.auto.ui.adapter.showsDestination
+import net.ankio.auto.utils.BillTool
+import org.ezbook.server.constant.BillType
 
 data class OrderGroup(
     val date: String,
@@ -25,10 +28,22 @@ data class OrderGroup(
 /** A day still looks like one card, but only its visible bills need views. */
 data class BillRow(val bill: BillInfoModel, val heading: String? = null, val last: Boolean = false)
 
-internal fun List<OrderGroup>.billRows(): List<BillRow> = buildList {
+internal fun List<OrderGroup>.accountNames(): Set<String> = buildSet {
+    for (group in this@accountNames) for (bill in group.bills) {
+        if (bill.accountNameFrom.isNotBlank()) add(bill.accountNameFrom)
+        if (bill.type.showsDestination() && bill.accountNameTo.isNotBlank()) add(bill.accountNameTo)
+    }
+}
+
+internal fun List<OrderGroup>.billRows(account: String? = null, type: BillType? = null): List<BillRow> = buildList {
     for (group in this@billRows) {
-        group.bills.forEachIndexed { index, bill ->
-            add(BillRow(bill, group.date.takeIf { index == 0 }, index == group.bills.lastIndex))
+        val bills = if (account == null && type == null) group.bills else group.bills.filter { bill ->
+            (type == null || BillTool.getType(bill.type) == type) &&
+                (account == null || bill.accountNameFrom == account ||
+                    (bill.type.showsDestination() && bill.accountNameTo == account))
+        }
+        bills.forEachIndexed { index, bill ->
+            add(BillRow(bill, group.date.takeIf { index == 0 }, index == bills.lastIndex))
         }
     }
 }

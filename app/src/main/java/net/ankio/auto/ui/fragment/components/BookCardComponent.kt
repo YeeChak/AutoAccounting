@@ -113,6 +113,13 @@ class BookCardComponent(binding: CardBookBinding) :
         if (PrefManager.bookApp == EzBookkeepingAdapter.PKG) {
             list.add(
                 ActionTile(
+                    icon = R.drawable.aa_wallet,
+                    label = R.string.title_assets,
+                    onClick = { EzBalanceDialog(context) { openAssetManager() }.show() }
+                )
+            )
+            list.add(
+                ActionTile(
                     icon = R.drawable.aa_server,
                     label = R.string.ezb_open_settings,
                     onClick = { onRedirect?.invoke(R.id.recordingPreferenceFragment, null) }
@@ -150,8 +157,7 @@ class BookCardComponent(binding: CardBookBinding) :
         )
 
         // ——— 资产相关（需开启资产管理功能） ———
-        if (PrefManager.featureAssetManage) {
-            // 资产管理（普通资产、债务）
+        if (PrefManager.featureAssetManage && PrefManager.bookApp != EzBookkeepingAdapter.PKG) {
             list.add(
                 ActionTile(
                     icon = R.drawable.aa_wallet,
@@ -160,6 +166,8 @@ class BookCardComponent(binding: CardBookBinding) :
                 )
             )
 
+        }
+        if (PrefManager.featureAssetManage) {
             // 资产映射
             list.add(
                 ActionTile(

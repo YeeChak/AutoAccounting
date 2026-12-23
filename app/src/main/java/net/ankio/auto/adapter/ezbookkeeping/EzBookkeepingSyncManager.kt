@@ -282,15 +282,34 @@ object EzBookkeepingSyncManager {
         val threshold = PrefManager.delayedSyncThreshold
         val below = state == BillState.Edited && !manual && !queued && threshold > 0 &&
             record == null && history == null && BillAPI.pendingCountOrNull()?.let { it in 1 until threshold } == true
-        uploadStatus(state, ticket, record, history, queued, manual, below)
+        val status = uploadStatus(state, ticket, record, history, queued, manual, below)
+        if (state == BillState.Edited && PrefManager.featureFee && bill.type == BillType.Transfer &&
+            bill.fee > 0 && bill.money > bill.fee && history != null && history.feeId == null &&
+            record?.attempt == null && (record?.link == null || record.link == history)
+        ) {
+            val data = EzBookkeepingMetadataStore.load(config)
+            val matches = data != null && runCatching {
+                val main = EzBookkeepingMapper.buildTransactionRequest(bill, data, config)
+                val extra = EzBookkeepingMapper.buildTransferExtra(bill, main, data)
+                extra?.type == TX_TYPE_ADJUSTMENT && (history.planKey == uploadPlan(main, null) ||
+                    history.planKey == uploadPlan(main, extra))
+            }.getOrDefault(false)
+            if (matches) {
+                return@withContext UploadStatus(listOf(net.ankio.auto.R.string.ezb_discount_pending), discountLink = history)
+            }
+        }
+        status
     }
+
+    internal suspend fun completeDiscount(bill: BillInfoModel, link: RemoteLink) =
+        attempt(bill, null, expectedLink = link)
 
     internal suspend fun resolve(bill: BillInfoModel, review: UploadReview) = attempt(bill, null, review)
 
     internal suspend fun retry(item: PendingUpload) = attempt(null, item)
 
     private suspend fun attempt(
-        source: BillInfoModel?, pending: PendingUpload?, review: UploadReview? = null,
+        source: BillInfoModel?, pending: PendingUpload?, review: UploadReview? = null, expectedLink: RemoteLink? = null,
     ): Result<EzTransactionResponse> = withContext(Dispatchers.IO) {
         uploadMutex.withLock {
             if (pending != null && !EzRetryQueue.contains(pending)) {
@@ -318,6 +337,11 @@ object EzBookkeepingSyncManager {
                 ticket = PendingUpload(id, current.time, scope)
                 val record = EzUploadJournal.get(id)
                 if (record?.attempt != null && review == null) throw EzBookkeepingException.Unconfirmed()
+                if (expectedLink != null && (!PrefManager.featureFee || current != source ||
+                        current.type != BillType.Transfer || current.fee <= 0 || current.money <= current.fee ||
+                        EzBookkeepingBillLinkStore.get(config, id) != expectedLink)) {
+                    throw EzBookkeepingException.Conflict()
+                }
                 val bill = BillTool.prepareBillForSync(current, preserveAccounts = true)
                 val response = uploadSavedBill(config, bill, record, review)
                 source?.state = BillState.Synced
@@ -337,12 +361,12 @@ object EzBookkeepingSyncManager {
                 }
             }
             if (result.exceptionOrNull()?.isTemporaryUploadFailure() == true) {
-                if (pending == null && !PrefManager.manualSync) {
+                if (pending == null && expectedLink == null && !PrefManager.manualSync) {
                     EzRetryQueue.add(item)
                     return@withLock Result.failure(EzBookkeepingException.Queued())
                 }
             } else {
-                EzRetryQueue.finish(item, pending == null && result.getOrNull()?.id != null)
+                EzRetryQueue.finish(item, pending == null && expectedLink == null && result.getOrNull()?.id != null)
             }
             result
         }
@@ -392,7 +416,7 @@ object EzBookkeepingSyncManager {
         }
         val metadata = snapshot ?: throw localFailure()
         val request = EzBookkeepingMapper.buildTransactionRequest(bill, metadata, config, refundOriginal = refundOriginal)
-        val fee = EzBookkeepingMapper.buildTransferFee(bill, request, metadata)
+        val fee = EzBookkeepingMapper.buildTransferExtra(bill, request, metadata)
         ensureActiveConfig(config)
         val link = guardedUpload(
             PendingUpload(bill.id, bill.time, EzBookkeepingMetadataStore.identity(config)),
@@ -404,7 +428,15 @@ object EzBookkeepingSyncManager {
             },
         ) { part ->
             ensureActiveConfig(config)
-            client.addTransaction(config, part).id ?: throw localFailure()
+            val data = if (part.type == TX_TYPE_ADJUSTMENT) {
+                // Read after the principal was confirmed. A balance change during the POST returns 409.
+                val target = EzBalance.from(client.listAccounts(config)).singleOrNull {
+                    it.account.id == part.sourceAccountId
+                } ?: throw EzBookkeepingException.Conflict()
+                part.copy(expectedBalance = target.raw.toString())
+            } else part
+            ensureActiveConfig(config)
+            client.addTransaction(config, data).id ?: throw localFailure()
         }
         ensureActiveConfig(config)
         markUploaded(bill)

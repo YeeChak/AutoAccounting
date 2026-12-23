@@ -132,7 +132,7 @@ class AmountDisplayComponent(
             BaseSheetDialog.create<EditorDialogBuilder>(context)
                 .setInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
                 .setTitleInt(R.string.edit_amount)
-                .setMessage(billInfoModel.money.toString())
+                .setMessage(if (billInfoModel.money == 0.0) "" else billInfoModel.money.toString())
                 .setEditorPositiveButton(R.string.sure_msg) { result ->
                     val newAmount = result.toDoubleOrNull() ?: 0.0
                     if (newAmount != billInfoModel.money) {
@@ -232,6 +232,9 @@ class AmountDisplayComponent(
         val text = when {
             fee == 0.0 -> context.getString(R.string.bill_edit_fee)
             fee < 0 -> context.getString(R.string.handling_fee, abs(fee))
+            currentBillType == BillType.Transfer &&
+                PrefManager.bookApp == net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter.PKG ->
+                context.getString(R.string.ezb_discount_amount, fee, billInfoModel.money - fee)
             else -> context.getString(R.string.discounted, fee)
         }
         binding.feeContainer.text = text

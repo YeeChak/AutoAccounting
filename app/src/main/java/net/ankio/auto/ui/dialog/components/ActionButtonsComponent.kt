@@ -18,6 +18,8 @@ package net.ankio.auto.ui.dialog.components
 import net.ankio.auto.databinding.ComponentActionButtonsBinding
 import net.ankio.auto.ui.api.BaseComponent
 import net.ankio.auto.utils.PrefManager
+import net.ankio.auto.utils.isManual
+import androidx.core.view.isVisible
 import org.ezbook.server.db.model.BillInfoModel
 import com.google.gson.Gson
 import net.ankio.auto.App
@@ -89,7 +91,7 @@ class ActionButtonsComponent(
      * 刷新显示
      */
     fun refresh() {
-        // 操作按钮组件无需根据数据刷新UI
+        binding.rememberOptions.isVisible = !billInfoModel.isManual
     }
 
     /**
@@ -142,6 +144,10 @@ class ActionButtonsComponent(
     // 只有点过保存后弹出的账户选择器才会继续这次保存。
     internal fun confirm() {
         if (!beforeConfirm()) return
+        if (billInfoModel.isManual) {
+            onConfirmClickListener?.invoke {}
+            return
+        }
         val bill = billInfoModel.copy()
         val category = binding.checkboxRememberCategory.isChecked &&
             initialCateName != bill.cateName && !bill.needReCategory()

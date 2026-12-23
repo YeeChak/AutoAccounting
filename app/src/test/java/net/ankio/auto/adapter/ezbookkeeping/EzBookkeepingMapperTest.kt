@@ -29,6 +29,38 @@ class EzBookkeepingMapperTest {
         (1..12).map { EzCachedTag(it.toString(), "Tag $it") },
     )
 
+    @Test fun discountedTransferReusesVerifiedPrincipalAndCreditsOnlyDestination() {
+        val bill = BillInfoModel(id = 8, time = 1700000000000, type = BillType.Transfer, money = 24.20,
+            fee = 4.15, accountNameFrom = "Wallet", accountNameTo = "Bank - Card", cateName = "General Transfer")
+        val main = mapper.buildTransactionRequest(bill, snapshot, config)
+        val extra = checkNotNull(mapper.buildTransferExtra(bill, main, snapshot))
+        assertEquals(2005L, main.sourceAmount)
+        assertEquals(2005L, main.destinationAmount)
+        assertEquals(415L, extra.sourceAmount)
+        assertEquals(TX_TYPE_ADJUSTMENT, extra.type)
+        assertEquals(main.destinationAccountId, extra.sourceAccountId)
+        assertNotEquals(main.clientSessionId, extra.clientSessionId)
+        val ticket = PendingUpload(bill.id, bill.time, "scope")
+        var history = RemoteLink("scope", bill.id, "principal", planKey = uploadPlan(main, null))
+        val checked = mutableListOf<String>()
+        val posted = mutableListOf<EzTransactionCreateRequest>()
+        fun run(order: EzTransactionCreateRequest = main) = guardedUpload(ticket, order, extra, null,
+            history, null, {}, { history = it }, { id, _ -> checked.add(id) }) { posted.add(it); "bonus" }
+        assertThrows(EzBookkeepingException.Conflict::class.java) { run(main.copy(sourceAmount = 2006)) }
+        assertEquals("bonus", run().feeId)
+        run()
+        assertEquals(listOf(extra), posted)
+        assertEquals(listOf("principal", "principal", "bonus"), checked)
+        val removed = mutableListOf<String>()
+        deleteLinkedBill(history, {}) { removed.add(it) }
+        assertEquals(listOf("bonus", "principal"), removed)
+        for (bad in listOf(bill.copy(fee = 25.0), bill.copy(accountNameTo = "USD Bank - Card"))) {
+            assertThrows(EzBookkeepingException.MappingError::class.java) {
+                mapper.buildTransactionRequest(bad, snapshot, config)
+            }
+        }
+    }
+
     @Test fun metadataReplacementRefreshesIndexesEvenWithSameLabels() {
         val bill = BillInfoModel(id = 12, time = 1700000000000, type = BillType.Expend, money = 5.0,
             accountNameFrom = "Wallet", cateName = "Food - Lunch")

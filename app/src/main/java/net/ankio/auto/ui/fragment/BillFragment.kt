@@ -20,12 +20,18 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.appcompat.widget.SearchView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.checkbox.MaterialCheckBox
 import net.ankio.auto.R
 import net.ankio.auto.adapter.AppAdapterManager
 import net.ankio.auto.databinding.FragmentBillBinding
 import net.ankio.auto.http.api.BillAPI
+import net.ankio.auto.http.api.AssetsAPI
+import net.ankio.auto.ui.adapter.LocalAssetOrder
 import net.ankio.auto.storage.Logger
 import net.ankio.auto.ui.adapter.BillItemAdapter
 import net.ankio.auto.ui.api.BasePageFragment
@@ -36,12 +42,17 @@ import net.ankio.auto.ui.dialog.BillEditorDialog
 import net.ankio.auto.ui.dialog.BillMoreDialog
 import net.ankio.auto.ui.dialog.BottomSheetDialogBuilder
 import net.ankio.auto.ui.models.BillRow
+import net.ankio.auto.ui.models.accountNames
+import net.ankio.auto.ui.utils.billMenuSymbol
 import net.ankio.auto.ui.models.billRows
 import net.ankio.auto.ui.utils.MenuSymbol
 import net.ankio.auto.ui.theme.TileTone
 import net.ankio.auto.ui.utils.ListPopupUtilsGeneric
 import net.ankio.auto.utils.BillTool
+import net.ankio.auto.utils.PrefManager
+import net.ankio.auto.utils.newManualBill
 import org.ezbook.server.constant.BillState
+import org.ezbook.server.constant.BillType
 
 
 open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
@@ -63,6 +74,9 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
         java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
 
     private var searchKeyword = ""
+    private var selectedAccount: String? = null
+    private var selectedType: BillType? = null
+    private var historyAccounts = emptySet<String>()
 
     override val pageSize: Int = Int.MAX_VALUE
 
@@ -75,7 +89,9 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
         } else {
             BillAPI.listGrouped(syncType, currentYear, currentMonth, searchKeyword)
         }
-        return groups.billRows()
+        val accounts = groups.accountNames()
+        withContext(Dispatchers.Main) { historyAccounts = accounts }
+        return groups.billRows(selectedAccount, selectedType)
     }
 
     override fun onCreateAdapter(): RecyclerView.Adapter<*> {
@@ -87,7 +103,7 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
         adapter.setOnItemClickListener { item ->
             BaseSheetDialog.create<BillEditorDialog>(requireContext())
                 .setBillInfo(item)
-                .showSyncStatus { reloadSilently() }
+                .showSyncStatus { if (uiReady()) reloadSilently() }
                 .setOnConfirm(adapter::updateBill)
                 .show()
         }
@@ -128,6 +144,64 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
     private fun setupFilters() {
         setupMonthFilter()
         setupStatusFilter()
+        setupAccountFilter()
+        setupTypeFilter()
+    }
+
+    private fun setupAccountFilter() {
+        val button = binding.inputAccountButton
+        val all = getString(R.string.filter_account_all)
+        button.text = selectedAccount ?: all
+        button.isSelected = selectedAccount != null
+        button.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val assetAccounts = LocalAssetOrder().load(AssetsAPI.list(), persist = false)
+                    .map { it.name }.filter { it.isNotBlank() }
+                if (!button.isAttachedToWindow) return@launch
+                // 保留历史账单中的旧账户，即使资产列表已经改名或移除。
+                val options = linkedMapOf<String, String?>(all to null)
+                for (name in assetAccounts + historyAccounts + listOfNotNull(selectedAccount)) {
+                    options[if (name == all) "「$name」" else name] = name
+                }
+                ListPopupUtilsGeneric.create<String?>(requireContext())
+                    .setAnchor(button)
+                    .setList(options)
+                    .setSelectedValue(selectedAccount)
+                    .setOnItemClick { _, label, account ->
+                        selectedAccount = account
+                        button.text = label
+                        button.isSelected = account != null
+                        reload()
+                    }
+                    .show()
+            }
+        }
+    }
+
+    private fun setupTypeFilter() {
+        val options = linkedMapOf(
+            getString(R.string.filter_source_all) to null,
+            getString(R.string.float_expend) to BillType.Expend,
+            getString(R.string.float_income) to BillType.Income,
+            getString(R.string.float_transfer) to BillType.Transfer
+        )
+        val button = binding.inputTypeButton
+        button.text = options.entries.first { it.value == selectedType }.key
+        button.isSelected = selectedType != null
+        button.setOnClickListener {
+            ListPopupUtilsGeneric.create<BillType?>(requireContext())
+                .setAnchor(button)
+                .setList(options)
+                .setSelectedValue(selectedType)
+                .setSymbol { type -> type?.let { billMenuSymbol(it) } ?: MenuSymbol(R.drawable.aa_grid) }
+                .setOnItemClick { _, label, type ->
+                    selectedType = type
+                    button.text = label
+                    button.isSelected = type != null
+                    reload()
+                }
+                .show()
+        }
     }
 
     /**
@@ -288,8 +362,17 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
         binding.swipeRefreshLayout.isEnabled = false
 
         // 顶部菜单事件监听
+        binding.topAppBar.menu.findItem(R.id.item_manual_bill).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         binding.topAppBar.setOnMenuItemClickListener {
             when (it.itemId) {
+                R.id.item_manual_bill -> {
+                    BaseSheetDialog.create<BillEditorDialog>(requireContext())
+                        .setBillInfo(newManualBill(PrefManager.defaultBook))
+                        .setOnConfirm { if (uiReady()) reloadSilently() }
+                        .show()
+                    true
+                }
+
                 R.id.item_sync -> {
                     BillTool.syncBills()
                     true

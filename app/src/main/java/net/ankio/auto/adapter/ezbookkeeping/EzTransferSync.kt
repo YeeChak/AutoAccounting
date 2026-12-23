@@ -1,10 +1,15 @@
 package net.ankio.auto.adapter.ezbookkeeping
 
 internal fun uploadPlan(main: EzTransactionCreateRequest, fee: EzTransactionCreateRequest?) =
-    fee?.let {
+    if (fee?.type == TX_TYPE_ADJUSTMENT) {
+        "discount:${uploadPlanSingle(main)}:${fee.sourceAccountId}:${fee.sourceAmount}"
+    } else fee?.let {
         listOf(main.sourceAccountId, main.destinationAccountId, main.sourceAmount,
             main.destinationAmount, main.categoryId, it.sourceAmount, it.categoryId).joinToString(":")
-    } ?: listOf("single", main.type, main.time, main.sourceAccountId, main.destinationAccountId,
+    } ?: uploadPlanSingle(main)
+
+private fun uploadPlanSingle(main: EzTransactionCreateRequest) =
+    listOf("single", main.type, main.time, main.sourceAccountId, main.destinationAccountId,
         main.sourceAmount, main.destinationAmount, main.categoryId).joinToString(":")
 
 // Persist each confirmed ID before sending another request, including on retries after restart.

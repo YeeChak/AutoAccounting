@@ -27,6 +27,7 @@
         android:background="@color/aa_line" />
 
     <com.google.android.flexbox.FlexboxLayout
+        android:id="@+id/remember_options"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:alignItems="center"

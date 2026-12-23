@@ -167,7 +167,13 @@ object EzBookkeepingMapper {
         if (!bill.money.isFinite() || bill.money <= 0) {
             throw EzBookkeepingException.MappingError("The bill must have a positive, finite amount.")
         }
-        val amount = BigDecimal.valueOf(bill.money)
+        // A discounted repayment is entered at face value. Only the paid portion moves between accounts.
+        val discounted = transactionType == TX_TYPE_TRANSFER && bill.fee > 0
+        if (discounted && (!bill.fee.isFinite() || bill.fee >= bill.money || bill.id <= 0)) {
+            throw EzBookkeepingException.MappingError("Check the repayment total and discount.")
+        }
+        val amount = if (discounted) BigDecimal.valueOf(bill.money).subtract(BigDecimal.valueOf(bill.fee))
+            else BigDecimal.valueOf(bill.money)
         val minorAmount = minorUnits(amount)
         val sourceAmount = if (linkedRefund) -minorAmount else minorAmount
         val originalAccount = if (linkedRefund) snapshot.accounts.firstOrNull { it.id == refundOriginal?.sourceAccountId }
@@ -176,6 +182,9 @@ object EzBookkeepingMapper {
             bill, snapshot.accounts, config.defaultAccountName, transactionType, originalAccount
         ) { issue ->
             throw EzBookkeepingException.MappingError("Account selection required: $issue", issue)
+        }
+        if (discounted && !source.currency.equals(destination?.currency, true)) {
+            throw EzBookkeepingException.MappingError("Discounted repayments require accounts in the same currency.")
         }
         val destinationAmount = destination?.let {
             val cm = bill.currencyModel()
@@ -223,6 +232,23 @@ object EzBookkeepingMapper {
                 .distinct().take(10).takeIf { it.isNotEmpty() },
             comment = comment,
             clientSessionId = if (bill.id > 0) "autoaccounting-bill-${bill.id}" else "autoaccounting-ts-$seconds-$sourceAmount",
+        )
+    }
+
+    fun buildTransferExtra(
+        bill: BillInfoModel, transfer: EzTransactionCreateRequest, snapshot: EzMetadataSnapshot,
+    ): EzTransactionCreateRequest? {
+        if (transfer.type != TX_TYPE_TRANSFER || bill.fee <= 0) return buildTransferFee(bill, transfer, snapshot)
+        val discount = minorUnits(BigDecimal.valueOf(bill.fee))
+        if (discount != minorUnits(BigDecimal.valueOf(bill.money)) - transfer.sourceAmount) {
+            throw EzBookkeepingException.MappingError("Invalid transfer discount.")
+        }
+        return transfer.copy(
+            type = TX_TYPE_ADJUSTMENT, categoryId = "0",
+            sourceAccountId = requireNotNull(transfer.destinationAccountId), sourceAmount = discount,
+            destinationAccountId = null, destinationAmount = null,
+            comment = appendCommentMarker(bill.remark, "[还款优惠 #${bill.id}]"),
+            clientSessionId = "${transfer.clientSessionId}-discount",
         )
     }
 

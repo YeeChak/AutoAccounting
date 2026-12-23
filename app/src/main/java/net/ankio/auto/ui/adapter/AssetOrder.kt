@@ -46,7 +46,7 @@ internal class LocalAssetOrder {
     private var keys = emptyMap<Long, String>()
     private var state = AssetOrder()
 
-    fun load(all: List<AssetsModel>): List<AssetsModel> {
+    fun load(all: List<AssetsModel>, persist: Boolean = true): List<AssetsModel> {
         if (all.isEmpty()) return emptyList()
         val app = PrefManager.bookApp
         scope = if (app == EzBookkeepingAdapter.PKG) {
@@ -62,7 +62,7 @@ internal class LocalAssetOrder {
         val initial = all.sortedWith(compareBy<AssetsModel> { it.type.ordinal }.thenBy { it.sort })
         val wallet = all.singleOrNull { it.name.trim() == "微信零钱" }
         state = previous.reconcile(initial.map { keys.getValue(it.id) }, wallet?.let { keys[it.id] })
-        if (previous != state) save()
+        if (persist && previous != state) save()
         return sorted(all)
     }
 

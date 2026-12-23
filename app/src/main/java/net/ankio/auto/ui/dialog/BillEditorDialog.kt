@@ -32,6 +32,8 @@ import net.ankio.auto.ui.dialog.components.PaymentInfoComponent
 import net.ankio.auto.ui.dialog.components.RuleInfoComponent
 import net.ankio.auto.ui.dialog.components.TransactionTypeSelectorComponent
 import net.ankio.auto.utils.BillTool
+import net.ankio.auto.utils.isManual
+import net.ankio.auto.utils.isValidManualAmount
 import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
 import org.ezbook.server.constant.BillState
 import org.ezbook.server.constant.BillType
@@ -75,6 +77,33 @@ class BillEditorDialog internal constructor(
             if (!uiReady()) return@launch
             binding.syncStatus.text = status.messages.joinToString("\n") { ctx.getString(it) }
             binding.syncStatus.visibility = View.VISIBLE
+            val discountLink = status.discountLink
+            if (discountLink != null) {
+                binding.reviewSync.visibility = View.VISIBLE
+                binding.reviewSync.setText(R.string.ezb_discount_sync)
+                binding.reviewSync.setOnClickListener {
+                    if (billInfoModel != saved) {
+                        ToastUtils.info(R.string.ezb_discount_save_first)
+                        return@setOnClickListener
+                    }
+                    binding.reviewSync.isEnabled = false
+                    launch discount@{
+                        val result = EzBookkeepingSyncManager.completeDiscount(saved, discountLink)
+                        if (!uiReady()) return@discount
+                        if (result.getOrNull()?.id != null) {
+                            ToastUtils.info(R.string.ezb_status_linked)
+                            onResolved?.invoke()
+                            dismiss()
+                        } else {
+                            ToastUtils.error(R.string.ezb_status_review_failed)
+                            binding.reviewSync.isEnabled = true
+                            displaySyncStatus(saved)
+                        }
+                    }
+                }
+                return@launch
+            }
+            binding.reviewSync.setText(R.string.ezb_status_review)
             binding.reviewSync.visibility = if (status.review == null) View.GONE else View.VISIBLE
             val record = status.review ?: return@launch
             binding.reviewSync.setOnClickListener {
@@ -178,6 +207,11 @@ class BillEditorDialog internal constructor(
 
         // 初始化组件数据
         refreshAllComponents()
+        if (billInfoModel?.let { it.isManual && it.id == 0L } == true) {
+            binding.amountDisplay.amountContainer.post {
+                if (uiReady()) binding.amountDisplay.amountContainer.performClick()
+            }
+        }
         if (onResolved != null) billInfoModel?.copy()?.let(::displaySyncStatus)
 
         // 设置全局刷新监听 - 直接调用各组件的刷新方法
@@ -216,7 +250,11 @@ class BillEditorDialog internal constructor(
         // 更新基础状态
         currentBillType = BillTool.getType(billInfo.type)
         binding.bookHeader.editorTitle.setText(
-            if (billInfo.state == BillState.Wait2Edit) R.string.bill_review_title else R.string.bill_edit_title
+            when {
+                billInfo.isManual && billInfo.id == 0L -> R.string.manual_bill
+                billInfo.state == BillState.Wait2Edit -> R.string.bill_review_title
+                else -> R.string.bill_edit_title
+            }
         )
 
         // 统一更新所有组件 - 消除组件间的数据不一致
@@ -237,7 +275,12 @@ class BillEditorDialog internal constructor(
      */
     private fun setupActionButtonEvents() {
         if (deferOnCancel) actionButtonsComponent.showDeferLabel()
-        actionButtonsComponent.beforeConfirm = {
+        actionButtonsComponent.beforeConfirm = check@{
+            if (billInfoModel?.let { it.isManual && !it.money.isValidManualAmount() } == true) {
+                ToastUtils.error(R.string.manual_bill_amount_error)
+                binding.amountDisplay.amountContainer.performClick()
+                return@check false
+            }
             val issue = billInfoModel?.let { EzBookkeepingSyncManager.accountIssue(it) }
             if (issue != null) {
                 val pending = billInfoModel
@@ -268,7 +311,23 @@ class BillEditorDialog internal constructor(
      */
     private fun saveBill(remember: () -> Unit) {
         val billInfo = billInfoModel ?: return
-        BillTool.saveBill(billInfo, onSaved = remember)
+        if (billInfo.isManual && billInfo.id == 0L) {
+            val confirm = binding.actionButtons.confirmButton
+            if (!confirm.isEnabled) return
+            confirm.isEnabled = false
+            val draft = billInfo.copy()
+            BillTool.saveBill(draft, onSaved = {
+                if (uiReady()) dismiss()
+                onConfirmClick?.invoke(draft)
+            }, onComplete = {
+                if (draft.id == 0L) confirm.isEnabled = true
+            })
+            return
+        }
+        BillTool.saveBill(billInfo, onSaved = {
+            onResolved?.invoke()
+            remember()
+        })
         onConfirmClick?.invoke(billInfo)
         dismiss()
     }
