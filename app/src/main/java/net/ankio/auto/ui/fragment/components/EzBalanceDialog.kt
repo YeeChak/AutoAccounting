@@ -264,7 +264,7 @@ internal class EzBalanceDialog(
                 val canPost = delta != null && delta > 0
                 post.isChecked = false
                 post.isEnabled = canPost
-                post.text = if (canPost) context.getString(R.string.yield_post, money(delta!!))
+                post.text = if (canPost) context.getString(R.string.yield_post, money(delta))
                     else context.getString(R.string.yield_positive)
                 val yesterday = capture?.yesterday
                 guidance.text = buildString {

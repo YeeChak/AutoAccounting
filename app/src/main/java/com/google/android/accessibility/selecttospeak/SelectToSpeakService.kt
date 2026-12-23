@@ -269,12 +269,16 @@ class SelectToSpeakService : AccessibilityService() {
      * - id: viewIdResourceName 最后一段（如 btn_submit）
      * - name: contentDescription 归一化后（数字替换为 #，截断 30 字符）
      */
-    fun capturePage(expectedWindowId: Int? = null): PageSignature? {
+    fun capturePage(
+        expectedWindowId: Int? = null,
+        inspect: ((AccessibilityNodeInfo) -> Unit)? = null,
+    ): PageSignature? {
         val root = rootInActiveWindow ?: return null
         try {
             if (expectedWindowId != null && root.windowId != expectedWindowId) return null
             val pkg = root.packageName?.toString() ?: return null
             if (!filterPkg(pkg)) return null
+            inspect?.invoke(root)
             val window = OcrWindow.update(page, pkg, null)
             return window.copy(structureFingerprint = buildStructureSkeleton(root, 0, 5))
                 .also { page = it }

@@ -2,6 +2,7 @@ package net.ankio.auto.service
 
 import android.content.Context
 import android.view.ContextThemeWrapper
+import android.view.accessibility.AccessibilityNodeInfo
 import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
 import net.ankio.auto.adapter.ezbookkeeping.YuEBaoScan
 import net.ankio.auto.ui.fragment.components.EzBalanceDialog
@@ -248,7 +249,12 @@ class OcrService : ICoreService() {
 
             // 在主线程从同一棵窗口树采集，异步识别结束后不再读取前台状态。
             if (keyguardManager.isKeyguardLocked) return
-            val page = SelectToSpeakService.instance?.capturePage(target?.id)
+            var summary: YuEBaoScan? = null
+            val page = SelectToSpeakService.instance?.capturePage(target?.id) { root ->
+                if (manual && PrefManager.bookApp == EzBookkeepingAdapter.PKG &&
+                    root.packageName?.toString() == "com.eg.android.AlipayGphone"
+                ) summary = runCatching { readSavingsSummary(root) }.getOrNull()
+            }
             if (target != null && page?.packageName != target.pkg) {
                 ocrView.showError(coreService, coreService.getString(R.string.ocr_error_no_foreground_app))
                 return
@@ -267,7 +273,7 @@ class OcrService : ICoreService() {
             startedCapture = true
             trigger.pulse(PrefManager.ocrTileVibration)?.let(::triggerVibration)
             Logger.i("[TapBack→OCR] proceed: pkg=$packageName manual=$manual")
-            executeOcrFlow(packageName, manual, page, target, trigger.tileTime, early != null)
+            executeOcrFlow(packageName, manual, page, target, trigger.tileTime, early != null, summary)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -293,11 +299,11 @@ class OcrService : ICoreService() {
      */
     private suspend fun executeOcrFlow(
         packageName: String, manual: Boolean, page: PageSignature?, target: TileTarget?, clickedAt: Long,
-        overlap: Boolean,
+        overlap: Boolean, summary: YuEBaoScan?,
     ) {
         val startTime = SystemClock.uptimeMillis()
         val result = withContext(Dispatchers.IO) {
-            performOcrCapture(packageName, manual, target)
+            performOcrCapture(packageName, manual, target, summary)
         } ?: return
 
         val totalTime = SystemClock.uptimeMillis() - startTime
@@ -334,7 +340,7 @@ class OcrService : ICoreService() {
 
     /** 截图和预处理在 IO 线程完成，只有视觉识别需要编码图片。 */
     private suspend fun performOcrCapture(
-        packageName: String, manual: Boolean, target: TileTarget?,
+        packageName: String, manual: Boolean, target: TileTarget?, summary: YuEBaoScan?,
     ): ResultModel<BillResultModel>? {
         val useVision = useVisionFirst(
             PrefManager.featureAiAvailable, PrefManager.aiVisionRecognition, manual, PrefManager.aiBillRecognition
@@ -376,7 +382,8 @@ class OcrService : ICoreService() {
             val checkSavings = manual && packageName == "com.eg.android.AlipayGphone" &&
                 PrefManager.bookApp == EzBookkeepingAdapter.PKG
             val localText = if (checkSavings) recognizeText(bitmap, quiet = useVision) else null
-            val savings = localText?.let { YuEBaoScan.parse(it) }
+            val savings = summary?.takeIf { localText?.contains("余额宝") == true }
+                ?: localText?.let { YuEBaoScan.parse(it) }
             if (savings != null) {
                 withContext(Dispatchers.Main) {
                     ocrView.dismiss()
@@ -412,6 +419,33 @@ class OcrService : ICoreService() {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    // Alipay draws the labels in columns, but exposes each amount with its own
+    // label. Use only visible summary nodes from the same pre-capture window.
+    private fun readSavingsSummary(root: AccessibilityNodeInfo): YuEBaoScan? {
+        val labels = mutableSetOf<String>()
+        var remaining = 180
+        fun visit(node: AccessibilityNodeInfo, depth: Int) {
+            if (depth > 40 || remaining-- <= 0 || node.isPassword) return
+            if (node.isVisibleToUser) {
+                val label = node.contentDescription?.toString().orEmpty()
+                if (label.startsWith("昨日收益") || label.startsWith("总金额")) labels.add(label)
+                if ("余额宝" in label || node.text?.contains("余额宝") == true) labels.add("余额宝")
+            }
+            if (labels.size >= 3 || remaining <= 0) return
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                try {
+                    visit(child, depth + 1)
+                } finally {
+                    child.recycle()
+                }
+                if (labels.size >= 3 || remaining <= 0) break
+            }
+        }
+        visit(root, 0)
+        return YuEBaoScan.parse(labels.joinToString(" "))
     }
 
     private suspend fun recognizeText(bitmap: Bitmap, quiet: Boolean = false): String? {

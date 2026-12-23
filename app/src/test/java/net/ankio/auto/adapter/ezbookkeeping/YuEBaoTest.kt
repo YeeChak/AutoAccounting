@@ -11,6 +11,12 @@ class YuEBaoTest {
         assertEquals(20L, scan.yesterday)
     }
 
+    @Test fun alipaySummaryNodesKeepLabelsPairedWithAmounts() {
+        val scan = YuEBaoScan.parse("昨日收益+0.20元 总金额5,003.26元 余额宝")!!
+        assertEquals(500326L, scan.balance)
+        assertEquals(20L, scan.yesterday)
+    }
+
     @Test fun maskedAndAmbiguousAmountsRequireReview() {
         val scan = YuEBaoScan.parse("余额宝 总金额 **** 昨日收益 0.1234%")!!
         assertNull(scan.balance)
