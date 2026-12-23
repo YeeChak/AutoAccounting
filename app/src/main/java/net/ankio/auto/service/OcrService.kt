@@ -1,6 +1,10 @@
 package net.ankio.auto.service
 
 import android.content.Context
+import android.view.ContextThemeWrapper
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
+import net.ankio.auto.adapter.ezbookkeeping.YuEBaoScan
+import net.ankio.auto.ui.fragment.components.EzBalanceDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -79,6 +83,7 @@ internal class OcrTrigger(
  */
 class OcrService : ICoreService() {
 
+    private var yieldDialog: EzBalanceDialog? = null
     private val ocrProcessor = OcrProcessor()
     private val modelMutex = Mutex()
     private var releaseModel: Job? = null
@@ -131,6 +136,8 @@ class OcrService : ICoreService() {
      * 服务销毁时的清理工作
      */
     override fun onDestroy() {
+        yieldDialog?.dismiss()
+        yieldDialog = null
         // 与 triggerOcr 同在主线程。推理期间由其 finally 释放，避免关闭正在使用的 native 引擎。
         destroyed = true
         releaseModel?.cancel()
@@ -365,6 +372,24 @@ class OcrService : ICoreService() {
 
         try {
             Logger.d("Screenshot ready: ${bitmap.width}x${bitmap.height} in ${(System.nanoTime() - start) / 1_000_000}ms")
+            // Check Alipay account summaries locally before ordinary bill recognition.
+            val checkSavings = manual && packageName == "com.eg.android.AlipayGphone" &&
+                PrefManager.bookApp == EzBookkeepingAdapter.PKG
+            val localText = if (checkSavings) recognizeText(bitmap, quiet = useVision) else null
+            val savings = localText?.let { YuEBaoScan.parse(it) }
+            if (savings != null) {
+                withContext(Dispatchers.Main) {
+                    ocrView.dismiss()
+                    if (!destroyed) {
+                        yieldDialog?.dismiss()
+                        val themed = ContextThemeWrapper(coreService, R.style.AppTheme)
+                        yieldDialog = EzBalanceDialog(themed, savings) {}
+                        yieldDialog?.show()
+                    }
+                }
+                return null
+            }
+            if (checkSavings && localText == null && !useVision) return null
             return recognizeFrame(
                 vision = useVision,
                 sendImage = {
@@ -374,7 +399,7 @@ class OcrService : ICoreService() {
                     send2JsEngine("data:image/jpeg;base64,${bitmapToBase64(bitmap)}", packageName, manual)
                 },
                 recognizeText = { localOnly ->
-                    val text = recognizeText(bitmap) ?: return@recognizeFrame null
+                    val text = localText ?: recognizeText(bitmap) ?: return@recognizeFrame null
                     if (!AnalysisUtils.inWhitelist(text)) {
                         return@recognizeFrame captureError(R.string.ocr_error_keyword_filtered)
                     }
@@ -389,7 +414,7 @@ class OcrService : ICoreService() {
         }
     }
 
-    private suspend fun recognizeText(bitmap: Bitmap): String? {
+    private suspend fun recognizeText(bitmap: Bitmap, quiet: Boolean = false): String? {
         withContext(Dispatchers.Main) {
             ocrView.show(coreService, coreService.getString(R.string.ocr_status_recognizing))
         }
@@ -408,9 +433,9 @@ class OcrService : ICoreService() {
             }
         }.getOrElse {
             Logger.e("OCR recognition failed", it)
-            return captureError(R.string.ocr_error_ocr_failed)
+            return if (quiet) null else captureError(R.string.ocr_error_ocr_failed)
         }
-        return text.ifBlank { captureError(R.string.ocr_error_empty_result) }
+        return text.ifBlank { if (quiet) null else captureError(R.string.ocr_error_empty_result) }
     }
 
     private suspend fun captureError(message: Int): Nothing? {

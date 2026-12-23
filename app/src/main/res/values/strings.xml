@@ -1282,4 +1282,17 @@
     <string name="ezb_manage_assets">Manage</string>
     <string name="ezb_cycle_billed">Billed · due %1$s</string>
     <string name="ezb_cycle_next">Unbilled · due %1$s</string>
+    <string name="yield_title">Reconcile earnings</string>
+    <string name="yield_no_account">No unique CNY Yu’e Bao account. Check your assets manually.</string>
+    <string name="yield_review">Review scan</string>
+    <string name="yield_post">Record the full ¥%1$s difference as investment income</string>
+    <string name="yield_positive">Only a positive difference can be recorded as income</string>
+    <string name="yield_daily">Yesterday’s earnings (reference)  ¥%1$s</string>
+    <string name="yield_missing">Enter the total balance manually.</string>
+    <string name="yield_mismatch">The difference does not match yesterday’s earnings. Check for other days or missing transactions.</string>
+    <string name="yield_hint">Balance only by default. Select income only if all of the difference is earnings. Once per day.</string>
+    <string name="yield_pick">Choose category</string>
+    <string name="yield_confirm">Choose category to record ¥%1$s</string>
+    <string name="yield_duplicate">Earnings already recorded for this day. Check the ledger.</string>
+    <string name="yield_failed">Could not verify income or categories. Nothing submitted.</string>
 </resources>

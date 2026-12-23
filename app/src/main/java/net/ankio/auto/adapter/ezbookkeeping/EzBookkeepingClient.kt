@@ -60,6 +60,12 @@ class EzBookkeepingClient(httpClient: OkHttpClient = OkHttpClient.Builder()
         config, "transactions/list.json?type=$type&count=$count&trim_account=true&trim_tag=true",
     ).items.orEmpty()
 
+    fun recentIncome(config: EzBookkeepingConfig, accountId: String): List<EzTransactionItem> =
+        request<EzTransactionPageResponse>(
+            config, "transactions/list.json?type=$TX_TYPE_INCOME&account_ids=${URLEncoder.encode(accountId, "UTF-8")}" +
+                "&count=50&trim_account=true&trim_tag=true"
+        ).items.orEmpty()
+
     fun getTransaction(config: EzBookkeepingConfig, id: String): EzTransactionItem =
         request(config, "transactions/get.json?id=${URLEncoder.encode(id, "UTF-8")}&trim_account=true&trim_tag=true")
 

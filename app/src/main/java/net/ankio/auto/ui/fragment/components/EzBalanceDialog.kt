@@ -1,6 +1,8 @@
 package net.ankio.auto.ui.fragment.components
 
 import android.content.Context
+import android.view.WindowManager
+import java.time.LocalDate
 import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
@@ -30,7 +32,29 @@ import net.ankio.auto.adapter.ezbookkeeping.*
 import net.ankio.auto.utils.PrefManager
 import java.math.BigDecimal
 
-internal class EzBalanceDialog(private val context: Context, private val manage: () -> Unit) {
+internal class EzBalanceDialog(
+    private val context: Context,
+    private val scan: YuEBaoScan? = null,
+    private val manage: () -> Unit,
+) {
+    private var pendingScan = scan
+    private var activeEditor: AlertDialog? = null
+    private var picker: AlertDialog? = null
+
+    fun dismiss() = dialog.dismiss()
+
+    private fun android.app.Dialog.prepareOverlay() {
+        if (scan != null) {
+            window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun MaterialAlertDialogBuilder.display() = create().apply {
+        prepareOverlay()
+        show()
+    }
+
     private val client = EzBookkeepingClient()
     private val config = EzBookkeepingConfig(PrefManager.ezBookkeepingUrl, PrefManager.ezBookkeepingToken)
     private val scope = MainScope()
@@ -42,12 +66,17 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
     private val number = DecimalFormat("#,##0.00")
 
     fun show() {
+        dialog.prepareOverlay()
         dialog.setContentView(sheet.root)
         sheet.root.layoutParams.height = (context.resources.displayMetrics.heightPixels * 0.87).toInt()
         dialog.behavior.skipCollapsed = true
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        dialog.setOnDismissListener { scope.cancel() }
-        sheet.manage.visibility = if (PrefManager.featureAssetManage) View.VISIBLE else View.GONE
+        dialog.setOnDismissListener {
+            picker?.dismiss()
+            activeEditor?.dismiss()
+            scope.cancel()
+        }
+        sheet.manage.visibility = if (scan == null && PrefManager.featureAssetManage) View.VISIBLE else View.GONE
         sheet.manage.setOnClickListener {
             dialog.dismiss()
             manage()
@@ -104,6 +133,21 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
 
     private fun render(items: List<EzBalance>, local: List<AssetsModel>) {
         rows.removeAllViews()
+        if (scan != null) {
+            val match = items.singleOrNull { it.isYuEBao }
+            if (match == null) return message(context.getString(R.string.yield_no_account))
+            val capture = pendingScan
+            message(context.getString(R.string.yield_title))
+            message(match.account.displayName + " · ¥" + money(match.displayed))
+            if (capture != null) {
+                rows.addView(android.widget.Button(context).apply {
+                    setText(R.string.yield_review)
+                    setOnClickListener { edit(match, capture) }
+                })
+                edit(match, capture)
+            }
+            return
+        }
         if (items.isEmpty()) return message(context.getString(R.string.ezb_bal_empty))
         val order = LocalAssetOrder()
         val sorted = order.load(local, persist = false)
@@ -121,6 +165,7 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
             row.icon.setAccountIcon(account.displayName, asset?.icon)
             row.detail.text = listOfNotNull(
                 account.currency,
+                if (item.isYuEBao) context.getString(R.string.yield_title) else null,
                 if (item.liability) context.getString(R.string.ezb_bal_owed_label) else null,
                 if (asset != null && order.pinned(asset)) context.getString(R.string.ezb_bal_pinned) else null
             ).joinToString("  ·  ")
@@ -158,6 +203,7 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
     }
 
     private fun load(request: EzTransactionCreateRequest? = null) {
+        if (request != null) pendingScan = null
         rows.removeAllViews()
         message(context.getString(R.string.ezb_bal_loading))
         val refresh = sheet.refresh
@@ -179,7 +225,7 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
                         Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                     }
                 }
-                render(withContext(Dispatchers.IO) { EzBalance.from(client.listAccounts(config)) }, AssetsAPI.list())
+                render(withContext(Dispatchers.IO) { EzBalance.from(client.listAccounts(config)) }, if (scan == null) AssetsAPI.list() else emptyList())
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -191,7 +237,10 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
         }
     }
 
-    private fun edit(item: EzBalance) {
+    private fun edit(item: EzBalance, capture: YuEBaoScan? = null) {
+        val savings = item.isYuEBao
+        val day = (capture?.date ?: LocalDate.now()).minusDays(1)
+        val post = MaterialCheckBox(context).apply { setText(R.string.ezb_bal_post) }
         val input = TextInputEditText(context).apply {
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED or
                 InputType.TYPE_NUMBER_FLAG_DECIMAL
@@ -204,9 +253,31 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
             addView(input)
         }
         field.helperText = context.getString(R.string.ezb_bal_current, money(item.displayed))
+        val guidance = TextView(context).apply {
+            textSize = 14f
+            setPadding(0, padding / 2, 0, padding / 2)
+        }
         input.doAfterTextChanged {
             val delta = runCatching { item.delta(it.toString().trim()) }.getOrNull()
             field.error = null
+            if (savings) {
+                val canPost = delta != null && delta > 0
+                post.isChecked = false
+                post.isEnabled = canPost
+                post.text = if (canPost) context.getString(R.string.yield_post, money(delta!!))
+                    else context.getString(R.string.yield_positive)
+                val yesterday = capture?.yesterday
+                guidance.text = buildString {
+                    if (capture != null) {
+                        appendLine(context.getString(R.string.yield_daily, yesterday?.let { money(it) } ?: "—"))
+                        if (capture.balance == null) appendLine(context.getString(R.string.yield_missing))
+                        if (canPost && yesterday != null && yesterday != delta) {
+                            appendLine(context.getString(R.string.yield_mismatch))
+                        }
+                    }
+                    append(context.getString(R.string.yield_hint))
+                }
+            }
             field.helperText = if (delta == null || delta == 0L) {
                 context.getString(R.string.ezb_bal_current, money(item.displayed))
             } else {
@@ -215,24 +286,31 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
                 context.getString(R.string.ezb_bal_diff, money(item.displayed), sign + money(change))
             }
         }
-        val post = MaterialCheckBox(context).apply { setText(R.string.ezb_bal_post) }
+        input.setText(if (capture == null) money(item.displayed) else capture.balance?.let { money(it) }.orEmpty())
         val form = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, padding, padding, 0)
             addView(field)
+            if (savings) addView(guidance)
             addView(post)
         }
         val editor = MaterialAlertDialogBuilder(context).setTitle(item.account.displayName)
-            .setView(form).setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.ezb_bal_adjust, null).show()
+            .setView(android.widget.ScrollView(context).apply { addView(form) }).setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.ezb_bal_adjust, null).display()
+        activeEditor = editor
+        editor.setOnDismissListener { activeEditor = null }
         val confirm = editor.getButton(AlertDialog.BUTTON_POSITIVE)
+        if (savings) post.setOnCheckedChangeListener { _, checked ->
+            confirm.setText(if (checked) R.string.yield_pick else R.string.ezb_bal_adjust)
+        }
         confirm.setOnClickListener {
             val delta = runCatching { item.delta(input.text.toString().trim()) }.getOrNull()
             if (delta == null || delta == 0L) {
                 field.error = context.getString(if (delta == null) R.string.ezb_bal_invalid else R.string.ezb_bal_unchanged)
                 return@setOnClickListener
             }
-            val note = context.getString(R.string.ezb_bal_adjust)
+            if (savings && post.isChecked && delta < 0) return@setOnClickListener
+            val note = if (savings && post.isChecked) yieldNote(day) else context.getString(R.string.ezb_bal_adjust)
             if (!post.isChecked) {
                 editor.dismiss()
                 load(item.request(delta, null, note))
@@ -243,26 +321,38 @@ internal class EzBalanceDialog(private val context: Context, private val manage:
             post.isEnabled = false
             scope.launch {
                 try {
+                    if (savings) {
+                        val duplicate = withContext(Dispatchers.IO) {
+                            client.recentIncome(config, item.account.id).hasYield(item.account.id, day)
+                        }
+                        if (duplicate) {
+                            field.error = context.getString(R.string.yield_duplicate)
+                            return@launch
+                        }
+                    }
                     val categories = withContext(Dispatchers.IO) {
                         EzBookkeepingMapper.flattenCategories(client.listCategories(config))
                             .filter { it.type == if (delta > 0) CAT_TYPE_INCOME else CAT_TYPE_EXPENSE }
                     }
+                    val choices = if (savings) categories.sortedByDescending {
+                        listOf("理财", "投资", "利息", "收益", "余额宝").any { key -> key in it.name }
+                    } else categories
                     if (!editor.isShowing) return@launch
                     if (categories.isEmpty()) {
                         field.error = context.getString(R.string.ezb_bal_no_category)
                         return@launch
                     }
                     val title = if (delta > 0) R.string.ezb_bal_income else R.string.ezb_bal_expense
-                    MaterialAlertDialogBuilder(context)
-                        .setTitle(context.getString(title, money(Math.abs(delta))))
-                        .setItems(categories.map { "${it.parentName} / ${it.name}" }.toTypedArray()) { _, index ->
+                    picker = MaterialAlertDialogBuilder(context)
+                        .setTitle(context.getString(if (savings) R.string.yield_confirm else title, money(Math.abs(delta))))
+                        .setItems(choices.map { "${it.parentName} / ${it.name}" }.toTypedArray()) { _, index ->
                             editor.dismiss()
-                            load(item.request(delta, categories[index], note))
-                        }.show()
+                            load(item.request(delta, choices[index], note))
+                        }.display()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    field.error = context.getString(R.string.ezb_bal_no_category)
+                    field.error = context.getString(if (savings) R.string.yield_failed else R.string.ezb_bal_no_category)
                 } finally {
                     confirm.isEnabled = true
                     input.isEnabled = true

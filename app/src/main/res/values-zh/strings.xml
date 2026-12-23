@@ -1256,4 +1256,17 @@
     <string name="ezb_manage_assets">管理与排序</string>
     <string name="ezb_cycle_billed">已出账 · %1$s 还</string>
     <string name="ezb_cycle_next">未出账 · %1$s 还</string>
+    <string name="yield_title">收益对账</string>
+    <string name="yield_no_account">无法唯一匹配人民币余额宝账户，请在资产页手动核对。</string>
+    <string name="yield_review">核对识别结果</string>
+    <string name="yield_post">将全部差额 ¥%1$s 补记为理财收入</string>
+    <string name="yield_positive">仅余额增加时可补记收益</string>
+    <string name="yield_daily">昨日收益（参考）  %1$s 元</string>
+    <string name="yield_missing">未读到总金额，请手动输入。</string>
+    <string name="yield_mismatch">差额与昨日收益不同，请核对多日收益和漏记流水。</string>
+    <string name="yield_hint">默认只校准余额。确认差额全是收益后再勾选，每天最多补记一次。</string>
+    <string name="yield_pick">选择收入分类</string>
+    <string name="yield_confirm">选择分类并记入收益 ¥%1$s</string>
+    <string name="yield_duplicate">这天已补记收益，请先核对服务器流水。</string>
+    <string name="yield_failed">无法核对收入记录或分类，未提交。</string>
 </resources>
