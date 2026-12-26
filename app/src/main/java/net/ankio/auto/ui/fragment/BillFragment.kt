@@ -102,9 +102,8 @@ open class BillFragment : BasePageFragment<BillRow, FragmentBillBinding>() {
         val adapter = BillItemAdapter()
         adapter.setOnItemClickListener { item ->
             BaseSheetDialog.create<BillEditorDialog>(requireContext())
-                .setBillInfo(item)
+                .setBillInfo(item.copy())
                 .showSyncStatus { if (uiReady()) reloadSilently() }
-                .setOnConfirm(adapter::updateBill)
                 .show()
         }
 

@@ -195,6 +195,12 @@
     <string name="edit">编辑</string>
     <string name="asset_pin">置顶</string>
     <string name="asset_unpin">取消置顶</string>
+    <string name="asset_group_savings">储蓄账户</string>
+    <string name="asset_group_credit">信贷账户</string>
+    <string name="asset_group_cash">现金账户</string>
+    <string name="asset_group_wallet">电子钱包</string>
+    <string name="asset_group_investment">投资账户</string>
+    <string name="asset_group_receivable">应收账户</string>
     <string name="asset_pinned">已置顶</string>
     <string name="asset_drag">拖动调整账户顺序</string>
     <string name="item_clear">清除</string>

@@ -13,6 +13,8 @@ import net.ankio.auto.databinding.SheetEzBalancesBinding
 import net.ankio.auto.databinding.RowEzBalanceBinding
 import net.ankio.auto.http.api.AssetsAPI
 import net.ankio.auto.ui.adapter.LocalAssetOrder
+import net.ankio.auto.ui.adapter.AssetGroup
+import org.ezbook.server.constant.AssetsType
 import net.ankio.auto.ui.utils.setAccountIcon
 import org.ezbook.server.db.model.AssetsModel
 import java.text.DecimalFormat
@@ -164,6 +166,10 @@ internal class EzBalanceDialog(
             row.name.text = account.displayName
             row.icon.setAccountIcon(account.displayName, asset?.icon)
             row.detail.text = listOfNotNull(
+                context.getString(AssetGroup.resolve(
+                    if (item.liability) AssetsType.CREDIT else AssetsType.NORMAL,
+                    account.category, account.displayName
+                ).title),
                 account.currency,
                 if (item.isYuEBao) context.getString(R.string.yield_title) else null,
                 if (item.liability) context.getString(R.string.ezb_bal_owed_label) else null,

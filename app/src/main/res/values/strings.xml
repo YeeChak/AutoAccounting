@@ -197,6 +197,12 @@
     <string name="edit">Edit</string>
     <string name="asset_pin">Pin to top</string>
     <string name="asset_unpin">Unpin</string>
+    <string name="asset_group_savings">Savings and checking</string>
+    <string name="asset_group_credit">Credit accounts</string>
+    <string name="asset_group_cash">Cash</string>
+    <string name="asset_group_wallet">Digital wallets</string>
+    <string name="asset_group_investment">Investments</string>
+    <string name="asset_group_receivable">Receivables</string>
     <string name="asset_pinned">Pinned</string>
     <string name="asset_drag">Drag to reorder accounts</string>
     <string name="item_clear">Clear</string>

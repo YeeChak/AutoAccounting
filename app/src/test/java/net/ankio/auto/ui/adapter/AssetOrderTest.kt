@@ -3,9 +3,28 @@ package net.ankio.auto.ui.adapter
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.ezbook.server.constant.AssetsType
+import org.ezbook.server.db.model.AssetsModel
 
 class AssetOrderTest {
     private val accounts = listOf("cash", "card", "wallet", "campus")
+
+    @Test fun switchingFiltersKeepsTheCompleteAccountList() {
+        val wallet = AssetsModel()
+        val card = AssetsModel().apply { type = AssetsType.CREDIT }
+        val savings = AssetsModel()
+        val all = listOf(wallet, card, savings)
+        assertEquals(listOf(wallet, savings), all.filteredAccounts(setOf(AssetsType.NORMAL)))
+        assertEquals(listOf(card), all.filteredAccounts(setOf(AssetsType.CREDIT)))
+        assertEquals(emptyList<AssetsModel>(), all.filteredAccounts(setOf(AssetsType.BORROWER)))
+        assertEquals(listOf(wallet, card, savings), all.filteredAccounts(null))
+    }
+
+    @Test fun crossCategoryOrderSurvivesReload() {
+        val desired = listOf("wallet", "card", "campus", "cash")
+        val reordered = AssetOrder(accounts).reorder(desired)
+        assertEquals(desired, reordered.reconcile(accounts, "wallet").displayed())
+    }
 
     @Test fun walletStartsFirstOnlyOnce() {
         val initial = AssetOrder().reconcile(accounts, "wallet")

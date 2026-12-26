@@ -9,6 +9,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BillRowTest {
+    @Test fun totalsFollowVisibleBillsAndStayOnTheFirstRowOfEachDay() {
+        val expense = BillInfoModel(type = BillType.Expend, money = 0.3, accountNameFrom = "A")
+        val days = listOf(
+            OrderGroup("12-20", listOf(
+                expense, expense.copy(type = BillType.IncomeRefund, money = 0.1),
+                expense.copy(type = BillType.Income, money = 3.0),
+                expense.copy(type = BillType.Transfer), expense.copy(type = BillType.ExpendRepayment),
+                expense.copy(flag = BillInfoModel.FLAG_NOT_COUNT), expense.copy(groupId = 12),
+                expense.copy(currency = "USD"), expense.copy(accountNameFrom = "B"),
+            )),
+            OrderGroup("12-19", listOf(expense.copy(type = BillType.Transfer))),
+        )
+        val rows = days.billRows("A")
+        val totals = rows.first().totals
+        assertEquals("0.2", totals.getValue("CNY").expense.toPlainString())
+        assertEquals("3.0", totals.getValue("CNY").income.toPlainString())
+        assertEquals("0.3", totals.getValue("USD").expense.toPlainString())
+        assertTrue(rows.drop(1).dropLast(1).all { it.totals.isEmpty() })
+        assertEquals(0, rows.last().totals.getValue("CNY").expense.signum())
+        assertEquals("0.3", days.billRows("A", BillType.Expend).first().totals.getValue("CNY").expense.toPlainString())
+    }
+
     @Test fun accountFilterIncludesBothTransferEndsAndIgnoresHiddenDestinations() {
         val transfer = BillInfoModel(id = 1, type = BillType.Transfer, accountNameFrom = "A", accountNameTo = "B")
         val expense = BillInfoModel(id = 2, type = BillType.Expend, accountNameFrom = "A", accountNameTo = "旧值")

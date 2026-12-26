@@ -5,6 +5,10 @@ import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
 import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
 import net.ankio.auto.utils.PrefManager
 import org.ezbook.server.db.model.AssetsModel
+import org.ezbook.server.constant.AssetsType
+
+internal fun List<AssetsModel>.filteredAccounts(types: Collection<AssetsType>?): List<AssetsModel> =
+    if (types == null) this else filter { it.type in types }
 
 /** 顺序和置顶独立保存，取消置顶后回到原来的位置。 */
 internal data class AssetOrder(

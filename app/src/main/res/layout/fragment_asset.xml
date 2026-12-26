@@ -23,8 +23,9 @@
         android:layout_height="wrap_content"
         android:background="?attr/colorSurface"
         android:fitsSystemWindows="true"
-        app:liftOnScroll="true"
-        app:liftOnScrollTargetViewId="@id/content_view">
+        android:stateListAnimator="@null"
+        app:elevation="0dp"
+        app:liftOnScroll="false">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/topAppBar"
@@ -35,65 +36,45 @@
             app:navigationIcon="@drawable/aa_back"
             app:title="@string/title_assets" />
 
-        <!-- 资产类型筛选 - 单行 ChipGroup -->
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:scrollbars="none"
             android:fillViewport="true"
-            android:paddingHorizontal="@dimen/padding"
-            android:paddingBottom="8dp">
+            android:scrollbars="none">
 
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/typeFilterChipGroup"
+            <RadioGroup
+                android:id="@+id/typeFilters"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="@dimen/one_padding"
-                app:singleLine="true"
-                app:singleSelection="true">
+                android:paddingHorizontal="8dp"
+                android:orientation="horizontal">
 
-                <com.google.android.material.chip.Chip
+                <RadioButton
                     android:id="@+id/chip_all"
-                    style="@style/AaChoice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/filter_type_all"
-                    app:chipStrokeWidth="0dp"
-                    android:checked="true" />
+                    style="@style/AaAssetFilter"
+                    android:checked="true"
+                    android:text="@string/filter_type_all" />
 
-                <com.google.android.material.chip.Chip
+                <RadioButton
                     android:id="@+id/chip_normal"
-                    style="@style/AaChoice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/type_normal"
-                    app:chipStrokeWidth="0dp" />
+                    style="@style/AaAssetFilter"
+                    android:text="@string/type_normal" />
 
-                <com.google.android.material.chip.Chip
+                <RadioButton
                     android:id="@+id/chip_credit"
-                    style="@style/AaChoice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/type_credit"
-                    app:chipStrokeWidth="0dp" />
+                    style="@style/AaAssetFilter"
+                    android:text="@string/type_credit" />
 
-                <com.google.android.material.chip.Chip
+                <RadioButton
                     android:id="@+id/chip_borrower"
-                    style="@style/AaChoice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/type_borrower"
-                    app:chipStrokeWidth="0dp" />
+                    style="@style/AaAssetFilter"
+                    android:text="@string/type_borrower" />
 
-                <com.google.android.material.chip.Chip
+                <RadioButton
                     android:id="@+id/chip_creditor"
-                    style="@style/AaChoice"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/type_creditor"
-                    app:chipStrokeWidth="0dp" />
-
-            </com.google.android.material.chip.ChipGroup>
+                    style="@style/AaAssetFilter"
+                    android:text="@string/type_creditor" />
+            </RadioGroup>
         </HorizontalScrollView>
 
     </com.google.android.material.appbar.AppBarLayout>

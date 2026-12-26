@@ -19,6 +19,7 @@ import org.ezbook.server.db.model.BillInfoModel
 import net.ankio.auto.ui.adapter.showsDestination
 import net.ankio.auto.utils.BillTool
 import org.ezbook.server.constant.BillType
+import java.math.BigDecimal
 
 data class OrderGroup(
     val date: String,
@@ -26,7 +27,31 @@ data class OrderGroup(
 )
 
 /** A day still looks like one card, but only its visible bills need views. */
-data class BillRow(val bill: BillInfoModel, val heading: String? = null, val last: Boolean = false)
+data class BillRow(
+    val bill: BillInfoModel,
+    val heading: String? = null,
+    val last: Boolean = false,
+    val totals: Map<String, DayTotals> = emptyMap(),
+)
+
+data class DayTotals(val income: BigDecimal = BigDecimal.ZERO, val expense: BigDecimal = BigDecimal.ZERO)
+
+// 与 BillInfoDao.getDailyTrend 一致，按原币种分别汇总。
+private fun List<BillInfoModel>.dayTotals(): Map<String, DayTotals> = buildMap {
+    for (bill in this@dayTotals) {
+        if (bill.groupId != -1L || bill.hasFlag(BillInfoModel.FLAG_NOT_COUNT)) continue
+        val currency = bill.currencyCode().uppercase()
+        val total = get(currency) ?: DayTotals()
+        val amount = bill.money.toBigDecimal()
+        put(currency, when (bill.type) {
+            BillType.Income -> total.copy(income = total.income + amount)
+            BillType.Expend -> total.copy(expense = total.expense + amount)
+            BillType.IncomeRefund -> total.copy(expense = total.expense - amount)
+            else -> continue
+        })
+    }
+    if (isEmpty() && this@dayTotals.isNotEmpty()) put(this@dayTotals.first().currencyCode(), DayTotals())
+}
 
 internal fun List<OrderGroup>.accountNames(): Set<String> = buildSet {
     for (group in this@accountNames) for (bill in group.bills) {
@@ -43,7 +68,10 @@ internal fun List<OrderGroup>.billRows(account: String? = null, type: BillType? 
                     (bill.type.showsDestination() && bill.accountNameTo == account))
         }
         bills.forEachIndexed { index, bill ->
-            add(BillRow(bill, group.date.takeIf { index == 0 }, index == bills.lastIndex))
+            add(BillRow(
+                bill, group.date.takeIf { index == 0 }, index == bills.lastIndex,
+                if (index == 0) bills.dayTotals() else emptyMap(),
+            ))
         }
     }
 }

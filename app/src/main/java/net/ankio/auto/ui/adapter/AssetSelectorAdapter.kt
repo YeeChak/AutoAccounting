@@ -24,6 +24,8 @@ import androidx.core.text.color
 import androidx.core.view.isVisible
 import net.ankio.auto.R
 import net.ankio.auto.databinding.AdapterAssetListBinding
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingAdapter
+import net.ankio.auto.adapter.ezbookkeeping.EzBookkeepingSyncManager
 import net.ankio.auto.ui.api.BaseAdapter
 import net.ankio.auto.ui.api.BaseViewHolder
 import net.ankio.auto.ui.utils.setAssetIcon
@@ -39,15 +41,31 @@ import org.ezbook.server.db.model.AssetsModel
  * 2. 信息丰富：显示图标、名称、类型、货币
  * 3. 简洁实现：无复杂状态管理
  */
-class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>() {
+class AssetSelectorAdapter(private val showCategory: Boolean = false) : BaseAdapter<AdapterAssetListBinding, AssetsModel>() {
 
     internal var currentName = ""
     private val order = LocalAssetOrder()
     private var touchHelper: ItemTouchHelper? = null
 
+    private var groups = emptyMap<Long, AssetGroup>()
+
     fun showAccounts(all: List<AssetsModel>, types: Collection<org.ezbook.server.constant.AssetsType>?) {
         val sorted = order.load(all)
-        replaceItems(if (types == null) sorted else sorted.filter { it.type in types })
+        if (showCategory) {
+            val categories = if (PrefManager.bookApp == EzBookkeepingAdapter.PKG) {
+                EzBookkeepingSyncManager.metadata()?.accounts.orEmpty().associate { it.id to it.category }
+            } else emptyMap()
+            groups = all.associate { asset ->
+                val category = EzBookkeepingSyncManager.assetKey(asset)?.let(categories::get)
+                asset.id to AssetGroup.resolve(asset.type, category, asset.name)
+            }
+        }
+        replaceItems(sorted.filteredAccounts(types))
+    }
+
+    internal fun filterAccounts(all: List<AssetsModel>, types: Collection<org.ezbook.server.constant.AssetsType>?) {
+        // 重新应用当前置顶和拖动顺序，不重新加载元数据或覆盖隐藏账户的位置。
+        replaceItems(order.sorted(all.filteredAccounts(types)))
     }
 
     fun isPinned(asset: AssetsModel) = order.pinned(asset)
@@ -201,7 +219,9 @@ class AssetSelectorAdapter : BaseAdapter<AdapterAssetListBinding, AssetsModel>()
                 }
                 append("  ")
             }
-            append(typeNameMapper?.invoke(data.type) ?: data.type.name)
+            val category = groups[data.id]
+            append(category?.let { holder.context.getString(it.title) }
+                ?: typeNameMapper?.invoke(data.type) ?: data.type.name)
             if (showCurrency) append("  ").append(data.currency.name)
         }
     }

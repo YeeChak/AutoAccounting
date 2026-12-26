@@ -36,21 +36,13 @@ import org.ezbook.server.db.model.AssetsModel
 /**
  * 资产管理Fragment
  *
- * 显示所有资产的扁平列表，每个item显示：
- * - 资产图标和名称
- * - 类型标签（普通/信用/借款人/债权人）
- * - 货币标签（CNY/USD等）
- *
- * 设计原则：
- * 1. 扁平列表：无分组头，类型直接显示在item上
- * 2. 与记账账户选择器共用本地置顶和拖动顺序
- * 3. 无复杂性：无折叠、无状态管理
+ * 类别显示在账户名下方，所有类别共用本地置顶和拖动顺序。
  */
 class AssetFragment : BaseFragment<FragmentAssetBinding>() {
 
     /** 资产适配器 */
     private lateinit var adapter: AssetSelectorAdapter
-
+    private var accounts: List<AssetsModel>? = null
 
     /** 类型筛选：null 表示全部，非空则只显示指定类型 */
     private var selectedTypes: Set<AssetsType>? = null
@@ -88,7 +80,7 @@ class AssetFragment : BaseFragment<FragmentAssetBinding>() {
 
     /**
      * 设置类型筛选
-     * 单行 ChipGroup，单选：全部/普通/信用/借出方/债权人
+     * 单选：全部/普通/信用/借出方/债权人
      */
     private fun setupTypeFilter() {
         val chipToTypes = mapOf(
@@ -98,10 +90,17 @@ class AssetFragment : BaseFragment<FragmentAssetBinding>() {
             R.id.chip_borrower to setOf(AssetsType.BORROWER),
             R.id.chip_creditor to setOf(AssetsType.CREDITOR)
         )
-        binding.typeFilterChipGroup.setOnCheckedStateChangeListener { _, checkedIds ->
-            val chipId = checkedIds.firstOrNull() ?: return@setOnCheckedStateChangeListener
+        binding.typeFilters.check(chipToTypes.entries.first { it.value == selectedTypes }.key)
+        binding.typeFilters.setOnCheckedChangeListener { _, chipId ->
             selectedTypes = chipToTypes[chipId]
-            loadData()
+            val loaded = accounts
+            if (loaded.isNullOrEmpty()) {
+                if (!binding.statusPage.isLoading()) loadData()
+                return@setOnCheckedChangeListener
+            }
+            adapter.filterAccounts(loaded, selectedTypes)
+            showResults()
+            binding.statusPage.contentView?.scrollToPosition(0)
         }
     }
 
@@ -111,9 +110,9 @@ class AssetFragment : BaseFragment<FragmentAssetBinding>() {
     private fun setupRecyclerView() {
         val recyclerView = binding.statusPage.contentView!!
         recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        recyclerView.itemAnimator = null
 
-        adapter = AssetSelectorAdapter()
-            .setTypeNameMapper(::getTypeName)
+        adapter = AssetSelectorAdapter(showCategory = true)
             .setOnItemClickListener { asset, _ ->
                 navigateToAssetEdit(asset.id)
             }
@@ -135,32 +134,23 @@ class AssetFragment : BaseFragment<FragmentAssetBinding>() {
      * 根据 selectedTypes 筛选：null 显示全部，非空则只显示指定类型
      */
     private fun loadData() {
+        accounts = null
         binding.statusPage.showLoading()
 
         launch {
             try {
-                adapter.showAccounts(AssetsAPI.list(), selectedTypes)
-                if (adapter.size() == 0) {
-                    binding.statusPage.showEmpty()
-                } else {
-                    binding.statusPage.showContent()
-                }
+                val loaded = AssetsAPI.list()
+                adapter.showAccounts(loaded, selectedTypes)
+                accounts = loaded
+                showResults()
             } catch (e: Exception) {
                 binding.statusPage.showError()
             }
         }
     }
 
-    /**
-     * 获取资产类型的显示名称
-     */
-    private fun getTypeName(type: AssetsType): String {
-        return when (type) {
-            AssetsType.NORMAL -> getString(R.string.type_normal)
-            AssetsType.CREDIT -> getString(R.string.type_credit)
-            AssetsType.BORROWER -> getString(R.string.type_borrower)
-            AssetsType.CREDITOR -> getString(R.string.type_creditor)
-        }
+    private fun showResults() {
+        if (adapter.size() == 0) binding.statusPage.showEmpty() else binding.statusPage.showContent()
     }
 
     /**

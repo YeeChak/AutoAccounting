@@ -19,6 +19,8 @@ import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.text.buildSpannedString
+import androidx.core.text.color
 import androidx.core.view.isVisible
 import androidx.core.view.isEmpty
 import net.ankio.auto.R
@@ -112,7 +114,23 @@ class BillItemAdapter(
         val root = binding.root
         val first = row.heading != null
         binding.title.isVisible = first
-        binding.title.text = row.heading
+        binding.title.text = row.heading?.let { date ->
+            val base = PrefManager.baseCurrency
+            val context = root.context
+            val incomeColor = context.getColor(BillTool.getColor(BillType.Income))
+            val expenseColor = context.getColor(BillTool.getColor(BillType.Expend))
+            buildSpannedString {
+                append(date)
+                for ((currency, totals) in row.totals) {
+                    append(if (row.totals.size > 1) "\n" else "    ")
+                    if (currency != base || row.totals.size > 1) append(currency).append("  ")
+                    append(context.getString(R.string.float_income)).append('\u00A0')
+                    color(incomeColor) { append(numbers.format(totals.income)) }
+                    append('　').append(context.getString(R.string.float_expend)).append('\u00A0')
+                    color(expenseColor) { append(numbers.format(totals.expense)) }
+                }
+            }
+        }
         val space = root.resources.getDimensionPixelSize(R.dimen.padding)
         binding.divider.isVisible = !row.last
         (root.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = if (row.last) space else 0
